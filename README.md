@@ -1,3 +1,7 @@
+# PFA Laravel
+
+This application ports PostfixAdmin to Laravel and uses the existing PostfixAdmin database schema. See [installation and upgrades](INSTALL.md), [integration tools](ADDITIONS/README.md), and [Virtual Vacation](VIRTUAL_VACATION/PHP_README.md). Blade views live in `resources/views/postfixadmin` and translations in `lang/postfixadmin`.
+
 <p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
 
 <p align="center">
@@ -7,7 +11,7 @@
 <a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
 </p>
 
-## About Laravel
+## Laravel framework reference
 
 Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
 
@@ -56,3 +60,47 @@ If you discover a security vulnerability within Laravel, please send an e-mail t
 ## License
 
 The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+
+## Postfix Admin local demo
+
+Set `PFA_CONFIGURED=true` and set `APP_URL` to the canonical URL of this Laravel app. Recovery links use that URL.
+
+Laravel uses the Postfix Admin connection and schema through its existing handlers and database helpers. Use the file drivers for Laravel sessions and cache. Open /setup.php to check the runtime, generate a setup password hash, check database integrity, or create a global administrator. Schema updates require an explicit POST with the Postfix Admin setup password. Laravel invokes its bundled PFA migration engine in a separate PHP CLI process. Perform maintenance from one installation at a time when both use the same database. Never run the skeleton's Laravel migrations against the Postfix Admin database.
+
+The /xmlrpc.php endpoint honors the PFA xmlrpc_enabled setting. Send POST requests with Content-Type text/xml or application/xml and retain Laravel's session cookie after calling login.login. Existing clients must authenticate again when switching to Laravel. Accounts that require TOTP cannot authenticate through XML-RPC.
+
+## Postfix Admin styles
+
+Vite bundles Bootstrap 5.3.8, Bootstrap Icons 1.13.1 and the application stylesheet
+at resources/css/postfixadmin.css. Use npm ci and npm run build to generate
+public/build before serving the application. For local frontend development, use
+npm run dev. See INSTALL.md for the build requirements.
+
+## Postfix Admin scripts
+
+Run the scripts with the demo's PHP runtime from the Laravel checkout.
+
+- php8.4 scripts/postfixadmin-cli.php help uses the migrated CLI modules and the Postfix Admin database configured in pfa-config/config.local.php. The executable scripts/postfixadmin-cli launcher remains available for installations where php on PATH uses the correct version.
+- php8.4 artisan pfa:domain-dns-check --dry-run counts domains without DNS lookups. The original scripts/domain-dns-check.php path invokes the same command. Without the flag, exit status 2 indicates inactive domains.
+- php8.4 artisan pfa:vacation-expire --dry-run counts expired replies without updating them. The original scripts/examples/vacation-cron.php path invokes the same command.
+- scripts/examples/sync-roundcubemail-totp.php remains an optional external hook. It uses the original arguments, stdin and Roundcube configuration. Laravel does not schedule the cron example or install the hook.
+
+## Postfix Admin translations
+
+The catalogs in lang/postfixadmin come from the configured local master tree at 5cc29721 plus its installed broadcast changes. They retain the PFA .lang format and rely on the existing configuration and language hooks. Laravel loads English first, overlays the requested catalog, applies the configured hook, and gives the result to Blade and the PFA handlers.
+
+## Postfix Admin model migration
+
+Thirty classes from the local Postfix Admin model directory are ported under app/Support/Pfa. Four classes are covered by Laravel: CsrfToken and CsrfInvalidException by the CSRF middleware and localized HTTP 419 response, and PFASmarty and TemplateEscape by Blade and contextual escaping in the migrated views. Only the XML-RPC route is exempt from form CSRF middleware so existing clients can authenticate using the XML-RPC protocol.
+
+The shared procedural helpers and schema upgrade revisions are bundled with Laravel, and Composer owns all runtime dependencies.
+
+## Postfix Admin configuration
+
+The Laravel checkout loads pfa-config/config.inc.php and then pfa-config/config.local.php. Keep local database credentials, setup hashes, and other installation overrides in the ignored config.local.php with mode 0600, readable by the Laravel service user. The Laravel web, CLI, and schema upgrade process use these files. Postfix Admin on its original port continues to manage its own configuration files.
+
+## Postfix Admin runtime
+
+Install Laravel dependencies from composer.lock. Laravel uses pfa-config/config.local.php to connect to the existing Postfix Admin database. Its maintenance screen runs the bundled PFA schema revisions. For a new installation, configure the PFA database and run those revisions via /setup.php. Composer does not run the Laravel skeleton migrations during setup.
+
+Configure the application database only in pfa-config/config.local.php. Laravel’s pfa_mysql connection and the Postfix Admin helpers use the same settings and TLS policy. The .env file contains no database settings. Configure per-table overrides through the Postfix Admin table mapping. Sessions and cache remain file-backed, and the queue uses the sync driver. The test suite uses in-memory SQLite.

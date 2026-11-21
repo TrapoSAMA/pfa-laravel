@@ -1,0 +1,122 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Support;
+
+use Config;
+use RuntimeException;
+
+final class PostfixAdmin
+{
+    public const HANDLERS = [
+        'admin' => Pfa\AdminHandler::class,
+        'adminpassword' => Pfa\AdminpasswordHandler::class,
+        'alias' => Pfa\AliasHandler::class,
+        'aliasdomain' => Pfa\AliasdomainHandler::class,
+        'dkim' => Pfa\DkimHandler::class,
+        'dkimsigning' => Pfa\DkimsigningHandler::class,
+        'domain' => Pfa\DomainHandler::class,
+        'fetchmail' => Pfa\FetchmailHandler::class,
+        'mailbox' => Pfa\MailboxHandler::class,
+        'mailboxname' => Pfa\MailboxnameHandler::class,
+        'totpexception' => Pfa\TotpexceptionHandler::class,
+    ];
+
+    public function boot(): void
+    {
+        global $CONF, $min_db_version;
+
+        // The unchanged procedural helpers use these original class names.
+        foreach ([
+            Config::class => Pfa\Config::class,
+            'AdminHandler' => Pfa\AdminHandler::class,
+            'DomainHandler' => Pfa\DomainHandler::class,
+            'Exec' => Pfa\Exec::class,
+            'Languages' => Pfa\Languages::class,
+        ] as $legacy => $local) {
+            if (! class_exists($legacy, false)) {
+                class_alias($local, $legacy);
+            }
+        }
+
+        require_once base_path('pfa-config/config.inc.php');
+        require_once __DIR__.'/Pfa/functions.inc.php';
+
+        if (! is_array($CONF) || ($CONF['configured'] ?? false) !== true) {
+            throw new RuntimeException('The Postfix Admin backend is unconfigured.');
+        }
+
+        Config::getInstance()->setAll($CONF);
+    }
+
+    public function hasSupportedSchema(): bool
+    {
+        global $min_db_version;
+
+        $this->boot();
+
+        $table = table_by_key('config');
+        $row = db_query_one("SELECT value FROM $table WHERE name = :name", ['name' => 'version']);
+
+        return isset($row['value']) && (int) $row['value'] >= $min_db_version;
+    }
+
+    public function asActor(string $username, array $roles, \Closure $operation): mixed
+    {
+        $previous = $_SESSION ?? null;
+        $_SESSION['sessid'] = [
+            'username' => $username,
+            'roles' => $roles,
+            'mfa_complete' => true,
+        ];
+
+        try {
+            return $operation();
+        } finally {
+            if ($previous === null) {
+                unset($_SESSION);
+            } else {
+                $_SESSION = $previous;
+            }
+        }
+    }
+
+    public function activeAdmin(string $username): ?array
+    {
+        $table = table_by_key('admin');
+
+        return db_query_one(
+            "SELECT username, superadmin FROM $table WHERE username = :username AND active = :active",
+            ['username' => $username, 'active' => true],
+        );
+    }
+
+    public function labels(string $language): array
+    {
+        global $CONF;
+
+        $this->boot();
+
+        if (! isset(Pfa\Languages::$SUPPORTED_LANGUAGES[$language])) {
+            $language = 'en';
+        }
+
+        $PALANG = [];
+        $catalogs = lang_path('postfixadmin');
+        require $catalogs.'/en.lang';
+
+        if ($language !== 'en') {
+            require $catalogs.'/'.$language.'.lang';
+        }
+
+        $hook = Config::read('language_hook');
+        if (is_string($hook) && function_exists($hook)) {
+            $PALANG = $hook($PALANG, $language);
+        }
+
+        Config::write('__LANG', $PALANG);
+
+        return $PALANG;
+    }
+}

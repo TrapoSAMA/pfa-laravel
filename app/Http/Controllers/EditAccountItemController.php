@@ -1,0 +1,180 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers;
+
+use App\Support\HandlerNavigation;
+use App\Support\PostfixAdmin;
+use Config;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\View\View;
+use App\Support\Pfa\Languages;
+use App\Support\Pfa\Login;
+use App\Support\Pfa\PFAHandler;
+use App\Support\Pfa\TotpPf;
+
+final class EditAccountItemController
+{
+    public function __invoke(Request $request, PostfixAdmin $backend): RedirectResponse|View
+    {
+        $session = $request->session();
+        $portal = $request->is('users/*') ? 'mailbox' : 'admin';
+        if ($session->has("pfa.{$portal}_pending")) {
+            return redirect()->route("postfixadmin.$portal.mfa");
+        }
+        $username = $session->get("pfa.$portal.username");
+        if (! is_string($username)) {
+            return redirect()->route("postfixadmin.$portal.login");
+        }
+        $isAdmin = $portal === 'admin';
+
+        $table = $request->input('table');
+        $id = $request->input('edit', '');
+        abort_unless(is_string($table) && isset(PostfixAdmin::HANDLERS[$table]) && is_string($id), 400);
+        abort_if(! $isAdmin && ! in_array($table, ['alias', 'mailboxname', 'totpexception'], true), 403);
+        abort_unless($backend->hasSupportedSchema(), 503);
+
+        if ($isAdmin) {
+            $account = $backend->activeAdmin($username);
+            $roles = ! empty($account['superadmin']) ? ['admin', 'global-admin'] : ['admin'];
+        } else {
+            $mailbox = table_by_key('mailbox');
+            $account = db_query_one("SELECT username FROM $mailbox WHERE username = :username AND active = :active", ['username' => $username, 'active' => true]);
+            $roles = ['user'];
+            if ($table === 'alias') {
+                abort_unless(Config::bool('edit_alias'), 403);
+            }
+        }
+        abort_if($account === null, 403);
+
+        $language = $session->get('pfa.language', Languages::check_language(false));
+        $labels = $backend->labels($language);
+        $username = $account['username'];
+
+        return $backend->asActor($username, $roles, fn () => $this->handleForm($request, $table, $id, $username, $isAdmin, $language, $labels));
+    }
+
+    private function handleForm(
+        Request $request,
+        string $table,
+        string $id,
+        string $username,
+        bool $isAdmin,
+        string $language,
+        array $labels,
+    ): RedirectResponse|View {
+        $session = $request->session();
+        $new = $id === '' && $table !== 'adminpassword';
+        if ($table === 'adminpassword') {
+            $id = $username;
+        }
+        $class = PostfixAdmin::HANDLERS[$table];
+        /** @var PFAHandler $handler */
+        $handler = new $class($new ? 1 : 0, $username, $isAdmin ? 1 : 0);
+        $form = $handler->webformConfig();
+        $back = HandlerNavigation::back($request, $form['listview'] ?? '', $table, $isAdmin);
+        abort_unless($isAdmin ? authentication_has_role($form['required_role']) : ! empty($form['user_hardcoded_field']), 403);
+        abort_if(! empty($form['disable_edit_form']), 404);
+        abort_if(! $isAdmin && $new && $table !== 'totpexception', 403);
+
+        if (! $new || ! empty($form['early_init'])) {
+            if (! $handler->init($id)) {
+                return $back->with('pfa.admin_errors', $handler->errormsg);
+            }
+        }
+
+        $formFields = $handler->getStruct();
+        $idField = $handler->getId_field();
+        $values = $new ? [] : $handler->result();
+        if ($new) {
+            foreach ($form['prefill'] ?? [] as $field) {
+                $value = $request->query($field, $session->get("pfa.prefill.$table.$field"));
+                if (is_string($value) && $value !== '') {
+                    $handler->prefill($field, $value);
+                }
+            }
+            $formFields = $handler->getStruct();
+        }
+
+        $canEdit = $new || ! empty($values['_can_edit']);
+        $canReset = $canEdit && ! $new && $isAdmin && in_array($table, ['mailbox', 'admin'], true) && Config::bool('totp');
+        $actionName = $isAdmin ? 'postfixadmin.admin.edit' : 'postfixadmin.mailbox.edit';
+        $actionUrl = route($actionName, $id === '' ? ['table' => $table] : ['table' => $table, 'edit' => $id]);
+        if ($request->isMethod('POST')) {
+            abort_unless($canEdit, 403);
+
+            if ($request->input('reset_totp') === '1') {
+                abort_unless($canReset, 403);
+                (new TotpPf($table, new Login($table)))->removeTotpFromUser($id);
+
+                return redirect($actionUrl)->with('pfa.admin_messages', [Config::lang_f('pTOTP_reset_success', $id)]);
+            }
+
+            $input = $request->input('value');
+            abort_unless(is_array($input), 400);
+            $values = $this->values($input, $formFields);
+            if (! $new) {
+                $values[$idField] = $id;
+            } elseif (empty($formFields[$idField]['display_in_form'])) {
+                $values[$idField] = ! empty($formFields[$idField]['editable']) ? $handler->mergeId($values) : '';
+            }
+            if (! isset($values[$idField]) || ! is_string($values[$idField])) {
+                $values[$idField] = '';
+            }
+
+            if ($handler->init($values[$idField]) && $handler->set($values) && $handler->save()) {
+                foreach ($form['prefill'] ?? [] as $field) {
+                    if (isset($values[$field])) {
+                        $session->put("pfa.prefill.$table.$field", $values[$field]);
+                    }
+                }
+
+                return $back->with(['pfa.admin_errors' => $handler->errormsg, 'pfa.admin_messages' => $handler->infomsg]);
+            }
+            $formFields = $handler->getStruct();
+        }
+
+        return view('postfixadmin.edit-item', [
+            'actionUrl' => $actionUrl,
+            'backUrl' => $back->getTargetUrl(),
+            'canEdit' => $canEdit,
+            'canReset' => $canReset,
+            'errors' => $handler->errormsg,
+            'fields' => $formFields,
+            'heading' => $labels[$form[$new ? 'formtitle_create' : 'formtitle_edit']],
+            'labels' => $labels,
+            'language' => $language,
+            'submit' => $labels[$new ? $form['create_button'] : 'save'],
+            'table' => $table,
+            'values' => $values,
+        ]);
+    }
+
+    private function values(array $input, array $fields): array
+    {
+        $values = [];
+        foreach ($fields as $key => $field) {
+            if (! $field['editable'] || ! $field['display_in_form'] || ! array_key_exists($key, $input)) {
+                continue;
+            }
+
+            $value = $input[$key] ?? '';
+            if ($field['type'] === 'list') {
+                if (! is_array($value)) {
+                    $value = [];
+                }
+                $values[$key] = array_values(array_filter($value, static fn ($item): bool => is_string($item) && $item !== ''));
+                continue;
+            }
+            abort_unless(is_scalar($value), 400);
+
+            $values[$key] = $field['type'] === 'txtl'
+                ? preg_split('/[\r\n,]+/', trim((string) $value), -1, PREG_SPLIT_NO_EMPTY)
+                : (string) $value;
+        }
+
+        return $values;
+    }
+}
