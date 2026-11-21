@@ -232,7 +232,7 @@ function language_selector()
 function check_domain($domain)
 {
     if (!preg_match('/^([-0-9A-Z]+\.)+' . '([-0-9A-Z]){1,13}$/i', ($domain))) {
-        $str = sprintf(Config::lang('pInvalidDomainRegex'), htmlentities($domain));
+        $str = sprintf(Config::lang('pInvalidDomainRegex'), $domain);
         if (is_string($str)) {
             return $str;
         }
@@ -253,7 +253,7 @@ function check_domain($domain)
                 error_log("DNS is not correctly configured for $domain to send or receive email");
                 $retval = '';
             } else {
-                $retval = sprintf(Config::lang('pInvalidDomainDNS'), htmlentities($domain));
+                $retval = sprintf(Config::lang('pInvalidDomainDNS'), $domain);
             }
 
             $end = microtime(true); # check for slow nameservers, part 2
@@ -295,7 +295,7 @@ function check_localaliasonly($domain)
             return '';
         } else {
             // FIXME: Add transaltions
-            return sprintf("You may only make aliases to domains hosted on this server. %s is a remote domain name.", htmlentities($domain));
+            return sprintf("You may only make aliases to domains hosted on this server. %s is a remote domain name.", $domain);
         }
     } else {
         return '';

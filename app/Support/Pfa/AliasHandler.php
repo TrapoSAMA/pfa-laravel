@@ -254,7 +254,8 @@ class AliasHandler extends PFAHandler
             return false;
         }
 
-        if ($this->id == '') {
+        // Both regular addresses and catch-all aliases have exactly one separator.
+        if (substr_count($this->id, '@') !== 1) {
             $this->errormsg[$this->id_field] = Config::lang('pCreate_alias_address_text_error1');
             return false;
         }
