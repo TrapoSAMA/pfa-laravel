@@ -1,6 +1,19 @@
 # Install and upgrade PFA Laravel
 
-## Install
+## Install from a release ZIP
+
+Extract the ZIP into a separate directory on the target server. The ZIP includes
+the Composer production dependencies and compiled assets in public/build.
+Use PHP 8.4 with the PDO MySQL driver. Copy .env.example to .env, configure
+APP_URL and APP_DEBUG=false, and run php artisan key:generate on a new
+installation. Keep the existing key when updating Laravel.
+
+Follow the database configuration and web server steps below. In particular,
+point the web server at public/ and give the application account write access
+to storage/ and bootstrap/cache/. Review the existing PostfixAdmin schema before
+running any upgrade. The ZIP includes schema revisions through 1858.
+
+## Install from source
 
 Use PHP 8.4 with Composer and the PDO MySQL driver. Install the dependencies
 from the project root with composer install. Create .env from .env.example if

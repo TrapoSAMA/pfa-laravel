@@ -1,6 +1,6 @@
 # PFA Laravel
 
-This application ports PostfixAdmin to Laravel and uses the existing PostfixAdmin database schema. See [installation and upgrades](INSTALL.md), [integration tools](ADDITIONS/README.md), and [Virtual Vacation](VIRTUAL_VACATION/PHP_README.md). Blade views live in `resources/views/postfixadmin` and translations in `lang/postfixadmin`.
+This application ports PostfixAdmin to Laravel and uses the existing PostfixAdmin database schema. See the [changelog](CHANGELOG.md), [installation and upgrades](INSTALL.md), [integration tools](ADDITIONS/README.md), and [Virtual Vacation](VIRTUAL_VACATION/PHP_README.md). Blade views live in `resources/views/postfixadmin` and translations in `lang/postfixadmin`.
 
 <p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
 
