@@ -6,6 +6,8 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ## 0.1.0-beta.1 (2026-11-22)
 
+- Support PHP 8.3 through 8.5 in the release package and check each PHP version in CI.
+
 - Use the configured display version when set and fall back to the packaged version.
 
 - Show version notes from the bundled changelog on the update screen.

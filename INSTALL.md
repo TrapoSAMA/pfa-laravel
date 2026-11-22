@@ -4,7 +4,7 @@
 
 Extract the ZIP into a separate directory on the target server. The ZIP includes
 the Composer production dependencies and compiled assets in public/build.
-Use PHP 8.4 with the PDO driver for the configured PostfixAdmin backend (pdo_mysql, pdo_pgsql, or pdo_sqlite). Copy .env.example to .env, configure
+Use PHP 8.3, 8.4, or 8.5 with the PDO driver for the configured PostfixAdmin backend (pdo_mysql, pdo_pgsql, or pdo_sqlite). Copy .env.example to .env, configure
 APP_URL and APP_DEBUG=false, and run php artisan key:generate on a new
 installation. Keep the existing key when updating Laravel.
 
@@ -15,7 +15,7 @@ running any upgrade. The ZIP includes schema revisions through 1858.
 
 ## Install from source
 
-Use PHP 8.4 with Composer and the PDO driver for the selected PostfixAdmin backend. Install the dependencies
+Use PHP 8.3, 8.4, or 8.5 with Composer and the PDO driver for the selected PostfixAdmin backend. Install the dependencies
 from the project root with composer install. Create .env from .env.example if
 needed and run php artisan key:generate for a new installation. Keep the
 existing APP_KEY when updating an installation.
