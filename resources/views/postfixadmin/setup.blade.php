@@ -1,31 +1,47 @@
 @extends('postfixadmin.layout')
 
 @section('content')
-    <section class="card card-body mb-3">
-        <h1 class="h4">Postfix Admin setup</h1>
-        <ul class="mb-0">
-            <li>PHP {{ PHP_VERSION }}</li>
-            @foreach (array_combine(['mbstring', 'openssl', 'pdo', 'simplexml', 'session'], $extensions) as $extension => $loaded)
-                <li>{{ $extension }} {{ $loaded ? 'available' : 'unavailable' }}</li>
-            @endforeach
-            <li>{{ $connected ? 'Database connection available.' : 'Database unavailable. Check the Postfix Admin configuration.' }}</li>
-            @if ($schema !== null)<li>Schema revision {{ $schema }}</li>@endif
-        </ul>
-    </section>
+    <h1 class="h2">Configure and Setup Postfixadmin</h1>
 
-    @if (!$setupPassword || $hash !== null)
-        <section class="card card-body mb-3">
-            <h2 class="h5">Generate a setup password hash</h2>
+    @if (!$setupPassword || $hash !== null || $hashError)
+        <section class="mb-3">
+            <h2 class="h2">Generate setup_password</h2>
             <p>Set the resulting hash as the setup password in <code>pfa-config/config.local.php</code>.</p>
             @if ($hash !== null)<pre class="text-break">{{ $hash }}</pre>@endif
+            @if ($hashError)<p class="alert alert-danger" role="alert">{{ $hashError }}</p>@endif
             <form method="post" action="{{ route('postfixadmin.setup') }}">
                 @csrf
-                <label for="new_setup_password">New setup password</label>
-                <input id="new_setup_password" name="new_setup_password" class="form-control mb-2" type="password" autocomplete="new-password" minlength="5" maxlength="72" required>
-                <button name="action" value="hash" class="btn btn-secondary" type="submit">Generate hash</button>
+                <div class="row mb-2">
+                    <label for="new_setup_password" class="col-sm-4">Setup password</label>
+                    <div class="col-sm-4">
+                        <input id="new_setup_password" name="new_setup_password" class="form-control" type="password" autocomplete="new-password" minlength="5" maxlength="72" required>
+                    </div>
+                </div>
+                <div class="row mb-2">
+                    <label for="new_setup_password_confirmation" class="col-sm-4">Setup password (again)</label>
+                    <div class="col-sm-4">
+                        <input id="new_setup_password_confirmation" name="new_setup_password_confirmation" class="form-control" type="password" autocomplete="new-password" minlength="5" maxlength="72" required>
+                    </div>
+                </div>
+                <button name="action" value="hash" class="btn btn-primary offset-sm-4" type="submit">Generate setup_password hash</button>
             </form>
         </section>
     @endif
+
+    <section class="mb-3">
+        <h2 class="h2">Hosting Environment Check</h2>
+        <ul>
+            <li>PHP {{ PHP_VERSION }}</li>
+            @foreach (array_combine(['mbstring', 'openssl', 'pdo', 'simplexml', 'session'], $extensions) as $extension => $loaded)
+                <li @class(['text-danger' => !$loaded])>{{ $extension }} {{ $loaded ? 'available' : 'unavailable' }}</li>
+            @endforeach
+        </ul>
+        <h2 class="h2">Database</h2>
+        <ul>
+            <li @class(['text-danger' => !$connected])>{{ $connected ? 'Database connection available.' : 'Database unavailable. Check the Postfix Admin configuration.' }}</li>
+            @if ($schema !== null)<li>Schema revision {{ $schema }}</li>@endif
+        </ul>
+    </section>
 
     @if ($setupPassword && $connected)
         <section class="card card-body mb-3">

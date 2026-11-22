@@ -19,6 +19,7 @@ final class SetupController
     {
         $error = null;
         $hash = null;
+        $hashError = null;
         $integrity = null;
         $created = false;
         $setupPassword = false;
@@ -45,7 +46,12 @@ final class SetupController
             if ($action === 'hash') {
                 $password = $request->input('new_setup_password');
                 abort_unless(is_string($password) && strlen($password) >= 5 && strlen($password) <= 72 && ! str_contains($password, "\0"), 400);
-                $hash = password_hash($password, PASSWORD_DEFAULT);
+                $confirmation = $request->input('new_setup_password_confirmation');
+                if (!is_string($confirmation) || $password !== $confirmation) {
+                    $hashError = 'The two passwords differ!';
+                } else {
+                    $hash = password_hash($password, PASSWORD_DEFAULT);
+                }
             } else {
                 $access->authorize($request);
                 abort_unless($backend->hasSupportedSchema(), 409);
@@ -72,7 +78,7 @@ final class SetupController
         return view('postfixadmin.setup', [
             'language' => 'en',
             'extensions' => array_map('extension_loaded', ['mbstring', 'openssl', 'pdo', 'simplexml', 'session']),
-        ] + compact('connected', 'created', 'error', 'hash', 'integrity', 'schema', 'setupPassword'));
+        ] + compact('connected', 'created', 'error', 'hash', 'hashError', 'integrity', 'schema', 'setupPassword'));
     }
 
     private function createAdmin(string $username, string $password, string $confirmation): array

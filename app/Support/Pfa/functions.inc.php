@@ -2454,11 +2454,18 @@ function check_db_version($error_out = true)
  * @param array $allowed_domains Domains authorized for the caller. Domains not listed here are marked as external.
  * @return string
  */
-function gen_show_status($show_alias, array $allowed_domains)
+function gen_show_status($show_alias, array $allowed_domains, bool $structured = false)
 {
     global $CONF;
     $table_alias = table_by_key('alias');
-    $stat_string = "";
+    $indicators = [];
+    $add = static function (string $status, bool $present, ?string $label = null, ?string $color = null) use (&$indicators, $CONF): void {
+        $indicators[] = [
+            'present' => $present,
+            'label' => $label ?? trim(Config::lang('pStatus_'.$status)),
+            'color' => $color ?? ($CONF['show_'.$status.'_color'] ?? ''),
+        ];
+    };
 
     $stat_goto = "";
     $stat_result = db_query_one("SELECT goto FROM $table_alias WHERE address=?", array($show_alias));
@@ -2508,25 +2515,14 @@ function gen_show_status($show_alias, array $allowed_domains)
             }
         }
         foreach ($destination_status as $status => $present) {
-            if ($present) {
-                $tooltip = htmlspecialchars(Config::lang('pStatus_' . $status . '_tooltip'), ENT_QUOTES, 'UTF-8');
-                $color = htmlspecialchars($CONF['show_' . $status . '_color'], ENT_QUOTES, 'UTF-8');
-                $stat_string .= "<span role='img' aria-label='$tooltip' title='$tooltip' style='background-color:$color'>" .
-                    $CONF['show_status_text'] . '</span>&nbsp;';
-            } else {
-                $stat_string .= $CONF['show_status_text'] . '&nbsp;';
-            }
+            $add($status, $present, Config::lang('pStatus_'.$status.'_tooltip'));
         }
     }
 
     // Vacation CHECK
     if (array_key_exists('show_vacation', $CONF) && $CONF['show_vacation'] == 'YES') {
         $stat_result = db_query_one("SELECT * FROM " . table_by_key('vacation') . " WHERE email = ? AND active = ? ", array($show_alias, true));
-        if (!empty($stat_result)) {
-            $stat_string .= "<span style='background-color:" . $CONF['show_vacation_color'] . "'>" . $CONF['show_status_text'] . "</span>&nbsp;";
-        } else {
-            $stat_string .= $CONF['show_status_text'] . "&nbsp;";
-        }
+        $add('vacation', !empty($stat_result));
     }
 
     // Disabled CHECK
@@ -2535,11 +2531,7 @@ function gen_show_status($show_alias, array $allowed_domains)
             "SELECT * FROM " . table_by_key('mailbox') . " WHERE username = ? AND active = ?",
             array($show_alias, false)
         );
-        if (!empty($stat_result)) {
-            $stat_string .= "<span style='background-color:" . $CONF['show_disabled_color'] . "'>" . $CONF['show_status_text'] . "</span>&nbsp;";
-        } else {
-            $stat_string .= $CONF['show_status_text'] . "&nbsp;";
-        }
+        $add('disabled', !empty($stat_result));
     }
 
     // Expired CHECK
@@ -2559,11 +2551,7 @@ function gen_show_status($show_alias, array $allowed_domains)
             array($show_alias, true)
         );
 
-        if (!empty($stat_result)) {
-            $stat_string .= "<span style='background-color:" . $CONF['show_expired_color'] . "'>" . $CONF['show_status_text'] . "</span>&nbsp;";
-        } else {
-            $stat_string .= $CONF['show_status_text'] . "&nbsp;";
-        }
+        $add('expired', !empty($stat_result));
     }
 
     // POP/IMAP CHECK
@@ -2582,31 +2570,30 @@ function gen_show_status($show_alias, array $allowed_domains)
 
         //if the address passed in appears in its own goto field, its POP/IMAP
         # TODO: or not (might also be an alias loop) -> check mailbox table!
-        if (preg_match('/,' . $show_alias . ',/', ',' . $stat_goto . $stat_delimiter . ',')) {
-            $stat_string .= "<span  style='background-color:" . $CONF['show_popimap_color'] .
-                "'>" . $CONF['show_status_text'] . "</span>&nbsp;";
-        } else {
-            $stat_string .= $CONF['show_status_text'] . "&nbsp;";
-        }
+        $add('popimap', in_array($show_alias, explode(',', $stat_goto.$stat_delimiter), true));
     }
 
     // CUSTOM DESTINATION CHECK
-    if (count($CONF['show_custom_domains']) > 0) {
-        for ($i = 0; $i < sizeof($CONF['show_custom_domains']); $i++) {
-            if (preg_match('/^.*' . $CONF['show_custom_domains'][$i] . '.*$/', $stat_goto)) {
-                $stat_string .= "<span  style='background-color:" . $CONF['show_custom_colors'][$i] .
-                    "'>" . $CONF['show_status_text'] . "</span>&nbsp;";
-            } else {
-                $stat_string .= $CONF['show_status_text'] . "&nbsp;";
-            }
-        }
-    } else {
-        $stat_string .= "&nbsp;";
+    foreach ($CONF['show_custom_domains'] as $i => $pattern) {
+        $add('custom', preg_match('/^.*'.$pattern.'.*$/', $stat_goto) === 1,
+            Config::lang('pStatus_custom').$pattern, $CONF['show_custom_colors'][$i] ?? '');
     }
 
-    //   $stat_string .= "<span style='background-color:green'> &nbsp; </span> &nbsp;" .
-    //                  "<span style='background-color:blue'> &nbsp; </span> &nbsp;";
-    return $stat_string;
+    if ($structured) {
+        return $indicators;
+    }
+
+    $text = $CONF['show_status_text'];
+    $html = '';
+    foreach ($indicators as $item) {
+        $label = htmlspecialchars($item['label'], ENT_QUOTES, 'UTF-8');
+        $color = htmlspecialchars($item['color'], ENT_QUOTES, 'UTF-8');
+        $html .= $item['present']
+            ? "<span role='img' aria-label='$label' title='$label' style='background-color:$color'>$text</span>&nbsp;"
+            : $text.'&nbsp;';
+    }
+
+    return $html.($CONF['show_custom_domains'] === [] ? '&nbsp;' : '');
 }
 
 /**

@@ -61,6 +61,7 @@ final class VirtualListController
         $roles = $global ? ['admin', 'global-admin'] : ['admin'];
         $details = $backend->asActor($admin['username'], $roles, function () use ($admin, $domain, $domains, $search, $active, $size, $requested) {
             $aliasHandler = new AliasHandler(0, $admin['username']);
+            $aliasHandler->webformConfig();
             $aliasFilter = $search === '' ? ['domain' => $domain] : ['_' => $search];
             if ($active !== 'all') {
                 $aliasFilter['active'] = $active === 'active';
@@ -103,9 +104,11 @@ final class VirtualListController
             'quota' => Config::bool('quota'),
             'showUsage' => Config::bool('used_quotas'),
             'expiry' => Config::bool('password_expiration'),
-            'showVacation' => Config::bool('vacation_control_admin'),
+            'showVacation' => Config::bool('vacation_control_admin') && Config::bool('vacation'),
             'showSmtp' => Config::bool('smtp_active_flag'),
             'showAliases' => Config::bool('alias_control_admin'),
+            'showStatus' => Config::bool('show_status'),
+            'editMailboxAlias' => Config::bool($global ? 'alias_control' : 'alias_control_admin'),
         ] + compact('active', 'domain', 'domains', 'labels', 'language', 'params', 'search', 'tab'));
     }
 
@@ -137,7 +140,7 @@ final class VirtualListController
             $select .= ", $mailbox.password_expiry, $domainsTable.password_expiry AS domain_expiry";
             $from .= " LEFT JOIN $domainsTable ON $mailbox.domain = $domainsTable.domain";
         }
-        if (Config::bool('vacation_control_admin')) {
+        if (Config::bool('vacation_control_admin') && Config::bool('vacation')) {
             $vacation = table_by_key('vacation');
             $select .= ", $vacation.active AS vacation_active";
             $from .= " LEFT JOIN $vacation ON $mailbox.username = $vacation.email";
@@ -171,6 +174,28 @@ final class VirtualListController
         $offset = $this->offset($requested, $size, count($pages));
         $showMfa = db_query_one("SELECT 1 $query AND $mailbox.totp_secret IS NOT NULL AND $mailbox.totp_secret <> '' LIMIT 1", $params) !== null;
         $rows = db_query_all("SELECT $select $query $order LIMIT $size OFFSET $offset", $params);
+
+        $showStatus = Config::bool('show_status');
+        $delimiter = Config::read_string('recipient_delimiter');
+        $vacationTarget = Config::bool('vacation') ? '@'.Config::read_string('vacation_domain') : null;
+        foreach ($rows as &$row) {
+            if ($showStatus) {
+                $row['status_indicators'] = gen_show_status($row['username'], $domains, true);
+            }
+            if ($includeAliases) {
+                $row['goto_mailbox'] = false;
+                $row['goto_other'] = [];
+                foreach (explode(',', (string) ($row['goto'] ?? '')) as $destination) {
+                    if ($destination === $row['username']
+                        || recipient_delimiter_base_address($destination, $delimiter) === $row['username']) {
+                        $row['goto_mailbox'] = true;
+                    } elseif ($destination !== '' && ($vacationTarget === null || !str_ends_with($destination, $vacationTarget))) {
+                        $row['goto_other'][] = $destination;
+                    }
+                }
+            }
+        }
+        unset($row);
 
         return [$rows, $pages, $offset, $showMfa];
     }

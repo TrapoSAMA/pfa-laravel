@@ -3,9 +3,11 @@
 namespace App\Providers;
 
 use App\Support\Pfa\Config;
+use App\Support\PortalNavigation;
 use App\Support\PostfixAdmin;
 use Illuminate\Database\MySqlConnection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 use RuntimeException;
 
@@ -24,6 +26,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        View::composer('postfixadmin.layout', static function (\Illuminate\View\View $view): void {
+            $view->with('navigation', PortalNavigation::forRequest(request(), app(PostfixAdmin::class)));
+        });
+
         DB::extend('pfa_mysql', function (array $config, string $name): MySqlConnection {
             $this->app->make(PostfixAdmin::class)->boot();
             if (! db_mysql()) {

@@ -2,111 +2,136 @@
 @extends('postfixadmin.layout')
 
 @section('content')
-    <section id="main_div" class="card card-body">
-        @if ($heading !== '')
-            <h1 class="h4">{{ html_entity_decode($heading) }}</h1>
+    <section id="main_div" class="card">
+        @if (count($admins) > 1 || $dnsEnabled)
+            <div class="card-header d-flex align-items-center gap-2 flex-wrap">
+                @if (count($admins) > 1)
+                    <form method="get" action="{{ route('postfixadmin.admin.list') }}" class="d-flex gap-2">
+                        <input type="hidden" name="table" value="{{ $table }}">
+                        <label class="visually-hidden" for="username">{{ $labels['admin'] }}</label>
+                        <select id="username" name="username" class="form-select form-select-sm w-auto">
+                            @foreach ($admins as $admin)
+                                <option value="{{ $admin }}" @selected($selected === $admin)>{{ $admin }}</option>
+                            @endforeach
+                        </select>
+                        <button class="btn btn-sm btn-secondary" type="submit">{{ $labels['go'] }}</button>
+                    </form>
+                @endif
+                @if ($dnsEnabled)
+                    <form method="post" action="{{ route('postfixadmin.admin.dns') }}">
+                        @csrf
+                        <input type="hidden" name="username" value="{{ $selected }}">
+                        @if ((string) ($params['search']['dns_active'] ?? '') === '0')
+                            <input type="hidden" name="search_dns_active" value="0">
+                        @endif
+                        <button class="btn btn-sm btn-secondary" type="submit" title="{{ $labels['dns_refresh'] }}" aria-label="{{ $labels['dns_refresh'] }}">
+                            <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> DNS
+                        </button>
+                    </form>
+                    @if ($dnsCount > 0)
+                        <a class="btn btn-sm btn-danger" href="{{ route('postfixadmin.admin.list', ['table' => 'domain', 'username' => $params['username'] ?? null, 'search' => ['dns_active' => 0]]) }}">
+                            <i class="bi bi-exclamation-triangle" aria-hidden="true"></i> DNS ({{ $dnsCount }})
+                        </a>
+                    @endif
+                    @if ((string) ($params['search']['dns_active'] ?? '') === '0')
+                        <a class="btn btn-sm btn-outline-secondary" href="{{ route('postfixadmin.admin.list', ['table' => 'domain', 'username' => $params['username'] ?? null, 'reset_search' => 1]) }}"
+                           title="{{ $labels['cancel'] }}" aria-label="{{ $labels['cancel'] }}"><i class="bi bi-x-lg" aria-hidden="true"></i></a>
+                    @endif
+                    <small class="text-muted">{{ $labels['dns_oldest_check'] }}: {{ $dnsOldest ?: $labels['dns_not_checked'] }}</small>
+                @endif
+            </div>
         @endif
-        @if ($admins !== [] || $simpleSearch)
-            <form method="get" action="{{ route('postfixadmin.admin.list') }}" class="d-flex flex-wrap gap-2 mb-3">
+        @if ($simpleSearch)
+            <form method="get" action="{{ route('postfixadmin.admin.list') }}" class="d-flex flex-wrap gap-2 p-3">
                 <input type="hidden" name="table" value="{{ $table }}">
-                @if ($admins !== [])
-                    <label for="username">{{ $labels['admin'] }}</label>
-                    <select id="username" name="username" class="form-select w-auto">
-                        @foreach ($admins as $admin)
-                            <option value="{{ $admin }}" @selected($selected === $admin)>{{ $admin }}</option>
-                        @endforeach
-                    </select>
-                @endif
-                @if ($simpleSearch)
-                    <label for="list-search">{{ $labels['pMain_search_button'] }}</label>
-                    <input id="list-search" class="form-control w-auto" name="search[_]" value="{{ $params['search']['_'] ?? '' }}">
-                @endif
+                @isset($params['username'])<input type="hidden" name="username" value="{{ $params['username'] }}">@endisset
+                <label class="visually-hidden" for="list-search">{{ $labels['pMain_search_button'] }}</label>
+                <input id="list-search" class="form-control w-auto" name="search[_]" value="{{ $params['search']['_'] ?? '' }}">
                 <button class="btn btn-secondary" type="submit">{{ $labels['go'] }}</button>
+                @if ($params['search'])
+                    <a class="btn btn-outline-secondary" href="{{ route('postfixadmin.admin.list', ['table' => $table, 'username' => $params['username'] ?? null, 'reset_search' => 1]) }}">{{ $labels['cancel'] }}</a>
+                @endif
             </form>
         @endif
-        @if ($params['search'])
-            <a href="{{ route('postfixadmin.admin.list', ['table' => $table, 'username' => $params['username'] ?? null, 'reset_search' => 1]) }}">{{ $labels['cancel'] }}</a>
+        @if ($heading !== '')
+            <h1 class="card-header text-center fw-bold fs-6 mb-0">{{ html_entity_decode($heading) }}</h1>
         @endif
-        @if ($dnsEnabled)
-            <form method="post" action="{{ route('postfixadmin.admin.dns') }}" class="mb-2">
-                @csrf
-                <input type="hidden" name="username" value="{{ $selected }}">
-                @if (isset($params['search']['dns_active']) && (string) $params['search']['dns_active'] === '0')
-                    <input type="hidden" name="search_dns_active" value="0">
-                @endif
-                <button class="btn btn-sm btn-secondary" type="submit">{{ $labels['dns_refresh'] }}</button>
-            </form>
-            <p>{{ $labels['dns_oldest_check'] }} {{ $dnsOldest ?: $labels['dns_not_checked'] }}
-                @if ($dnsCount > 0)
-                    <a href="{{ route('postfixadmin.admin.list', ['table' => 'domain', 'username' => $params['username'] ?? null, 'search' => ['dns_active' => 0]]) }}">DNS ({{ $dnsCount }})</a>
-                @endif
-            </p>
-        @endif
-        <div class="table-responsive">
-            <table id="admin_table" class="table table-hover table-sm">
-                <thead>
-                    <tr>
-                        @foreach ($fields as $field)
-                            <th scope="col">{{ html_entity_decode($field['label']) }}</th>
-                        @endforeach
-                        <th scope="col"><span class="visually-hidden">{{ $labels['edit'] }}</span></th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach ($rows as $row)
+        <div class="card-body">
+            @if (count($pagination) > 4)
+                <div class="mb-3">
+                    @include('postfixadmin.list-pagination', ['heading' => $heading ?: $labels['pViewlog_pagination']])
+                </div>
+            @endif
+            <div @class(['table-responsive', 'domain-list-scroll' => $table === 'domain', 'virtual-list-scroll' => in_array($table, ['alias', 'aliasdomain'], true)])>
+                <table id="admin_table" class="table table-hover table-sm table-striped align-middle">
+                    <thead>
                         <tr>
-                            @foreach ($fields as $key => $field)
-                                @php($value = $field['type'] === 'bool' ? ($row['_'.$key] ?? '') : ($row[$key] ?? ''))
-                                <td class="list-col-{{ $key }}">
-                                    @if (is_array($value))
-                                        @foreach ($value as $item)
-                                            <div>{{ $item }}</div>
-                                        @endforeach
-                                    @elseif ($table === 'domain' && $key === 'domain')
-                                        <a href="{{ route('postfixadmin.admin.virtual', ['domain' => $value]) }}">{{ $value }}</a>
-                                        @if (!empty($row['mfa'])) <span class="badge text-bg-success">{{ $labels['mfa'] }}</span> @endif
-                                        @if (!empty($row['full_mailbox_count'])) <span class="text-danger">({{ $row['full_mailbox_count'] }})</span> @endif
-                                        @if ($dnsEnabled && isset($row['dns_active']) && !$row['dns_active']) <span class="text-danger">{{ $labels['dns_inactive'] }}</span> @endif
-                                    @elseif ($key === 'active' && !empty($row['_can_edit']) && isset($row[$idField]))
-                                        <form method="post" action="{{ route('postfixadmin.admin.active') }}">
-                                            @csrf
-                                            <input type="hidden" name="table" value="{{ $table }}">
-                                            <input type="hidden" name="id" value="{{ $row[$idField] }}">
-                                            <input type="hidden" name="active" value="{{ $row['active'] ? 0 : 1 }}">
-                                            <button class="btn btn-sm btn-outline-secondary" type="submit">{{ $value }}</button>
-                                        </form>
-                                    @else
-                                        {{ $value }}
+                            @foreach ($fields as $fieldKey => $field)
+                                <th scope="col" class="list-col-{{ $fieldKey }}">{{ html_entity_decode($field['label']) }}</th>
+                            @endforeach
+                            <th scope="col" class="list-col-action"><span class="visually-hidden">{{ $labels['edit'] }}</span></th>
+                            <th scope="col" class="list-col-action"><span class="visually-hidden">{{ $labels['del'] }}</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach ($rows as $row)
+                            <tr>
+                                @foreach ($fields as $key => $field)
+                                    @php($value = $field['type'] === 'bool' ? ($row['_'.$key] ?? '') : ($row[$key] ?? ''))
+                                    <td class="list-col-{{ $key }}">
+                                        @if (is_array($value))
+                                            @foreach ($value as $item)
+                                                <div>{{ $item }}</div>
+                                            @endforeach
+                                        @elseif ($table === 'domain' && $key === 'domain')
+                                            @include('postfixadmin.domain-list-link')
+                                        @elseif ($table === 'domain' && $field['type'] === 'quot')
+                                            @include('postfixadmin.domain-list-quota')
+                                        @elseif ($key === 'mfa')
+                                            {{ $labels[!empty($row['mfa']) ? 'YES' : 'NO'] }}
+                                        @elseif ($key === 'active' && !empty($row['_can_edit']) && isset($row[$idField]))
+                                            @include('postfixadmin.active-status', ['id' => $row[$idField], 'field' => 'active', 'status' => $row['active'], 'caption' => $field['label'], 'useIcon' => true])
+                                        @else
+                                            {{ $value }}
+                                        @endif
+                                    </td>
+                                @endforeach
+                                <td class="list-col-action">
+                                    @if (!empty($row['_can_edit']) && isset($row[$idField]))
+                                        <a class="btn btn-sm btn-primary list-action-icon"
+                                           href="{{ route('postfixadmin.admin.edit', ['table' => $table, 'edit' => $row[$idField]]) }}"
+                                           title="{{ $labels['edit'] }}" aria-label="{{ $labels['edit'] }}">
+                                            <i class="bi bi-pencil" aria-hidden="true"></i>
+                                        </a>
                                     @endif
                                 </td>
-                            @endforeach
-                            <td>
-                                @if (!empty($row['_can_edit']) && isset($row[$idField]))
-                                    <a href="{{ route('postfixadmin.admin.edit', ['table' => $table, 'edit' => $row[$idField]]) }}">{{ $labels['edit'] }}</a>
-                                @endif
-                                @if (!empty($row['_can_delete']) && isset($row[$idField]))
-                                    @include('postfixadmin.delete-item', ['id' => $row[$idField]])
-                                @endif
-                            </td>
-                        </tr>
-                    @endforeach
-                </tbody>
-            </table>
+                                <td class="list-col-action">
+                                    @if (!empty($row['_can_delete']) && isset($row[$idField]))
+                                        @include('postfixadmin.delete-item', ['id' => $row[$idField]])
+                                    @endif
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+            @if (count($pagination) > 4)
+                <div class="mt-3">
+                    @include('postfixadmin.list-pagination', ['heading' => $heading ?: $labels['pViewlog_pagination']])
+                </div>
+            @endif
         </div>
-        @if (count($pagination) > 3)
-            <nav aria-label="{{ $heading ?: $labels['pViewlog_pagination'] }}">
-                <ul class="pagination flex-wrap">
-                    @foreach ($pagination as $item)
-                        <li class="page-item @if (!empty($item['active'])) active @endif">
-                            @if (!empty($item['disabled']) || !empty($item['active']))
-                                <span class="page-link" @if (!empty($item['active'])) aria-current="page" @endif>{{ html_entity_decode($item['label']) }}</span>
-                            @else
-                                <a class="page-link" href="{{ html_entity_decode($item['url']) }}">{{ html_entity_decode($item['label']) }}</a>
-                            @endif
-                        </li>
-                    @endforeach
-                </ul>
-            </nav>
-        @endif
+        <div class="card-footer">
+            <div class="btn-group">
+                @if ($createLabel !== null)
+                    <a class="btn btn-secondary" href="{{ route('postfixadmin.admin.edit', ['table' => $table]) }}">
+                        <i class="bi bi-plus-circle" aria-hidden="true"></i> {{ $createLabel }}
+                    </a>
+                @endif
+                <a class="btn btn-secondary" href="{{ route('postfixadmin.admin.list', $params + ['output' => 'csv', 'domain' => '']) }}">
+                    <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> {{ $labels['download_csv'] }}
+                </a>
+            </div>
+        </div>
     </section>
 @endsection

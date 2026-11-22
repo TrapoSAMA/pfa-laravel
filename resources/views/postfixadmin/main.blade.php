@@ -35,21 +35,8 @@
 
         <section class="mt-3" aria-labelledby="dashboard-heading">
             <h2 id="dashboard-heading" class="h4">{{ $labels['pMain_dashboard'] }}</h2>
-            <ul class="list-group">
-                @foreach ($actions as [$target, $title, $description])
-                    <li class="list-group-item">
-                        <a href="{{ $target }}">{{ $labels[$title] }}</a>
-                        @if ($description !== null)
-                            <span class="d-block">{{ $labels[$description] }}</span>
-                        @endif
-                    </li>
-                @endforeach
-            </ul>
+            @include('postfixadmin.dashboard-actions', ['logoutRoute' => 'postfixadmin.admin.logout', 'logoutDescription' => 'pMain_logout'])
         </section>
 
-        <form class="mt-3" method="post" action="{{ route('postfixadmin.admin.logout') }}">
-            @csrf
-            <button class="btn btn-secondary" type="submit">{{ $labels['pMenu_logout'] }}</button>
-        </form>
     </div>
 @endsection

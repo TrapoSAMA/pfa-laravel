@@ -166,3 +166,55 @@ div#login{ max-width: 35em; }
   border-color: #0d6efd;
   box-shadow: inset 0 1px 1px rgba(0, 0, 0, .075), 0 0 .5rem rgba(13, 110, 253, .6);
 }
+
+.pfa-dashboard-actions td {
+  vertical-align: middle;
+}
+
+.pfa-dashboard-actions td:first-child {
+  width: 1%;
+  min-width: min(150px, 35vw);
+}
+
+@media (min-width: 576px) {
+  .pfa-dashboard-actions td:first-child { white-space: nowrap; }
+}
+
+#pfa-navigation [aria-current="page"] {
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+#pfa-navigation .dropdown-menu {
+  --bs-dropdown-item-padding-x: 1rem;
+  --bs-dropdown-item-padding-y: .45rem;
+}
+
+#pfa-navigation .pfa-nav-link {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 1200px) {
+  #pfa-navigation .nav-link { white-space: nowrap; }
+  #pfa-navigation .dropdown-menu {
+    inline-size: max-content;
+    min-inline-size: 13rem;
+    max-inline-size: min(28rem, calc(100vw - 2rem));
+  }
+}
+
+.pfa-quota-meter {
+  appearance: none;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.pfa-quota-meter::-webkit-meter-bar { background: transparent; border: 0; border-radius: 0; }
+.pfa-quota-meter::-webkit-meter-optimum-value { background: var(--pfa-quota-color); }
+.pfa-quota-meter::-moz-meter-bar { background: var(--pfa-quota-color); }
+.pfa-quota-low { --pfa-quota-color: #05f905; }
+.pfa-quota-mid { --pfa-quota-color: #e3e909; }
+.pfa-quota-high { --pfa-quota-color: #f90509; }

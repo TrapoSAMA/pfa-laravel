@@ -39,6 +39,50 @@ listens at http://localhost:8086/. For a standalone development instance,
 use php artisan serve --host=127.0.0.1 --port=8086 if that port is available.
 Use php8.4 in place of php on the local WSL installation.
 
+## Triton (Rocky Linux and Apache httpd)
+
+These paths assume Laravel is installed at /var/www/html/postfixadmin.
+For a parallel trial, use a separate directory and URL and adjust the
+Alias, Directory, and APP_URL together.
+
+Set the public URL in .env:
+
+    APP_URL=https://triton.edcom.cl/postfixadmin
+
+Keep .env next to artisan. If the deployment user and PHP-FPM account
+differ, use mode 640 and set the group to the one that lets the PHP-FPM
+account read the file. Apply the same permissions to
+pfa-config/config.local.php. When PHP-FPM runs as the file owner, mode 600
+is sufficient. PHP-FPM also needs write access to storage/ and bootstrap/cache/.
+
+In the HTTPS virtual host, retain the existing Alias and add the Directory
+block for Laravel:
+
+    Alias /postfixadmin /var/www/html/postfixadmin/public
+
+    <Directory "/var/www/html/postfixadmin/public">
+        Require all granted
+        AllowOverride All
+        DirectoryIndex index.php
+    </Directory>
+
+Ensure public/.htaccess exists and httpd loads rewrite_module. Check the
+configuration and reload Apache:
+
+    sudo httpd -M | grep rewrite_module
+    sudo httpd -t && sudo systemctl reload httpd
+
+Open /postfixadmin/login.php after reloading. Apache should route this URL
+to public/index.php through the rewrite rules. If index.php itself returns
+File not found, verify the Alias target and the path passed to PHP-FPM.
+If index.php responds but login.php returns 404, check mod_rewrite and
+whether Apache reads public/.htaccess.
+
+To return to master in the same physical directory, restore the previous
+application files and remove only the Laravel-specific Directory block.
+Keep the original Alias, then run sudo httpd -t and reload httpd. Handle any
+database changes separately according to the schema and backup plan.
+
 ## Work with an existing PostfixAdmin database
 
 The application reuses the PostfixAdmin schema. Back up the database before

@@ -50,6 +50,7 @@ final class AccountListController
                 if (is_string($requested) && in_array($requested, $admins, true) && $requested !== $selected) {
                     $selected = $requested;
                     $handler = new $class(0, $selected);
+                    $config = $handler->webformConfig();
                 }
             }
 
@@ -83,10 +84,14 @@ final class AccountListController
                 $params['username'] = $selected;
             }
             $messages = $handler->getMsg();
+            $createLabel = !empty($messages['can_create']) && isset($config['create_button'])
+                ? ($labels[$config['create_button']] ?? null)
+                : null;
             $dns = $table === 'domain' && \App\Support\Pfa\DomainDnsStatus::configuredMode() > 0;
 
             return view('postfixadmin.account-list', [
                 'admins' => $admins,
+                'createLabel' => $createLabel,
                 'dnsCount' => $dns ? $handler->countInactiveDns() : 0,
                 'dnsEnabled' => $dns,
                 'dnsOldest' => $dns ? $handler->oldestDnsCheck() : '',

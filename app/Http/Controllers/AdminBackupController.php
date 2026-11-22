@@ -48,7 +48,7 @@ final class AdminBackupController
         if ($request->isMethod('GET')) {
             $language = $session->get('pfa.language', Languages::check_language(false));
 
-            return view('postfixadmin.backup', ['language' => $language, 'supported' => db_mysql()]);
+            return view('postfixadmin.backup', ['language' => $language, 'supported' => db_mysql(), 'labels' => $backend->labels($language)]);
         }
 
         abort_unless(db_mysql(), 501);

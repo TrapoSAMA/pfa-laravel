@@ -146,7 +146,7 @@ final class EditAccountItemController
             'heading' => $labels[$form[$new ? 'formtitle_create' : 'formtitle_edit']],
             'labels' => $labels,
             'language' => $language,
-            'submit' => $labels[$new ? $form['create_button'] : 'save'],
+            'submit' => $labels[$new || $table === 'adminpassword' ? $form['create_button'] : 'save'],
             'table' => $table,
             'values' => $values,
         ]);

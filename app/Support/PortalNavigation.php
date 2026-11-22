@@ -1,0 +1,229 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Support;
+
+use App\Support\Pfa\Config;
+use App\Support\Pfa\MailboxnameHandler;
+use App\Support\Pfa\VacationHandler;
+use Illuminate\Http\Request;
+
+final class PortalNavigation
+{
+    private const ICONS = [
+        'pMenu_overview' => 'grid-3x3-gap', 'pAdminMenu_list_domain' => 'list-task',
+        'pAdminMenu_admin' => 'list', 'pAdminMenu_domain' => 'list-task',
+        'pAdminMenu_virtual' => 'list-ul', 'pAdminMenu_list_virtual' => 'list-ul',
+        'pAdminMenu_create_domain' => 'plus', 'add_alias' => 'plus-circle',
+        'add_mailbox' => 'inbox', 'add_alias_domain' => 'plus-circle',
+        'pAdminMenu_list_admin' => 'list', 'pAdminMenu_create_admin' => 'plus',
+        'pMenu_fetchmail' => 'list-ul', 'pFetchmail_new_entry' => 'plus-circle',
+        'pMenu_sendmail_menu' => 'send', 'pMenu_sendmail' => 'send',
+        'pAdminMenu_broadcast_message' => 'share',
+        'pMenu_dkim_menu' => 'patch-check', 'pMenu_dkim' => 'patch-check',
+        'pMenu_dkim_signing' => 'list', 'pDkim_new_key' => 'plus', 'pDkim_new_sign' => 'plus',
+        'pMenu_security' => 'lock', 'pMenu_password' => 'lock', 'change_password' => 'lock',
+        'pMenu_totp' => 'lock', 'pUsersMenu_totp' => 'lock', 'pMenu_totp_exceptions' => 'lock',
+        'pMenu_app_passwords' => 'lock', 'pMenu_viewlog' => 'file-text',
+        'pUpdate_title' => 'arrow-repeat', 'pAdminMenu_backup' => 'list',
+        'pUsersMenu_vacation' => 'calendar-event', 'pUsersMenu_edit_alias' => 'forward',
+        'pUsersMenu_edit_name' => 'person',
+    ];
+
+    public static function icon(string $label): ?string
+    {
+        return self::ICONS[$label] ?? null;
+    }
+
+    public static function forRequest(Request $request, PostfixAdmin $backend): ?array
+    {
+        $portal = $request->routeIs('postfixadmin.mailbox.*') ? 'mailbox' : 'admin';
+        if (! $request->routeIs("postfixadmin.$portal.*")
+            || $request->routeIs("postfixadmin.$portal.login", "postfixadmin.$portal.mfa",
+                "postfixadmin.$portal.password_recover", "postfixadmin.$portal.password_change")
+            || $request->session()->has("pfa.{$portal}_pending")) {
+            return null;
+        }
+
+        $username = $request->session()->get("pfa.$portal.username");
+        if (! is_string($username)) {
+            return null;
+        }
+
+        $backend->boot();
+        if ($portal === 'admin') {
+            $admin = $backend->activeAdmin($username);
+            if ($admin === null) {
+                return null;
+            }
+            $items = self::adminMenu($request, (bool) $admin['superadmin']);
+        } else {
+            $table = table_by_key('mailbox');
+            if (db_query_one("SELECT username FROM $table WHERE username = :username AND active = :active", [
+                'username' => $username, 'active' => true,
+            ]) === null) {
+                return null;
+            }
+            $items = self::mailboxMenu($username);
+        }
+
+        return ['portal' => $portal, 'items' => $items, 'global' => !empty($admin['superadmin'])];
+    }
+
+    private static function adminMenu(Request $request, bool $global): array
+    {
+        $links = array_column(self::adminActions($global), 0, 1);
+        $links['pAdminMenu_list_domain'] = $links['pMenu_overview'];
+        if (isset($links['pUsersMenu_totp'])) {
+            $links['pMenu_totp'] = $links['pUsersMenu_totp'];
+            $links['pMenu_totp_exceptions'] = route('postfixadmin.admin.list', ['table' => 'totpexception']);
+        }
+        $domain = $request->query('domain');
+        if (is_string($domain) && $domain !== '') {
+            $links['add_mailbox'] = route('postfixadmin.admin.edit', ['table' => 'mailbox', 'domain' => $domain]);
+            $links['add_alias'] = route('postfixadmin.admin.edit', ['table' => 'alias', 'domain' => $domain]);
+        }
+
+        return self::orderedMenu($links, [
+            'pAdminMenu_admin' => ['pAdminMenu_list_admin', 'pAdminMenu_create_admin'],
+            'pAdminMenu_domain' => ['pAdminMenu_list_domain', 'pAdminMenu_create_domain'],
+            'pAdminMenu_virtual' => ['pAdminMenu_list_virtual', 'add_mailbox', 'add_alias', 'add_alias_domain'],
+            'pMenu_fetchmail_menu' => ['pMenu_fetchmail', 'pFetchmail_new_entry'],
+            'pMenu_sendmail_menu' => ['pMenu_sendmail', 'pAdminMenu_broadcast_message'],
+            'pMenu_dkim_menu' => ['pMenu_dkim', 'pMenu_dkim_signing', 'pDkim_new_key', 'pDkim_new_sign'],
+            ...self::securityMenu('pMenu_password', 'pMenu_totp'),
+            'pUpdate_title', 'pAdminMenu_backup', 'pMenu_viewlog',
+        ]);
+    }
+
+    private static function mailboxMenu(string $username): array
+    {
+        return self::orderedMenu(array_column(self::mailboxActions($username), 0, 1), [
+            'pUsersMenu_vacation', 'pUsersMenu_edit_alias', 'pUsersMenu_edit_name',
+            ...self::securityMenu('change_password', 'pUsersMenu_totp'),
+        ]);
+    }
+
+    private static function securityMenu(string $password, string $totp): array
+    {
+        return Config::bool('totp')
+            ? ['pMenu_security' => [$password, $totp, 'pMenu_totp_exceptions', 'pMenu_app_passwords']]
+            : [$password];
+    }
+
+    private static function orderedMenu(array $links, array $order): array
+    {
+        $menu = [];
+        foreach ($order as $group => $entry) {
+            if (is_string($entry)) {
+                if (isset($links[$entry])) {
+                    $menu[] = ['title' => $entry, 'url' => $links[$entry]];
+                }
+                continue;
+            }
+
+            $items = [];
+            foreach ($entry as $title) {
+                if (isset($links[$title])) {
+                    $items[] = ['title' => $title, 'url' => $links[$title]];
+                }
+            }
+            if ($items !== []) {
+                $menu[] = ['title' => $group, 'items' => $items];
+            }
+        }
+
+        return $menu;
+    }
+
+    public static function adminDashboardActions(bool $global): array
+    {
+        $dashboardLabels = [
+            'pMenu_overview', 'add_alias', 'add_mailbox', 'pMenu_sendmail',
+            'pMenu_dkim', 'pMenu_password', 'pMenu_viewlog',
+        ];
+
+        return array_values(array_filter(self::adminActions($global), static fn (array $action): bool =>
+            in_array($action[1], $dashboardLabels, true)));
+    }
+
+    private static function adminActions(bool $global): array
+    {
+        $actions = [
+            [route('postfixadmin.admin.list', ['table' => 'domain']), 'pMenu_overview', 'pMain_overview'],
+            [route('postfixadmin.admin.virtual'), 'pAdminMenu_list_virtual', null],
+            [route('postfixadmin.admin.edit', ['table' => 'alias']), 'add_alias', 'pMain_create_alias'],
+            [route('postfixadmin.admin.edit', ['table' => 'mailbox']), 'add_mailbox', 'pMain_create_mailbox'],
+        ];
+
+        if (Config::bool('alias_domain')) {
+            $actions[] = [route('postfixadmin.admin.edit', ['table' => 'aliasdomain']), 'add_alias_domain', null];
+        }
+        if (Config::bool('fetchmail')) {
+            $actions[] = [route('postfixadmin.admin.list', ['table' => 'fetchmail']), 'pMenu_fetchmail', null];
+            $actions[] = [route('postfixadmin.admin.edit', ['table' => 'fetchmail']), 'pFetchmail_new_entry', null];
+        }
+        if (Config::bool('sendmail')) {
+            $actions[] = [route('postfixadmin.admin.sendmail'), 'pMenu_sendmail', 'pMain_sendmail'];
+            if ($global || Config::bool('sendmail_all_admins')) {
+                $actions[] = [route('postfixadmin.admin.broadcast'), 'pAdminMenu_broadcast_message', null];
+            }
+        }
+        if (Config::bool('dkim') && ($global || Config::bool('dkim_all_admins'))) {
+            $actions[] = [route('postfixadmin.admin.list', ['table' => 'dkim']), 'pMenu_dkim', 'pMain_dkim'];
+            $actions[] = [route('postfixadmin.admin.list', ['table' => 'dkimsigning']), 'pMenu_dkim_signing', null];
+            $actions[] = [route('postfixadmin.admin.edit', ['table' => 'dkim']), 'pDkim_new_key', null];
+            $actions[] = [route('postfixadmin.admin.edit', ['table' => 'dkimsigning']), 'pDkim_new_sign', null];
+        }
+        $actions[] = [route('postfixadmin.admin.edit', ['table' => 'adminpassword']), 'pMenu_password', 'pMain_password'];
+        if (Config::bool('totp')) {
+            $actions[] = [route('postfixadmin.admin.totp'), 'pUsersMenu_totp', null];
+            $actions[] = [route('postfixadmin.admin.totp_exceptions'), 'pMenu_totp_exceptions', null];
+        }
+        if (Config::bool('app_passwords')) {
+            $actions[] = [route('postfixadmin.admin.app_passwords'), 'pMenu_app_passwords', null];
+        }
+        if (Config::bool('logging')) {
+            $actions[] = [route('postfixadmin.admin.log'), 'pMenu_viewlog', 'pMain_viewlog'];
+        }
+
+        if ($global) {
+            $actions[] = [route('postfixadmin.admin.list', ['table' => 'admin']), 'pAdminMenu_list_admin', null];
+            $actions[] = [route('postfixadmin.admin.edit', ['table' => 'admin']), 'pAdminMenu_create_admin', null];
+            $actions[] = [route('postfixadmin.admin.edit', ['table' => 'domain']), 'pAdminMenu_create_domain', null];
+            $actions[] = [route('postfixadmin.admin.update'), 'pUpdate_title', null];
+            if (app()->environment('local') && config('postfixadmin.allow_local_backup') && Config::bool('backup') && ! db_pgsql()) {
+                $actions[] = [route('postfixadmin.admin.backup'), 'pAdminMenu_backup', null];
+            }
+        }
+
+        return $actions;
+    }
+
+    public static function mailboxActions(string $username, bool $showVacationStatus = false): array
+    {
+        $actions = [];
+
+        if (Config::bool('vacation')) {
+            $onVacation = $showVacationStatus && (new VacationHandler($username))->check_vacation();
+            $actions[] = [route('postfixadmin.mailbox.vacation'), 'pUsersMenu_vacation', $onVacation ? 'pUsersMain_vacationSet' : 'pUsersMain_vacation'];
+        }
+        if (Config::bool('edit_alias')) {
+            $actions[] = [route('postfixadmin.mailbox.edit', ['table' => 'alias', 'edit' => $username]), 'pUsersMenu_edit_alias', 'pUsersMain_edit_alias'];
+        }
+        $actions[] = [route('postfixadmin.mailbox.password'), 'change_password', 'pUsersMain_password'];
+        if (MailboxnameHandler::userCanEditName($username)) {
+            $actions[] = [route('postfixadmin.mailbox.edit', ['table' => 'mailboxname', 'edit' => $username]), 'pUsersMenu_edit_name', 'pCreate_mailbox_name_text'];
+        }
+        if (Config::bool('totp')) {
+            $actions[] = [route('postfixadmin.mailbox.totp'), 'pUsersMenu_totp', 'pUsersMain_totp'];
+            $actions[] = [route('postfixadmin.mailbox.totp_exceptions'), 'pMenu_totp_exceptions', 'pUsersMain_totp_exceptions'];
+        }
+        if (Config::bool('app_passwords')) {
+            $actions[] = [route('postfixadmin.mailbox.app_passwords'), 'pMenu_app_passwords', 'pUsersMain_app_passwords'];
+        }
+
+        return $actions;
+    }
+}

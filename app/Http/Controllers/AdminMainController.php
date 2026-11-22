@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Support\PostfixAdmin;
-use Config;
+use App\Support\PortalNavigation;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -55,50 +55,7 @@ final class AdminMainController
             }
         }
 
-        $actions = [
-            [route('postfixadmin.admin.list', ['table' => 'domain']), 'pMenu_overview', 'pMain_overview'],
-            [route('postfixadmin.admin.virtual'), 'pAdminMenu_list_virtual', null],
-            [route('postfixadmin.admin.edit', ['table' => 'alias']), 'add_alias', 'pMain_create_alias'],
-            [route('postfixadmin.admin.edit', ['table' => 'mailbox']), 'add_mailbox', 'pMain_create_mailbox'],
-        ];
-
-        if (Config::bool('alias_domain')) {
-            $actions[] = [route('postfixadmin.admin.edit', ['table' => 'aliasdomain']), 'add_alias_domain', null];
-        }
-        if (Config::bool('fetchmail')) {
-            $actions[] = [route('postfixadmin.admin.list', ['table' => 'fetchmail']), 'pMenu_fetchmail', null];
-        }
-        if (Config::bool('sendmail')) {
-            $actions[] = [route('postfixadmin.admin.sendmail'), 'pMenu_sendmail', 'pMain_sendmail'];
-            if ($admin['superadmin'] || Config::bool('sendmail_all_admins')) {
-                $actions[] = [route('postfixadmin.admin.broadcast'), 'pAdminMenu_broadcast_message', null];
-            }
-        }
-        if (Config::bool('dkim') && ($admin['superadmin'] || Config::bool('dkim_all_admins'))) {
-            $actions[] = [route('postfixadmin.admin.list', ['table' => 'dkim']), 'pMenu_dkim', 'pMain_dkim'];
-            $actions[] = [route('postfixadmin.admin.list', ['table' => 'dkimsigning']), 'pMenu_dkim_signing', null];
-        }
-        $actions[] = [route('postfixadmin.admin.edit', ['table' => 'adminpassword']), 'pMenu_password', 'pMain_password'];
-        if (Config::bool('totp')) {
-            $actions[] = [route('postfixadmin.admin.totp'), 'pUsersMenu_totp', null];
-            $actions[] = [route('postfixadmin.admin.totp_exceptions'), 'pMenu_totp_exceptions', null];
-        }
-        if (Config::bool('app_passwords')) {
-            $actions[] = [route('postfixadmin.admin.app_passwords'), 'pMenu_app_passwords', null];
-        }
-        if (Config::bool('logging')) {
-            $actions[] = [route('postfixadmin.admin.log'), 'pMenu_viewlog', 'pMain_viewlog'];
-        }
-
-        if ($admin['superadmin']) {
-            $actions[] = [route('postfixadmin.admin.list', ['table' => 'admin']), 'pAdminMenu_list_admin', null];
-            $actions[] = [route('postfixadmin.admin.edit', ['table' => 'admin']), 'pAdminMenu_create_admin', null];
-            $actions[] = [route('postfixadmin.admin.edit', ['table' => 'domain']), 'pAdminMenu_create_domain', null];
-            $actions[] = [route('postfixadmin.admin.update'), 'pUpdate_title', null];
-            if (app()->environment('local') && config('postfixadmin.allow_local_backup') && Config::bool('backup')) {
-                $actions[] = [route('postfixadmin.admin.backup'), 'pMenu_backup', null];
-            }
-        }
+        $actions = PortalNavigation::adminDashboardActions((bool) $admin['superadmin']);
 
         return view('postfixadmin.main', [
             'actions' => $actions,

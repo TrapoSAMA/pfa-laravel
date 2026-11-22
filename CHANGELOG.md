@@ -4,6 +4,30 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ## Unreleased
 
+- Restore domain list tooltips, color-coded quota meters, and DNS and activation indicators. Restore mailbox quota, expiry, and status indicators.
+
+### Changed
+
+- Align sign-in labels, the password-change action, and TOTP footer controls with PostfixAdmin master.
+
+- Restore the broadcast form layout and the setup password confirmation and headings.
+
+- Match virtual-list action columns, mailbox destinations, the quota text colors, and the status legend to PostfixAdmin master.
+
+- Restore the placement of headers, fields, and footer actions in account forms and administrative tools.
+
+- Restore list action buttons, disabled and unlimited limit labels, and desktop dropdown widths for long labels.
+
+- Restore missing icons, captions, status summaries, and controls across sign-in, account forms, messaging, reports, and virtual lists.
+
+- Restore the shared light and dark theme switch with the same initial theme as PostfixAdmin master.
+
+- Restore the responsive admin and mailbox navigation bars and dashboard action buttons with Bootstrap Icons. Open dropdowns on mouse hover in the expanded desktop bar, as in PostfixAdmin master, and link the logo to the current portal dashboard.
+
+### Documentation
+
+- Document the Rocky Linux Apache alias, Laravel rewrite rules, configuration file permissions, and rollback steps for Triton.
+
 ## 2026-11-21
 
 ### Added

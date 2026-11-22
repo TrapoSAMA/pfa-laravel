@@ -2,11 +2,12 @@
 @extends('postfixadmin.layout')
 
 @section('content')
-    <div class="card card-body">
-        <h1 class="h4">
+    <div class="card">
+        <h1 class="card-header h4 mb-0">
             {{ str_replace('%s', (string) $pageSize, $labels[$domain === '*' ? 'pViewlog_welcome_all' : 'pViewlog_welcome']) }}
             @if ($domain !== '*') {{ $domain }} @endif
         </h1>
+        <div class="card-body">
         <form method="post" action="{{ route('postfixadmin.admin.log') }}" class="d-flex flex-wrap gap-2 align-items-center">
             @csrf
             <label for="fDomain">{{ $labels['domain'] }}</label>
@@ -42,11 +43,15 @@
                                 <td>{{ $row['username'] }}</td>
                                 <td>{{ $row['domain'] }}</td>
                                 <td>{{ $labels['pViewlog_action_'.$row['action']] ?? $row['action'] }}</td>
-                                <td>
-                                    <details>
-                                        <summary>{{ \Illuminate\Support\Str::limit((string) $row['data'], 35) }}</summary>
-                                        <div class="text-break">{{ $row['data'] }}</div>
-                                    </details>
+                                <td class="text-break">
+                                    @if (\Illuminate\Support\Str::length((string) $row['data']) <= 35)
+                                        {{ $row['data'] }}
+                                    @else
+                                        <details>
+                                            <summary>{{ \Illuminate\Support\Str::limit((string) $row['data'], 35) }}</summary>
+                                            <div class="text-break">{{ $row['data'] }}</div>
+                                        </details>
+                                    @endif
                                 </td>
                             </tr>
                         @endforeach
@@ -72,5 +77,6 @@
                 </ul>
             </nav>
         @endif
+        </div>
     </div>
 @endsection

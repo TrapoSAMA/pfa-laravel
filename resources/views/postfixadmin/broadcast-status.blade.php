@@ -2,20 +2,33 @@
 @extends('postfixadmin.layout')
 
 @section('content')
-    <section class="card card-body">
-        <h1 class="h4">{{ $labels['broadcast_status_title'] }} #{{ $job['id'] }}</h1>
-        <p>{{ $job['subject'] }} · {{ $job['status_label'] }}</p>
-        <p>{{ $labels['broadcast_domains'] }} {{ implode(', ', $domains) }}</p>
-        <dl class="d-flex flex-wrap gap-2">
-            @foreach (['sent', 'failed', 'cancelled', 'unknown', 'total'] as $count)
-                <dt>{{ $labels['broadcast_'.$count] }}</dt>
-                <dd id="broadcast-{{ $count }}">{{ $count === 'unknown' ? $unknown : $job[$count.'_count'] }}</dd>
-            @endforeach
-        </dl>
-        @if ($unknown)
-            <p class="alert alert-warning">{{ $labels['broadcast_unknown_note'] }}</p>
-        @endif
-        <div class="d-flex gap-2">
+    <section class="card">
+        <h1 class="card-header h4 mb-0">{{ $labels['broadcast_status_title'] }} #{{ $job['id'] }}</h1>
+        <div class="card-body">
+            <p class="text-body-secondary">
+                {{ $labels['broadcast_worker_note_1'] }}<br>
+                {{ $labels['broadcast_worker_note_2'] }}<br>
+                {{ $labels['broadcast_worker_note_3'] }}
+            </p>
+            <dl class="row">
+                <dt class="col-sm-3">{{ $labels['subject'] }}</dt>
+                <dd class="col-sm-9">{{ $job['subject'] }}</dd>
+                <dt class="col-sm-3">{{ $labels['broadcast_job_status'] }}</dt>
+                <dd class="col-sm-9">{{ $job['status_label'] }}</dd>
+                <dt class="col-sm-3">{{ $labels['broadcast_domains'] }}</dt>
+                <dd class="col-sm-9">{{ implode(', ', $domains) }}</dd>
+                <dt class="col-sm-3">{{ $labels['broadcast_progress'] }}</dt>
+                <dd class="col-sm-9">
+                    @foreach (['sent', 'failed', 'cancelled', 'unknown', 'total'] as $count)
+                        {{ $labels['broadcast_'.$count] }}: <span id="broadcast-{{ $count }}">{{ $count === 'unknown' ? $unknown : $job[$count.'_count'] }}</span>@unless($loop->last) / @endunless
+                    @endforeach
+                </dd>
+            </dl>
+            @if ($unknown)
+                <p class="alert alert-warning">{{ $labels['broadcast_unknown_note'] }}</p>
+            @endif
+        </div>
+        <div class="card-footer d-flex flex-wrap gap-2 justify-content-end">
             <a class="btn btn-secondary" href="{{ route('postfixadmin.admin.broadcast') }}">{{ $labels['broadcast_back'] }}</a>
             @if ($job['status'] !== 'cancelling' && in_array($job['status'], $activeStatuses, true))
                 <form method="post" action="{{ route('postfixadmin.admin.broadcast.status') }}">
@@ -47,6 +60,7 @@
     @if ($unknownRecipients)
         <section class="card card-body mt-3">
             <h2 class="h5">{{ $labels['broadcast_unknown'] }}</h2>
+            <p class="alert alert-warning">{{ $labels['broadcast_unknown_warning'] }}</p>
             <table class="table">
                 <tbody>
                     @foreach ($unknownRecipients as $recipient)
@@ -69,35 +83,40 @@
         </section>
     @endif
 
-    <div class="table-responsive mt-3">
-        <table class="table">
-            <thead><tr><th scope="col">{{ $labels['pBroadcast_to'] ?? $labels['broadcast_to_domains'] }}</th><th scope="col">{{ $labels['broadcast_job_status'] }}</th><th scope="col">{{ $labels['pViewlog_data'] }}</th></tr></thead>
-            <tbody>
-                @foreach ($recipients as $recipient)
-                    <tr>
-                        <td>{{ $recipient['recipient'] }}</td>
-                        <td>{{ $recipient['status_label'] }}</td>
-                        <td>{{ $recipient['error'] ?: $recipient['smtp_response'] }}</td>
-                    </tr>
-                @endforeach
-            </tbody>
-        </table>
-    </div>
-    @if (count($pages) > 1)
-        <nav aria-label="{{ $labels['pViewlog_pagination'] }}">
-            <ul class="pagination flex-wrap">
-                @foreach ($pages as $number)
-                    <li class="page-item @if ($page === $number) active @endif">
-                        @if ($number === null)
-                            <span class="page-link">&hellip;</span>
-                        @elseif ($number === $page)
-                            <span class="page-link" aria-current="page">{{ $number }}</span>
-                        @else
-                            <a class="page-link" href="{{ route('postfixadmin.admin.broadcast.status', ['id' => $job['id'], 'page' => $number]) }}">{{ $number }}</a>
-                        @endif
-                    </li>
-                @endforeach
-            </ul>
-        </nav>
-    @endif
+    <section class="card mt-4">
+        <h2 class="card-header h4 mb-0">{{ $labels['broadcast_report'] }}</h2>
+        <div class="card-body">
+            <div class="table-responsive">
+            <table class="table">
+                <thead><tr><th scope="col">{{ $labels['pSendmail_to'] }}</th><th scope="col">{{ $labels['broadcast_job_status'] }}</th><th scope="col">{{ $labels['broadcast_response'] }}</th></tr></thead>
+                <tbody>
+                    @foreach ($recipients as $recipient)
+                        <tr>
+                            <td>{{ $recipient['recipient'] }}</td>
+                            <td>{{ $recipient['status_label'] }}</td>
+                            <td>{{ $recipient['error'] ?: $recipient['smtp_response'] }}</td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+                </div>
+        @if (count($pages) > 1)
+            <nav aria-label="{{ $labels['pViewlog_pagination'] }}">
+                <ul class="pagination flex-wrap">
+                    @foreach ($pages as $number)
+                        <li class="page-item @if ($page === $number) active @endif">
+                            @if ($number === null)
+                                <span class="page-link">&hellip;</span>
+                            @elseif ($number === $page)
+                                <span class="page-link" aria-current="page">{{ $number }}</span>
+                            @else
+                                <a class="page-link" href="{{ route('postfixadmin.admin.broadcast.status', ['id' => $job['id'], 'page' => $number]) }}">{{ $number }}</a>
+                            @endif
+                        </li>
+                    @endforeach
+                </ul>
+            </nav>
+        @endif
+        </div>
+    </section>
 @endsection
