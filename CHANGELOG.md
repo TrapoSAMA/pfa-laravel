@@ -54,9 +54,9 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ### Changed
 
-- Use the existing PostfixAdmin MySQL database and schema. Manage database settings in `pfa-config/config.local.php` and Laravel runtime settings in `.env`.
+- Use the existing PostfixAdmin database and schema. Manage database settings in `pfa-config/config.local.php` and Laravel runtime settings in `.env`.
 - Run PostfixAdmin schema revisions through the setup flow or the bundled CLI upgrade worker. This milestone includes schema revision 1858.
-- Bundle the PFA stylesheet, Bootstrap 5.3.8, and Bootstrap Icons 1.13.1 with Vite. Run `npm ci` and `npm run build` when preparing a deployment.
+- Bundle the PFA stylesheet, Bootstrap 5.3.8, and Bootstrap Icons 1.13.1 as compiled assets in `public/build` in the release ZIP.
 - Use the PHP Virtual Vacation transport, which requires the `mailparse` and `mbstring` PHP extensions.
 
 ### Fixed
