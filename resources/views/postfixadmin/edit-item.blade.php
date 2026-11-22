@@ -16,9 +16,15 @@
             @foreach ($fields as $key => $field)
                 @continue(!$field['display_in_form'])
                 @php($value = $values[$key] ?? $field['default'])
-                <div class="mb-3">
-                    <label class="form-label d-block" for="field-{{ $key }}">{{ html_entity_decode($field['label']) }}</label>
-                    <div class="col-md-6 col-sm-8">
+                <div @class(['mb-3' => ! $compactCreateForm, 'row gx-0 gx-md-3 gy-1 mb-2' => $compactCreateForm])>
+                    <label @class([
+                        'form-label d-block' => ! $compactCreateForm,
+                        'form-label col-md-4 col-lg-3 mb-0 pt-md-1' => $compactCreateForm,
+                    ]) for="field-{{ $key }}">{{ html_entity_decode($field['label']) }}</label>
+                    <div @class([
+                        'col-md-6 col-sm-8' => ! $compactCreateForm,
+                        'col-md-8 col-lg-7 col-xl-6' => $compactCreateForm,
+                    ])>
                         @if ($field['type'] === 'totp')
                             @if ($value && $canReset)
                                 <details id="field-{{ $key }}">
