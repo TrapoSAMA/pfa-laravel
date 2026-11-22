@@ -6,6 +6,8 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ## 0.1.0-beta.1 (2026-11-22)
 
+- Resolve compiled icon fonts and CSS assets under the deployment subdirectory.
+
 - Restore domain list tooltips, color-coded quota meters, and DNS and activation indicators. Restore mailbox quota, expiry, and status indicators.
 
 ### Changed
