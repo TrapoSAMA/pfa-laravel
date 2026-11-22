@@ -4,11 +4,15 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ## Unreleased
 
+## 0.1.0-beta.3 (2026-11-22)
+
 - Show the complete version history from the bundled changelog on the version screen.
 
 - Compact administrative creation forms in the optional modern interface, including mailboxes, aliases, and domains.
 
 - Keep DNS warnings next to domain names and match the modern domain quota label to the meter.
+
+- Document how to clear compiled Blade views after extracting a release ZIP over an existing installation.
 
 ## 0.1.0-beta.2 (2026-11-22)
 
