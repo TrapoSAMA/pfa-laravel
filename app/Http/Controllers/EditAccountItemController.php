@@ -141,7 +141,6 @@ final class EditAccountItemController
             'backUrl' => $back->getTargetUrl(),
             'canEdit' => $canEdit,
             'canReset' => $canReset,
-            'compactCreateForm' => $new && $isAdmin && Config::bool('modern_ui'),
             'errors' => $handler->errormsg,
             'fields' => $formFields,
             'heading' => $labels[$form[$new ? 'formtitle_create' : 'formtitle_edit']],

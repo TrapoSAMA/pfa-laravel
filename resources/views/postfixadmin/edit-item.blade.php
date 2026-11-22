@@ -2,6 +2,13 @@
 @extends('postfixadmin.layout')
 
 @section('content')
+    @php
+        $compactCreateForm = request()->routeIs('postfixadmin.admin.edit')
+            && request()->input('edit', '') === ''
+            && $table !== 'adminpassword'
+            && \App\Support\Pfa\Config::bool('modern_ui');
+    @endphp
+
     <form id="edit_form" class="card" method="post" action="{{ $actionUrl }}">
         @csrf
         <h1 class="card-header h4 mb-0">{{ html_entity_decode($heading) }}</h1>
