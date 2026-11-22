@@ -29,15 +29,60 @@ mysqli for the local MySQL deployment. Keep the file private and readable by
 the web and CLI service accounts. Set the PostfixAdmin configured flag in pfa-config/config.local.php and
 PFA_CONFIGURED in .env once configuration is in place.
 
-Install Node.js 22.12 or newer in the Node 22 series and run npm ci followed by
-npm run build from the project root. Deploy the generated public/build directory
-with the application. Rebuild it when the frontend sources or dependencies change.
+## Configure .env
 
-Point the web server at public/ and allow Laravel to write to storage/ and
-bootstrap/cache/. Disable APP_DEBUG for deployments. The local WSL demo
-listens at http://localhost:8086/. For a standalone development instance,
-use php artisan serve --host=127.0.0.1 --port=8086 if that port is available.
-Use php8.4 in place of php on the local WSL installation.
+Copy .env.example to .env next to artisan. This example uses HTTPS with
+file-backed sessions and cache.
+
+```dotenv
+APP_NAME="PFA Laravel"
+APP_ENV=production
+APP_KEY=
+APP_DEBUG=false
+APP_URL=https://mail.example.com/postfixadmin
+APP_LOCALE=en
+
+PFA_CONFIGURED=false
+PFA_ALLOW_LOCAL_BACKUP=false
+
+SESSION_DRIVER=file
+SESSION_LIFETIME=120
+SESSION_COOKIE=pfa_laravel_session
+SESSION_SECURE_COOKIE=true
+CACHE_STORE=file
+QUEUE_CONNECTION=sync
+
+# Optional Redis settings
+# REDIS_CLIENT=phpredis
+# REDIS_HOST=127.0.0.1
+# REDIS_PORT=6379
+# REDIS_USERNAME=null
+# REDIS_PASSWORD=null
+# REDIS_DB=6
+# REDIS_CACHE_DB=7
+# REDIS_PREFIX=pfa-laravel:
+```
+
+- Set APP_URL to the public URL, including the subdirectory if applicable.
+  Use APP_ENV=production and APP_DEBUG=false for a deployed site.
+- Run php artisan key:generate on a new installation to populate APP_KEY.
+  Preserve that key on updates so Laravel can read its encrypted values.
+- APP_LOCALE sets Laravel's locale. PostfixAdmin loads its own language
+  catalogs and uses its language selector.
+- Set PFA_CONFIGURED=true once pfa-config/config.local.php is ready and its
+  configured flag is true. Keep the MySQL connection settings in that PHP
+  file. Keep PFA_ALLOW_LOCAL_BACKUP=false on deployed sites.
+- SESSION_LIFETIME is in minutes. Use a distinct SESSION_COOKIE for parallel
+  deployments on the same hostname. SESSION_SECURE_COOKIE=true requires
+  HTTPS. File-backed sessions and cache require write access to storage/.
+  With QUEUE_CONNECTION=sync, Laravel jobs run without a separate worker.
+- To use Redis for sessions and cache, uncomment the Redis settings in the
+  same file and set SESSION_DRIVER=redis, SESSION_CONNECTION=default and
+  CACHE_STORE=redis. Enable the PHP redis extension when using phpredis.
+  Use free indices for REDIS_DB (sessions) and REDIS_CACHE_DB (cache). The
+  example indices are placeholders. Set credentials if Redis requires them.
+- If Laravel configuration is cached, run php artisan config:clear after
+  changing .env.
 
 ## Rocky Linux and Apache httpd
 

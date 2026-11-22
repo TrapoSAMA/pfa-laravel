@@ -26,6 +26,8 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ### Documentation
 
+- Document deployment environment settings and clarify that the release ZIP includes compiled assets.
+
 - Document the Rocky Linux Apache alias, Laravel rewrite rules, configuration file permissions, and rollback steps for Triton.
 
 ## 2026-11-21
