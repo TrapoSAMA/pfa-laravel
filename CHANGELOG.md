@@ -4,6 +4,12 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ## Unreleased
 
+- Show the complete version history from the bundled changelog on the version screen.
+
+- Compact administrative creation forms in the optional modern interface, including mailboxes, aliases, and domains.
+
+- Keep DNS warnings next to domain names and match the modern domain quota label to the meter.
+
 ## 0.1.0-beta.2 (2026-11-22)
 
 - Restrict the administrator password handler to the signed-in administrator and disable deletion through that handler (#1214).
@@ -53,7 +59,7 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 - Document the Rocky Linux Apache alias, Laravel rewrite rules, configuration file permissions, and rollback steps.
 
-## 2026-11-21
+## 0.1.0-alpha.1 (2026-11-21)
 
 ### Added
 

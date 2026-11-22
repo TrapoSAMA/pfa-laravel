@@ -36,11 +36,11 @@ final class AdminUpdateController
             'currentVersion' => $currentVersion,
             'labels' => $labels,
             'language' => $language,
-            'changes' => $this->releaseChanges((string) config('postfixadmin.package_version')),
+            'changes' => $this->releaseHistory(),
         ]);
     }
 
-    private function releaseChanges(string $version): ?string
+    private function releaseHistory(): ?string
     {
         $path = base_path('CHANGELOG.md');
         if (! is_readable($path)) {
@@ -48,11 +48,13 @@ final class AdminUpdateController
         }
 
         $changelog = file_get_contents($path);
-        $heading = preg_quote($version, '~');
-        if ($changelog === false || preg_match("~^##\h+$heading(?:\h+\([^\r\n]*\))?\h*\R(.*?)(?=^##\h|\z)~ms", $changelog, $section) !== 1) {
+        if ($changelog === false || preg_match('/^##\h+(?=\d)/m', $changelog, $firstRelease, PREG_OFFSET_CAPTURE) !== 1) {
             return null;
         }
 
-        return Str::markdown(trim($section[1]), ['html_input' => 'strip', 'allow_unsafe_links' => false]);
+        $history = substr($changelog, $firstRelease[0][1]);
+        $history = preg_replace('/^(#{2,3})(?=\h)/m', '#$1', $history);
+
+        return Str::markdown(trim($history), ['html_input' => 'strip', 'allow_unsafe_links' => false]);
     }
 }
