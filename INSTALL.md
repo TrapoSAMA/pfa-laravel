@@ -39,7 +39,7 @@ listens at http://localhost:8086/. For a standalone development instance,
 use php artisan serve --host=127.0.0.1 --port=8086 if that port is available.
 Use php8.4 in place of php on the local WSL installation.
 
-## Triton (Rocky Linux and Apache httpd)
+## Rocky Linux and Apache httpd
 
 These paths assume Laravel is installed at /var/www/html/postfixadmin.
 For a parallel trial, use a separate directory and URL and adjust the
@@ -47,7 +47,7 @@ Alias, Directory, and APP_URL together.
 
 Set the public URL in .env:
 
-    APP_URL=https://triton.edcom.cl/postfixadmin
+    APP_URL=https://mail.example.com/postfixadmin
 
 Keep .env next to artisan. If the deployment user and PHP-FPM account
 differ, use mode 640 and set the group to the one that lets the PHP-FPM
