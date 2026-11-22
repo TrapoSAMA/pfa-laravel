@@ -42,12 +42,7 @@
   display: inline-flex;
   align-items: baseline;
   gap: .25rem;
-  max-inline-size: 100%;
-}
-
-.modern-domain-name > a {
-  min-inline-size: 0;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
 }
 
 .modern-domain-name > :not(a) {

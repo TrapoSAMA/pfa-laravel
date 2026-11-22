@@ -3,7 +3,7 @@
 
 @if ($modernDomains)
     @push('styles')
-        <link rel="stylesheet" href="{{ asset('css/modern-quota.css') }}">
+        <link rel="stylesheet" href="{{ asset('css/modern-quota.css') }}?v=2">
     @endpush
 @endif
 

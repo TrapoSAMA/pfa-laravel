@@ -6,6 +6,8 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ## 0.1.0-beta.3 (2026-11-22)
 
+- Keep domain names and DNS warnings on one line in the modern domain list.
+
 - Determine the compact form layout from the administrative create route and the modern interface setting to avoid an undefined view variable.
 
 - Show the complete version history from the bundled changelog on the version screen.
