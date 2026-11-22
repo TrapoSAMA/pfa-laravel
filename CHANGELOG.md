@@ -4,6 +4,8 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ## Unreleased
 
+- Remove the unused jQuery 3.7.0 asset.
+
 ## 0.1.0-beta.3 (2026-11-22)
 
 - Keep domain names and DNS warnings on one line in the modern domain list.
