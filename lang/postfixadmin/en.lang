@@ -622,6 +622,7 @@ $PALANG['pUpdate_available'] = 'A newer version is available';
 $PALANG['pUpdate_view_release'] = 'View release on GitHub';
 $PALANG['pUpdate_check_releases'] = 'View releases on GitHub';
 $PALANG['pUpdate_changelog'] = 'Changelog';
+$PALANG['pUpdate_changelog_unavailable'] = 'Release notes are unavailable for this version.';
 $PALANG['pUpdate_fetch_error'] = 'Neither cURL nor allow_url_fopen is available. Cannot check for updates.';
 $PALANG['pUpdate_network_error'] = 'Could not fetch release information from GitHub. Check that your server can reach api.github.com.';
 

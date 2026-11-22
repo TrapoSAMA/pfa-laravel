@@ -54,10 +54,10 @@
         <div class="container text-center small">
             <a href="{{ config('postfixadmin.repository_url') }}" target="_blank" rel="noopener">PFA Laravel{{ $navigation ? ' '.config('postfixadmin.version') : '' }}</a>
             @if ($navigation)
-                <span class="mx-2">|</span>
-                <a href="{{ !empty($navigation['global']) ? route('postfixadmin.admin.update') : config('postfixadmin.repository_url').'/releases' }}">
-                    {{ $labels['check_update'] }}
-                </a>
+                @if (!empty($navigation['global']))
+                    <span class="mx-2">|</span>
+                    <a href="{{ route('postfixadmin.admin.update') }}">{{ $labels['check_update'] }}</a>
+                @endif
                 <span class="mx-2">|</span>
                 <span>{{ sprintf($labels['pFooter_logged_as'], session('pfa.'.$navigation['portal'].'.username')) }}</span>
             @endif

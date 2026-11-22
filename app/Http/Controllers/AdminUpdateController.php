@@ -7,6 +7,7 @@ namespace App\Http\Controllers;
 use App\Support\PostfixAdmin;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 use App\Support\Pfa\Languages;
 
@@ -29,11 +30,29 @@ final class AdminUpdateController
 
         $language = $request->session()->get('pfa.language', Languages::check_language(false));
         $labels = $backend->labels($language);
+        $currentVersion = (string) config('postfixadmin.version');
+
         return view('postfixadmin.update-check', [
-            'currentVersion' => config('postfixadmin.version'),
+            'currentVersion' => $currentVersion,
             'labels' => $labels,
             'language' => $language,
-            'releasesUrl' => config('postfixadmin.repository_url').'/releases',
+            'changes' => $this->releaseChanges($currentVersion),
         ]);
+    }
+
+    private function releaseChanges(string $version): ?string
+    {
+        $path = base_path('CHANGELOG.md');
+        if (! is_readable($path)) {
+            return null;
+        }
+
+        $changelog = file_get_contents($path);
+        $heading = preg_quote($version, '~');
+        if ($changelog === false || preg_match("~^##\h+$heading(?:\h+\([^\r\n]*\))?\h*\R(.*?)(?=^##\h|\z)~ms", $changelog, $section) !== 1) {
+            return null;
+        }
+
+        return Str::markdown(trim($section[1]), ['html_input' => 'strip', 'allow_unsafe_links' => false]);
     }
 }

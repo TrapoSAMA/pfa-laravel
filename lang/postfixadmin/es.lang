@@ -601,6 +601,7 @@ $PALANG['pUpdate_available'] = 'Una nueva versión esta disponible';
 $PALANG['pUpdate_view_release'] = 'Ver la versión en GitHub';
 $PALANG['pUpdate_check_releases'] = 'Ver versiones en GitHub';
 $PALANG['pUpdate_changelog'] = 'Registro de cambio';
+$PALANG['pUpdate_changelog_unavailable'] = 'Las notas de esta versión no están disponibles.';
 $PALANG['pUpdate_fetch_error'] = 'No están disponibles ni cURL ni allow_url_fopen. No se pueden buscar actualizaciones.';
 $PALANG['pUpdate_network_error'] = 'No se pudo recuperar la versión desde GitHub. Revisa si el servidor tiene acceso a la api.github.com.';
 $PALANG['pDkim_field_domain_and_selector'] = 'Dominio:Selector';
