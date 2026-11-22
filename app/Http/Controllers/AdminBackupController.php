@@ -59,7 +59,7 @@ final class AdminBackupController
         }
 
         try {
-            $this->writeDump(db_connect(), $file, Config::read_string('version'));
+            $this->writeDump(db_connect(), $file, (string) config('postfixadmin.version'));
             $length = ftell($file);
             if ($length === false || ! rewind($file)) {
                 throw new RuntimeException('Could not read the temporary backup file.');

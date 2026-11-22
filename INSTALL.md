@@ -4,7 +4,7 @@
 
 Extract the ZIP into a separate directory on the target server. The ZIP includes
 the Composer production dependencies and compiled assets in public/build.
-Use PHP 8.4 with the PDO MySQL driver. Copy .env.example to .env, configure
+Use PHP 8.4 with the PDO driver for the configured PostfixAdmin backend (pdo_mysql, pdo_pgsql, or pdo_sqlite). Copy .env.example to .env, configure
 APP_URL and APP_DEBUG=false, and run php artisan key:generate on a new
 installation. Keep the existing key when updating Laravel.
 
@@ -15,7 +15,7 @@ running any upgrade. The ZIP includes schema revisions through 1858.
 
 ## Install from source
 
-Use PHP 8.4 with Composer and the PDO MySQL driver. Install the dependencies
+Use PHP 8.4 with Composer and the PDO driver for the selected PostfixAdmin backend. Install the dependencies
 from the project root with composer install. Create .env from .env.example if
 needed and run php artisan key:generate for a new installation. Keep the
 existing APP_KEY when updating an installation.
@@ -70,7 +70,7 @@ QUEUE_CONNECTION=sync
 - APP_LOCALE sets Laravel's locale. PostfixAdmin loads its own language
   catalogs and uses its language selector.
 - Set PFA_CONFIGURED=true once pfa-config/config.local.php is ready and its
-  configured flag is true. Keep the MySQL connection settings in that PHP
+  configured flag is true. Keep the PostfixAdmin database settings in that PHP
   file. Keep PFA_ALLOW_LOCAL_BACKUP=false on deployed sites.
 - SESSION_LIFETIME is in minutes. Use a distinct SESSION_COOKIE for parallel
   deployments on the same hostname. SESSION_SECURE_COOKIE=true requires

@@ -4,6 +4,8 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ## Unreleased
 
+## 0.1.0-beta.1 (2026-11-22)
+
 - Restore domain list tooltips, color-coded quota meters, and DNS and activation indicators. Restore mailbox quota, expiry, and status indicators.
 
 ### Changed
@@ -24,11 +26,15 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 - Restore the responsive admin and mailbox navigation bars and dashboard action buttons with Bootstrap Icons. Open dropdowns on mouse hover in the expanded desktop bar, as in PostfixAdmin master, and link the logo to the current portal dashboard.
 
+### Fixed
+
+- Show the PFA Laravel release version and send update checks to the project releases page.
+
 ### Documentation
 
 - Document deployment environment settings and clarify that the release ZIP includes compiled assets.
 
-- Document the Rocky Linux Apache alias, Laravel rewrite rules, configuration file permissions, and rollback steps for Triton.
+- Document the Rocky Linux Apache alias, Laravel rewrite rules, configuration file permissions, and rollback steps.
 
 ## 2026-11-21
 

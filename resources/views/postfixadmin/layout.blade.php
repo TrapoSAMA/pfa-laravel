@@ -52,10 +52,10 @@
     </main>
     <footer class="footer mt-auto py-3">
         <div class="container text-center small">
-            <a href="https://github.com/postfixadmin/postfixadmin/" target="_blank" rel="noopener">PostfixAdmin{{ $navigation && isset($theme['version']) ? ' '.$theme['version'] : '' }}</a>
+            <a href="{{ config('postfixadmin.repository_url') }}" target="_blank" rel="noopener">PFA Laravel{{ $navigation ? ' '.config('postfixadmin.version') : '' }}</a>
             @if ($navigation)
                 <span class="mx-2">|</span>
-                <a href="{{ !empty($navigation['global']) ? route('postfixadmin.admin.update') : 'https://github.com/postfixadmin/postfixadmin/releases' }}">
+                <a href="{{ !empty($navigation['global']) ? route('postfixadmin.admin.update') : config('postfixadmin.repository_url').'/releases' }}">
                     {{ $labels['check_update'] }}
                 </a>
                 <span class="mx-2">|</span>
