@@ -13,6 +13,18 @@ point the web server at public/ and give the application account write access
 to storage/ and bootstrap/cache/. Review the existing PostfixAdmin schema before
 running any upgrade. The ZIP includes schema revisions through 1858.
 
+When updating by extracting the ZIP over an existing installation, clear
+Laravel's compiled Blade views after replacing the files. Run this from the
+application root as the PHP-FPM pool user. For a Rocky Linux pool running as
+`apache`, use:
+
+```sh
+runuser -u apache -- php artisan view:clear
+```
+
+This prevents an older compiled view from hiding interface changes, such as
+the modern Mailboxes and Domains layouts.
+
 ## Database validation for Beta 1
 
 The release ZIP was checked on WSL with MySQL 9.7.4, PostgreSQL 16.15, and
@@ -55,7 +67,8 @@ the packaged version. The release notes describe the installed package.
 
 Set the global option `$CONF['modern_ui'] = true;` in
 `pfa-config/config.local.php`. The option applies to screens that offer the
-modern layout. Currently, it applies to Mailboxes and Domains.
+modern layout. Currently, it applies to Mailboxes, Domains, and administrative
+creation forms.
 The virtual account list opens the Mailboxes preview by default. Select All
 to open the combined view. The domain picker lists the domains
 available to the signed-in administrator. Search and status filters apply to the selected domain. Choose All domains
