@@ -42,7 +42,13 @@ class AdminpasswordHandler extends PFAHandler
                 /*dont_write_to_db*/ 1,
                 /*select*/ 'password as password2'
             ),
+            '_can_delete' => self::pacol(0, 0, 1, 'vnum', '', '', '', [], 0, 1, '0 as _can_delete'),
         );
+    }
+
+    protected function build_select_query($condition, array $searchmode): array
+    {
+        return parent::build_select_query(['username' => $this->admin_username], []);
     }
 
     public function init(string $id): bool
