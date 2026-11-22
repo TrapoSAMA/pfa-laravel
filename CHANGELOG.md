@@ -4,6 +4,8 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ## Unreleased
 
+## 0.1.0-beta.2 (2026-11-22)
+
 - Restrict the administrator password handler to the signed-in administrator and disable deletion through that handler (#1214).
 - Scope virtual search to the selected domain or all permitted domains, add the search icon, and export CSV with the same filters as the list (#1216).
 
