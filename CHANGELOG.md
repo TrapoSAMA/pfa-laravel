@@ -6,6 +6,8 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ## 0.1.0-beta.1 (2026-11-22)
 
+- Use the configured display version when set and fall back to the packaged version.
+
 - Show version notes from the bundled changelog on the update screen.
 
 - Resolve compiled icon fonts and CSS assets under the deployment subdirectory.

@@ -36,7 +36,7 @@ final class AdminUpdateController
             'currentVersion' => $currentVersion,
             'labels' => $labels,
             'language' => $language,
-            'changes' => $this->releaseChanges($currentVersion),
+            'changes' => $this->releaseChanges((string) config('postfixadmin.package_version')),
         ]);
     }
 

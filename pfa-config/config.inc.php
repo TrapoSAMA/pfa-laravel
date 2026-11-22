@@ -827,7 +827,9 @@ $CONF['password_expiration'] = 'NO';
 // recovery links must not be constructed from untrusted HTTP request headers.
 $CONF['site_url'] = null;
 
-$CONF['version'] = '4.0.1';
+// Keep the packaged version for release notes before applying local overrides.
+$CONF['version'] = '0.1.0-beta.1';
+config(['postfixadmin.package_version' => $CONF['version']]);
 
 // The smtp_active_flag when set to YES enables editing of the smtp_active 
 // field of the mailbox table. The smtp_active field can be used to enable

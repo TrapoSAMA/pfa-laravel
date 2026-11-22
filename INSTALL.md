@@ -29,6 +29,11 @@ mysqli for the local MySQL deployment. Keep the file private and readable by
 the web and CLI service accounts. Set the PostfixAdmin configured flag in pfa-config/config.local.php and
 PFA_CONFIGURED in .env once configuration is in place.
 
+The official version is defined in `pfa-config/config.inc.php`.
+To override the displayed version, set `$CONF['version']` in
+`pfa-config/config.local.php`. If it is missing or blank, PostfixAdmin displays
+the packaged version. The release notes describe the installed package.
+
 ## Configure .env
 
 Copy .env.example to .env next to artisan. This example uses HTTPS with

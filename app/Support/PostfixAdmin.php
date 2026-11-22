@@ -47,6 +47,12 @@ final class PostfixAdmin
             throw new RuntimeException('The Postfix Admin backend is unconfigured.');
         }
 
+        $version = $CONF['version'] ?? null;
+        $CONF['version'] = is_string($version) && trim($version) !== ''
+            ? trim($version)
+            : config('postfixadmin.package_version');
+        config(['postfixadmin.version' => $CONF['version']]);
+
         Config::getInstance()->setAll($CONF);
     }
 
