@@ -51,6 +51,19 @@ To override the displayed version, set `$CONF['version']` in
 `pfa-config/config.local.php`. If it is missing or blank, PostfixAdmin displays
 the packaged version. The release notes describe the installed package.
 
+## Optional modern interface
+
+Set the global option `$CONF['modern_ui'] = true;` in
+`pfa-config/config.local.php`. The option applies to screens that offer the
+modern layout. Currently, it applies to Mailboxes and Domains.
+The virtual account list opens the Mailboxes preview by default. Select All
+to open the combined view. The domain picker lists the domains
+available to the signed-in administrator. Search and status filters apply to the selected domain. Choose All domains
+to search across the domains the administrator can manage.
+
+Set the value to `false` or remove the setting to restore the classic view.
+The setting does not require database changes or an asset rebuild.
+
 ## Configure .env
 
 Copy .env.example to .env next to artisan. This example uses HTTPS with

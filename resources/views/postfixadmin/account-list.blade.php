@@ -1,8 +1,24 @@
 {{-- Derived from Postfix Admin templates/list.tpl, GPL-2.0-or-later. --}}
 @extends('postfixadmin.layout')
 
+@if ($modernDomains)
+    @push('styles')
+        <link rel="stylesheet" href="{{ asset('css/modern-quota.css') }}">
+    @endpush
+@endif
+
 @section('content')
     <section id="main_div" class="card">
+        @if ($modernDomains)
+            <div class="card-header p-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
+                <h1 id="domain-list-heading" class="h3 mb-0">{{ $labels['pAdminMenu_list_domain'] }}</h1>
+                @if ($createLabel !== null)
+                    <a class="btn btn-primary" href="{{ route('postfixadmin.admin.edit', ['table' => $table]) }}">
+                        <i class="bi bi-plus-lg" aria-hidden="true"></i> {{ $createLabel }}
+                    </a>
+                @endif
+            </div>
+        @endif
         @if (count($admins) > 1 || $dnsEnabled)
             <div class="card-header d-flex align-items-center gap-2 flex-wrap">
                 @if (count($admins) > 1)
@@ -46,14 +62,14 @@
                 <input type="hidden" name="table" value="{{ $table }}">
                 @isset($params['username'])<input type="hidden" name="username" value="{{ $params['username'] }}">@endisset
                 <label class="visually-hidden" for="list-search">{{ $labels['pMain_search_button'] }}</label>
-                <input id="list-search" class="form-control w-auto" name="search[_]" value="{{ $params['search']['_'] ?? '' }}">
+                <input id="list-search" class="form-control w-auto" @if ($modernDomains) type="search" placeholder="{{ $labels['pMain_search_button'] }}" @endif name="search[_]" value="{{ $params['search']['_'] ?? '' }}">
                 <button class="btn btn-secondary" type="submit">{{ $labels['go'] }}</button>
                 @if ($params['search'])
                     <a class="btn btn-outline-secondary" href="{{ route('postfixadmin.admin.list', ['table' => $table, 'username' => $params['username'] ?? null, 'reset_search' => 1]) }}">{{ $labels['cancel'] }}</a>
                 @endif
             </form>
         @endif
-        @if ($heading !== '')
+        @if ($heading !== '' && ! $modernDomains)
             <h1 class="card-header text-center fw-bold fs-6 mb-0">{{ html_entity_decode($heading) }}</h1>
         @endif
         <div class="card-body">
@@ -62,15 +78,19 @@
                     @include('postfixadmin.list-pagination', ['heading' => $heading ?: $labels['pViewlog_pagination']])
                 </div>
             @endif
-            <div @class(['table-responsive', 'domain-list-scroll' => $table === 'domain', 'virtual-list-scroll' => in_array($table, ['alias', 'aliasdomain'], true)])>
-                <table id="admin_table" class="table table-hover table-sm table-striped align-middle">
+            <div @class(['table-responsive', 'domain-list-scroll' => $table === 'domain', 'modern-domain-list' => $modernDomains, 'virtual-list-scroll' => in_array($table, ['alias', 'aliasdomain'], true)]) @if ($modernDomains) tabindex="0" role="region" aria-labelledby="domain-list-heading" @endif>
+                <table id="admin_table" @class(['table table-hover table-sm align-middle', 'table-striped' => ! $modernDomains, 'mb-0' => $modernDomains])>
                     <thead>
                         <tr>
                             @foreach ($fields as $fieldKey => $field)
                                 <th scope="col" class="list-col-{{ $fieldKey }}">{{ html_entity_decode($field['label']) }}</th>
                             @endforeach
-                            <th scope="col" class="list-col-action"><span class="visually-hidden">{{ $labels['edit'] }}</span></th>
-                            <th scope="col" class="list-col-action"><span class="visually-hidden">{{ $labels['del'] }}</span></th>
+                            @if ($modernDomains)
+                                <th scope="col" class="modern-domain-actions text-end">{{ $labels['modern_list_actions'] }}</th>
+                            @else
+                                <th scope="col" class="list-col-action"><span class="visually-hidden">{{ $labels['edit'] }}</span></th>
+                                <th scope="col" class="list-col-action"><span class="visually-hidden">{{ $labels['del'] }}</span></th>
+                            @endif
                         </tr>
                     </thead>
                     <tbody>
@@ -78,7 +98,11 @@
                             <tr>
                                 @foreach ($fields as $key => $field)
                                     @php($value = $field['type'] === 'bool' ? ($row['_'.$key] ?? '') : ($row[$key] ?? ''))
-                                    <td class="list-col-{{ $key }}">
+                                    @if ($modernDomains && $key === 'domain')
+                                        <th scope="row" class="list-col-domain">
+                                    @else
+                                        <td class="list-col-{{ $key }}">
+                                    @endif
                                         @if (is_array($value))
                                             @foreach ($value as $item)
                                                 <div>{{ $item }}</div>
@@ -89,25 +113,46 @@
                                             @include('postfixadmin.domain-list-quota')
                                         @elseif ($key === 'mfa')
                                             {{ $labels[!empty($row['mfa']) ? 'YES' : 'NO'] }}
+                                        @elseif ($modernDomains && $key === 'active')
+                                            @php($enabled = in_array($row['active'], [1, '1', true, 't'], true))
+                                            <span @class(['badge rounded-pill', 'text-bg-success' => $enabled, 'text-bg-secondary' => ! $enabled])>
+                                                {{ $labels[$enabled ? 'active' : 'inactive'] }}
+                                            </span>
                                         @elseif ($key === 'active' && !empty($row['_can_edit']) && isset($row[$idField]))
                                             @include('postfixadmin.active-status', ['id' => $row[$idField], 'field' => 'active', 'status' => $row['active'], 'caption' => $field['label'], 'useIcon' => true])
                                         @else
                                             {{ $value }}
                                         @endif
-                                    </td>
+                                    @if ($modernDomains && $key === 'domain')
+                                        </th>
+                                    @else
+                                        </td>
+                                    @endif
                                 @endforeach
-                                <td class="list-col-action">
+                                <td @class(['list-col-action' => ! $modernDomains, 'modern-domain-actions text-end' => $modernDomains])>
+                                    @if ($modernDomains)
+                                        <div class="d-inline-flex flex-nowrap align-items-start gap-1">
+                                    @endif
                                     @if (!empty($row['_can_edit']) && isset($row[$idField]))
-                                        <a class="btn btn-sm btn-primary list-action-icon"
+                                        <a class="btn btn-sm {{ $modernDomains ? 'btn-outline-secondary' : 'btn-primary' }} list-action-icon"
                                            href="{{ route('postfixadmin.admin.edit', ['table' => $table, 'edit' => $row[$idField]]) }}"
                                            title="{{ $labels['edit'] }}" aria-label="{{ $labels['edit'] }}">
                                             <i class="bi bi-pencil" aria-hidden="true"></i>
                                         </a>
                                     @endif
-                                </td>
-                                <td class="list-col-action">
+                                    @if ($modernDomains)
+                                            @if (isset($fields['active'], $row[$idField]) && !empty($row['_can_edit']))
+                                                @include('postfixadmin.active-status', ['id' => $row[$idField], 'field' => 'active', 'status' => $row['active'], 'caption' => $fields['active']['label'], 'useIcon' => true, 'toggleStyle' => true])
+                                            @endif
+                                    @else
+                                        </td>
+                                        <td class="list-col-action">
+                                    @endif
                                     @if (!empty($row['_can_delete']) && isset($row[$idField]))
-                                        @include('postfixadmin.delete-item', ['id' => $row[$idField]])
+                                        @include('postfixadmin.delete-item', ['id' => $row[$idField], 'outline' => $modernDomains])
+                                    @endif
+                                    @if ($modernDomains)
+                                        </div>
                                     @endif
                                 </td>
                             </tr>
@@ -123,7 +168,7 @@
         </div>
         <div class="card-footer">
             <div class="btn-group">
-                @if ($createLabel !== null)
+                @if (! $modernDomains && $createLabel !== null)
                     <a class="btn btn-secondary" href="{{ route('postfixadmin.admin.edit', ['table' => $table]) }}">
                         <i class="bi bi-plus-circle" aria-hidden="true"></i> {{ $createLabel }}
                     </a>

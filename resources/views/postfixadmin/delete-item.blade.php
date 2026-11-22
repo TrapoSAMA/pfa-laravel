@@ -1,5 +1,5 @@
 <details class="d-inline-block">
-    <summary class="btn btn-sm btn-danger list-action-icon" title="{{ $labels['del'] }}">
+    <summary class="btn btn-sm {{ !empty($outline) ? 'btn-outline-danger' : 'btn-danger' }} list-action-icon" title="{{ $labels['del'] }}">
         <i class="bi bi-trash" aria-hidden="true"></i>
         <span class="visually-hidden">{{ $labels['del'] }}</span>
     </summary>

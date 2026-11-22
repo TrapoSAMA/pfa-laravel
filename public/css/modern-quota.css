@@ -1,0 +1,39 @@
+.pfa-modern-quota {
+  display: grid;
+  gap: .25rem;
+  min-inline-size: 8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.pfa-modern-quota-track {
+  position: relative;
+  block-size: .5rem;
+  overflow: hidden;
+  border-radius: var(--bs-border-radius-pill);
+  background: var(--bs-secondary-bg);
+}
+
+.pfa-modern-quota-track meter::-webkit-meter-optimum-value {
+  border-radius: var(--bs-border-radius-pill);
+}
+
+.pfa-modern-quota-track meter::-moz-meter-bar {
+  border-radius: var(--bs-border-radius-pill);
+}
+
+.pfa-modern-quota-low { --pfa-quota-color: var(--bs-primary); }
+.pfa-modern-quota-mid { --pfa-quota-color: var(--bs-warning); }
+.pfa-modern-quota-high { --pfa-quota-color: var(--bs-danger); }
+
+.modern-domain-list .pfa-modern-quota {
+  min-inline-size: 0;
+}
+
+.modern-domain-actions {
+  inline-size: 1%;
+  white-space: nowrap;
+}
+
+.modern-domain-actions .list-action-icon {
+  flex-shrink: 0;
+}

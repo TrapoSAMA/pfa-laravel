@@ -80,7 +80,7 @@ final class PortalNavigation
             $links['pMenu_totp_exceptions'] = route('postfixadmin.admin.list', ['table' => 'totpexception']);
         }
         $domain = $request->query('domain');
-        if (is_string($domain) && $domain !== '') {
+        if (is_string($domain) && $domain !== '' && $domain !== '*') {
             $links['add_mailbox'] = route('postfixadmin.admin.edit', ['table' => 'mailbox', 'domain' => $domain]);
             $links['add_alias'] = route('postfixadmin.admin.edit', ['table' => 'alias', 'domain' => $domain]);
         }

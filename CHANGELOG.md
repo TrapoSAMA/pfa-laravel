@@ -4,6 +4,11 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ## Unreleased
 
+- Restrict the administrator password handler to the signed-in administrator and disable deletion through that handler (#1214).
+- Scope virtual search to the selected domain or all permitted domains, add the search icon, and export CSV with the same filters as the list (#1216).
+
+- Add a global modern interface setting and an optional mailbox-list preview with domain and status filters, quota meters above their values, grouped actions, and a configuration switch back to the classic view. When enabled, the virtual account list opens the preview by default. The Domains list also uses the modern layout and quota meters.
+
 ## 0.1.0-beta.1 (2026-11-22)
 
 - Support PHP 8.3 through 8.5 in the release package and check each PHP version in CI.

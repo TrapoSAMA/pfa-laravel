@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Support\ListCsv;
 use App\Support\PostfixAdmin;
 use Config;
 use Illuminate\Http\RedirectResponse;
@@ -62,7 +63,9 @@ final class AccountListController
             if ($request->has('reset_search')) {
                 $search = $modes = [];
             }
-            $request->session()->put(["$key.search" => $search, "$key.modes" => $modes]);
+            if ($request->query('output') !== 'csv') {
+                $request->session()->put(["$key.search" => $search, "$key.modes" => $modes]);
+            }
 
             $fields = array_filter($handler->getStruct(), static fn (array $field): bool =>
                 $field['display_in_list'] && trim($field['label']) !== '' && $field['type'] !== 'pass');
@@ -71,7 +74,7 @@ final class AccountListController
                 $handler->getList($search, $modes);
                 $domain = $request->input('fDomain', $request->query('domain', $request->session()->get('pfa.virtual.domain')));
 
-                return $this->export($table, $fields, $handler->result(), $domain);
+                return ListCsv::download($table, $fields, $handler->result(), $domain);
             }
 
             $size = max(1, (int) Config::read('page_size'));
@@ -100,6 +103,7 @@ final class AccountListController
                 'idField' => $handler->getId_field(),
                 'labels' => $labels,
                 'language' => $language,
+                'modernDomains' => $table === 'domain' && Config::bool('modern_ui'),
                 'pagination' => page_browser_pagination($pages, $offset, $size, $params, 'main_div'),
                 'params' => $params,
                 'rows' => $handler->result(),
@@ -108,27 +112,5 @@ final class AccountListController
                 'table' => $table,
             ]);
         });
-    }
-
-    private function export(string $table, array $fields, array $rows, mixed $domain): StreamedResponse
-    {
-        return response()->streamDownload(static function () use ($fields, $rows, $domain): void {
-            $out = fopen('php://output', 'w');
-            fwrite($out, "\xEF\xBB\xBF\n");
-            fputcsv($out, array_map(static fn (array $field): string => html_entity_decode($field['label']), $fields), ',', '"', '');
-            foreach ($rows as $row) {
-                if (is_string($domain) && $domain !== '' && ($row['domain'] ?? null) !== $domain) {
-                    continue;
-                }
-                $values = [];
-                foreach (array_keys($fields) as $key) {
-                    $value = $row[$key] ?? '';
-                    $value = is_array($value) ? implode(',', $value) : (string) $value;
-                    $values[] = preg_match('/\A[\s\x00-\x1f]*[=+@-]/', $value) ? "'".$value : $value;
-                }
-                fputcsv($out, $values, ',', '"', '');
-            }
-            fclose($out);
-        }, $table.'.csv', ['Content-Type' => 'text/csv; charset=utf-8']);
     }
 }

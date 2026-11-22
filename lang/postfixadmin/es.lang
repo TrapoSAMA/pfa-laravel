@@ -7,6 +7,13 @@ $PALANG['dns_active'] = 'DNS activo';
 $PALANG['dns_inactive'] = 'DNS inactivo';
 
 $PALANG['search_mailboxes_aliases'] = 'Buscar buzones y alias...';
+$PALANG['modern_mailboxes_title'] = 'Cuentas';
+$PALANG['modern_mailboxes_search'] = 'Buscar cuenta';
+$PALANG['modern_mailboxes_status'] = 'Estado';
+$PALANG['modern_mailboxes_all_statuses'] = 'Todos los estados';
+$PALANG['modern_mailboxes_active'] = 'Activa';
+$PALANG['modern_mailboxes_inactive'] = 'Inactiva';
+$PALANG['modern_list_actions'] = 'Acciones';
 # $Id$
 //
 // Language file Spanish 

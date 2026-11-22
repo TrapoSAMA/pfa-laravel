@@ -6,6 +6,7 @@
     <title>Postfix Admin</title>
     <link rel="icon" href="{{ asset('images/favicon.ico') }}">
     @vite('resources/css/postfixadmin.css')
+    @stack('styles')
     @vite('resources/js/postfixadmin-theme.js')
     @if ($navigation)
         @vite('resources/js/postfixadmin-navigation.js')
