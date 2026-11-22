@@ -13,6 +13,23 @@ point the web server at public/ and give the application account write access
 to storage/ and bootstrap/cache/. Review the existing PostfixAdmin schema before
 running any upgrade. The ZIP includes schema revisions through 1858.
 
+## Database validation for Beta 1
+
+The release ZIP was checked on WSL with MySQL 9.7.4, PostgreSQL 16.15, and
+SQLite. Each engine passed a fresh install with a table prefix, schema upgrade
+from 1857 to 1858 with synthetic data preserved, and an upgrade rerun with no
+pending revisions. The checks covered admin authentication, domain, mailbox and
+alias operations, quotas, duplicate rejection, search, pagination, and
+domain-admin visibility.
+
+An isolated MySQL copy of the master schema at revision 1858 was also checked.
+The copy contained table definitions and the schema revision marker. MariaDB
+uses the MySQL driver and was outside this test run.
+
+For a fresh SQLite install, create the file specified by the database_name
+setting before running setup. Give the application account write access to
+the file and its containing directory.
+
 ## Install from source
 
 Use PHP 8.3, 8.4, or 8.5 with Composer and the PDO driver for the selected PostfixAdmin backend. Install the dependencies

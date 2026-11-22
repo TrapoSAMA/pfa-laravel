@@ -8,6 +8,8 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 - Support PHP 8.3 through 8.5 in the release package and check each PHP version in CI.
 
+- Validate fresh installs and the 1857 to 1858 schema upgrade on MySQL 9.7.4, PostgreSQL 16.15, and SQLite in WSL.
+
 - Use the configured display version when set and fall back to the packaged version.
 
 - Show version notes from the bundled changelog on the update screen.
