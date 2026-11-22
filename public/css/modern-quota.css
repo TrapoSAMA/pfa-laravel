@@ -37,3 +37,19 @@
 .modern-domain-actions .list-action-icon {
   flex-shrink: 0;
 }
+
+.modern-domain-name {
+  display: inline-flex;
+  align-items: baseline;
+  gap: .25rem;
+  max-inline-size: 100%;
+}
+
+.modern-domain-name > a {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.modern-domain-name > :not(a) {
+  flex: 0 0 auto;
+}

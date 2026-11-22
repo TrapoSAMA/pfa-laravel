@@ -12,10 +12,16 @@
         $details[] = $labels['password_expiration'].': '.$row['password_expiry'];
     }
 @endphp
+@if ($modernDomains)
+    <span class="modern-domain-name">
+@endif
 <a href="{{ route('postfixadmin.admin.virtual', ['domain' => $value]) }}"
    @if ($details !== []) title="{{ implode("\n", $details) }}" @endif>{{ $value }}</a>
 @if (!empty($row['mfa'])) <span class="badge text-bg-success">{{ $labels['mfa'] }}</span> @endif
 @if (!empty($row['full_mailbox_count'])) <span class="text-danger">({{ $row['full_mailbox_count'] }})</span> @endif
 @if ($dnsEnabled && isset($row['dns_active']) && !$row['dns_active'])
     <span class="bi bi-exclamation-triangle text-danger" role="img" aria-label="{{ $labels['dns_inactive'] }}" title="{{ $labels['dns_inactive'] }}"></span>
+@endif
+@if ($modernDomains)
+    </span>
 @endif
