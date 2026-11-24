@@ -4,6 +4,8 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ## Unreleased
 
+- Update Bootstrap to 5.3.9 and Bootstrap Icons to 1.13.2.
+
 - Remove the unused jQuery 3.7.0 asset.
 
 ## 0.1.0-beta.3 (2026-11-22)
