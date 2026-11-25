@@ -6,6 +6,8 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ## 0.1.0-beta.4 (2026-11-24)
 
+- Add a deployment check script to clear local Laravel caches and validate the installation.
+
 - Add responsive admin and mailbox dashboards to the optional modern interface.
 
 - Apply the optional modern layout to alias and domain alias lists.

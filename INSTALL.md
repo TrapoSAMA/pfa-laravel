@@ -25,6 +25,19 @@ runuser -u apache -- php artisan view:clear
 This prevents an older compiled view from hiding interface changes, such as
 the modern Mailboxes and Domains layouts.
 
+After configuring the installation, run `check-install.sh` from the
+application root as the PHP-FPM pool user. For a Rocky Linux pool running as
+`apache`:
+
+```sh
+runuser -u apache -- bash ./check-install.sh
+```
+
+The script clears compiled configuration, routes, and Blade views and checks
+PHP, file access, the application key, compiled assets, and the PostfixAdmin
+schema. It leaves Redis, sessions, and database records untouched. If needed,
+select a specific PHP CLI executable with `PFA_PHP_BIN`.
+
 ## Database validation for Beta 1
 
 The release ZIP was checked on WSL with MySQL 9.7.4, PostgreSQL 16.15, and
