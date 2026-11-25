@@ -4,6 +4,8 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ## Unreleased
 
+- Refine top navigation spacing and current-page indicators under the modern interface setting.
+
 ## 0.1.0-beta.4 (2026-11-24)
 
 - Add a deployment check script to clear local Laravel caches and validate the installation.
@@ -41,7 +43,7 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 - Support PHP 8.3 through 8.5 in the release package and check each PHP version in CI.
 
-- Validate fresh installs and the 1857 to 1858 schema upgrade on MySQL 9.7.4, PostgreSQL 16.15, and SQLite in WSL.
+- Validate fresh installs and the 1857 to 1858 schema upgrade on MySQL 9.7.4, PostgreSQL 16.15, and SQLite in WSL. The tests used synthetic data and table prefixes, verified that rerunning the upgrade found no pending revisions, and included an isolated MySQL copy of the master schema. MariaDB was outside that test run.
 
 - Use the configured display version when set and fall back to the packaged version.
 

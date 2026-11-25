@@ -11,7 +11,7 @@ installation. Keep the existing key when updating Laravel.
 Follow the database configuration and web server steps below. In particular,
 point the web server at public/ and give the application account write access
 to storage/ and bootstrap/cache/. Review the existing PostfixAdmin schema before
-running any upgrade. The ZIP includes schema revisions through 1858.
+running any upgrade. See the bundled changelog for release-specific details.
 
 When updating by extracting the ZIP over an existing installation, clear
 Laravel's compiled Blade views after replacing the files. Run this from the
@@ -25,7 +25,7 @@ runuser -u apache -- php artisan view:clear
 This prevents an older compiled view from hiding interface changes, such as
 the modern Mailboxes and Domains layouts.
 
-After configuring the installation, run `check-install.sh` from the
+After configuring the installation and completing any required schema setup, run `check-install.sh` from the
 application root as the PHP-FPM pool user. For a Rocky Linux pool running as
 `apache`:
 
@@ -37,23 +37,6 @@ The script clears compiled configuration, routes, and Blade views and checks
 PHP, file access, the application key, compiled assets, and the PostfixAdmin
 schema. It leaves Redis, sessions, and database records untouched. If needed,
 select a specific PHP CLI executable with `PFA_PHP_BIN`.
-
-## Database validation for Beta 1
-
-The release ZIP was checked on WSL with MySQL 9.7.4, PostgreSQL 16.15, and
-SQLite. Each engine passed a fresh install with a table prefix, schema upgrade
-from 1857 to 1858 with synthetic data preserved, and an upgrade rerun with no
-pending revisions. The checks covered admin authentication, domain, mailbox and
-alias operations, quotas, duplicate rejection, search, pagination, and
-domain-admin visibility.
-
-An isolated MySQL copy of the master schema at revision 1858 was also checked.
-The copy contained table definitions and the schema revision marker. MariaDB
-uses the MySQL driver and was outside this test run.
-
-For a fresh SQLite install, create the file specified by the database_name
-setting before running setup. Give the application account write access to
-the file and its containing directory.
 
 ## Install from source
 
@@ -71,6 +54,10 @@ mysqli for the local MySQL deployment. Keep the file private and readable by
 the web and CLI service accounts. Set the PostfixAdmin configured flag in pfa-config/config.local.php and
 PFA_CONFIGURED in .env once configuration is in place.
 
+For a fresh SQLite install, create the file specified by `database_name`
+before running setup. Give the application account write access to the
+file and its containing directory.
+
 The official version is defined in `pfa-config/config.inc.php`.
 To override the displayed version, set `$CONF['version']` in
 `pfa-config/config.local.php`. If it is missing or blank, PostfixAdmin displays
@@ -79,9 +66,8 @@ the packaged version. The release notes describe the installed package.
 ## Optional modern interface
 
 Set the global option `$CONF['modern_ui'] = true;` in
-`pfa-config/config.local.php`. The option applies to screens that offer the
-modern layout. Currently, it applies to Mailboxes, Domains, Aliases, Domain aliases, the main dashboards,
-and administrative creation forms.
+`pfa-config/config.local.php`. It applies to the main dashboards, top navigation, Mailboxes, Domains,
+Aliases, Domain aliases, and administrative creation forms.
 The virtual account list opens the Mailboxes preview by default. Select All
 to open the combined view. The domain picker lists the domains
 available to the signed-in administrator. Search and status filters apply to the selected domain. Choose All domains

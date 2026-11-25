@@ -1,3 +1,6 @@
+@php
+    $modernNavigation = $navigation && \App\Support\Pfa\Config::bool('modern_ui');
+@endphp
 <!doctype html>
 <html lang="{{ $language }}" data-bs-theme="dark">
 <head>
@@ -6,6 +9,9 @@
     <title>Postfix Admin</title>
     <link rel="icon" href="{{ asset('images/favicon.ico') }}">
     @vite('resources/css/postfixadmin.css')
+    @if ($modernNavigation)
+        <link rel="stylesheet" href="{{ asset('css/modern-navigation.css') }}?v=4">
+    @endif
     @stack('styles')
     @vite('resources/js/postfixadmin-theme.js')
     @if ($navigation)
@@ -20,7 +26,7 @@
         $showFooterLink = ($theme['show_footer_text'] ?? null) === 'YES'
             && in_array(parse_url($footerUrl, PHP_URL_SCHEME), ['http', 'https'], true);
     @endphp
-    <header class="navbar navbar-expand-xl bg-body-secondary">
+    <header @class(['navbar navbar-expand-xl bg-body-secondary', 'pfa-navbar-modern' => $modernNavigation])>
         <div class="container-fluid">
             @if ($navigation)
                 <a class="navbar-brand" href="{{ route('postfixadmin.'.$navigation['portal'].'.main') }}">
