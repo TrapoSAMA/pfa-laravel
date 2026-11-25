@@ -39,7 +39,12 @@
             </button>
         </div>
     </form>
-    <nav class="mt-2" aria-label="{{ $labels['show'] }}">
+    <nav class="d-flex flex-wrap gap-3 mt-2" aria-label="{{ $labels['show'] }}">
         <a href="{{ route('postfixadmin.admin.virtual', ['domain' => $domain, 'tab' => 'all']) }}">{{ $labels['all'] }}</a>
+        <strong aria-current="page">{{ $labels['modern_mailboxes_title'] }}</strong>
+        <a href="{{ route('postfixadmin.admin.virtual', ['domain' => $domain, 'tab' => 'alias']) }}">{{ $labels['pOverview_alias_title'] }}</a>
+        @if ($domainAliases !== null)
+            <a href="{{ route('postfixadmin.admin.virtual', ['domain' => $domain, 'tab' => 'alias_domain']) }}">{{ $labels['pOverview_alias_domain_title'] }}</a>
+        @endif
     </nav>
 </div>

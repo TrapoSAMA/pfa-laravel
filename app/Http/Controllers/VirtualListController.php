@@ -152,7 +152,7 @@ final class VirtualListController
             'showAliases' => Config::bool('alias_control_admin'),
             'showStatus' => Config::bool('show_status'),
             'editMailboxAlias' => Config::bool($global ? 'alias_control' : 'alias_control_admin'),
-        ] + compact('active', 'allDomains', 'domain', 'domains', 'labels', 'language', 'params', 'search', 'tab', 'modernMailboxes', 'mailboxStatus'));
+        ] + compact('active', 'allDomains', 'domain', 'domains', 'labels', 'language', 'params', 'search', 'tab', 'modernMailboxes', 'modernUiEnabled', 'mailboxStatus'));
     }
 
     private function csv(string $table, array $rows, array $labels): StreamedResponse

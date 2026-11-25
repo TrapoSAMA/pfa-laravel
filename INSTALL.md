@@ -67,8 +67,8 @@ the packaged version. The release notes describe the installed package.
 
 Set the global option `$CONF['modern_ui'] = true;` in
 `pfa-config/config.local.php`. The option applies to screens that offer the
-modern layout. Currently, it applies to Mailboxes, Domains, and administrative
-creation forms.
+modern layout. Currently, it applies to Mailboxes, Domains, Aliases, Domain aliases, the main dashboards,
+and administrative creation forms.
 The virtual account list opens the Mailboxes preview by default. Select All
 to open the combined view. The domain picker lists the domains
 available to the signed-in administrator. Search and status filters apply to the selected domain. Choose All domains

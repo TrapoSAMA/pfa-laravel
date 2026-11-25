@@ -4,6 +4,12 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ## Unreleased
 
+## 0.1.0-beta.4 (2026-11-24)
+
+- Add responsive admin and mailbox dashboards to the optional modern interface.
+
+- Apply the optional modern layout to alias and domain alias lists.
+
 - Update Bootstrap to 5.3.9 and Bootstrap Icons to 1.13.2.
 
 - Remove the unused jQuery 3.7.0 asset.

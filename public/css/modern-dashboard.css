@@ -1,0 +1,25 @@
+.pfa-dashboard-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: .75rem;
+}
+
+.pfa-dashboard-tile {
+  display: flex;
+  align-items: flex-start;
+  gap: .75rem;
+  min-block-size: 100%;
+  padding: .875rem;
+  border: var(--bs-border-width) solid var(--bs-border-color);
+  border-radius: var(--bs-border-radius);
+  background: var(--bs-body-bg);
+  color: var(--bs-body-color);
+  overflow-wrap: anywhere;
+}
+
+.pfa-dashboard-tile:hover,
+.pfa-dashboard-tile:focus-visible {
+  border-color: var(--bs-primary);
+  background: var(--bs-tertiary-bg);
+  color: var(--bs-body-color);
+}
