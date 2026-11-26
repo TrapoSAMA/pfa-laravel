@@ -474,11 +474,18 @@ $PALANG['pUsersMain_password'] = 'Change your current password.';
 
 $PALANG['pUsersVacation_welcome'] = 'Auto Response.';
 $PALANG['pUsersVacation_welcome_text'] = 'Auto response for %s is active!';
-$PALANG['pUsersVacation_subject_text'] = 'Out of Office';
+$PALANG['pUsersVacation_subject_text'] = 'Out of office';
 $PALANG['message'] = 'Message';
 $PALANG['pUsersVacation_body_text'] = <<<EOM
-I will be away from <%From_Date> until <%Until_Date>.
-For urgent matters you can contact <contact person>.
+Hello,
+
+Thank you for your message. I will be out of the office from <%From_Date> until <%Until_Date>.
+
+If your request is urgent, please contact [name and email address].
+
+I will reply when I return.
+
+Best regards.
 EOM;
 # *** for explanation about <%From_Date> en <%Until_Date> look at vaction.pl [ replace_string ] ***
 $PALANG['pUsersVacation_activefrom'] = 'Active from';

@@ -194,6 +194,20 @@ Composer setup shortcut serve a different schema.
 - [Translations](DOCUMENTS/Translations.md)
 - [RSPAMD and DKIM hooks](DOCUMENTS/RSPAMD-DKIM-HOOKS.md)
 
+The Vacation form reads the INI specified by `$CONF['vacation_config']`
+(default `/etc/postfixadmin/vacation.ini`) to load reply intervals. If the
+file exists, the PHP-FPM pool user needs read access. On Rocky Linux, for a
+pool running as `apache`, check access and grant it only if needed:
+
+```sh
+runuser -u apache -- test -r /etc/postfixadmin/vacation.ini
+setfacl -m u:apache:r-- /etc/postfixadmin/vacation.ini
+runuser -u apache -- test -r /etc/postfixadmin/vacation.ini
+```
+
+Use the configured path and the actual pool user. The grant covers the
+entire file, including any credentials it contains.
+
 Run php artisan pfa:vacation-expire --dry-run to count expired autoresponses.
 Remove --dry-run only when those entries should be deactivated. Configure any
 cron jobs, Postfix transports, and external hooks separately.
