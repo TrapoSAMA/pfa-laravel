@@ -4,6 +4,12 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ## Unreleased
 
+- Remove unused Laravel starter views, demo assets, sample user data, and the example console command.
+
+- Improve the default Vacation subject and plain-text message in English and Spanish.
+
+- Document the PHP-FPM read access required by the Vacation form.
+
 - Refine top navigation spacing and current-page indicators under the modern interface setting.
 
 ## 0.1.0-beta.4 (2026-11-24)

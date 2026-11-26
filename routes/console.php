@@ -2,12 +2,7 @@
 
 use App\Support\Pfa\DomainDnsStatus;
 use App\Support\Pfa\VacationHandler;
-use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
-
-Artisan::command('inspire', function () {
-    $this->comment(Inspiring::quote());
-})->purpose('Display an inspiring quote');
 
 Artisan::command('pfa:domain-dns-check {--dry-run : Count domains without performing DNS lookups}', function (): int {
     if (! defined('POSTFIXADMIN_CLI')) {
