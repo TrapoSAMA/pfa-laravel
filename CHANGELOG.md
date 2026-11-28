@@ -4,6 +4,10 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ## Unreleased
 
+## 0.1.0-beta.5 (2026-11-28)
+
+- Exclude development-only agent, editor, and npm configuration files from the installable ZIP.
+
 - Remove unused Laravel starter views, demo assets, sample user data, and the example console command.
 
 - Improve the default Vacation subject and plain-text message in English and Spanish.
