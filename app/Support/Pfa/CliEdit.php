@@ -83,7 +83,8 @@ class CliEdit extends Shell
 
 
         $values = array($id_field => '');
-        while ($form_fields[$id_field]['editable'] != 0) { # endlees loop - except if input is valid or id_field is not editable (like auto_increment)
+        $askForId = $form_fields[$id_field]['editable'] || $handler instanceof \App\Support\DomainAliasCli;
+        while ($askForId) { # an existing domain alias still needs an ID for lookup
             $question = $form_fields[$id_field]['label'] . ":";
             if ($form_fields[$id_field]['desc'] != '') {
                 $question .= "\n(" . $form_fields[$id_field]['desc'] . ')';
@@ -220,8 +221,7 @@ class CliEdit extends Shell
             $cmdtext = 'Changes';
         }
 
-        $module = preg_replace('/Handler$/', '', $this->handler_to_use);
-        $module = strtolower($module);
+        $module = $this->cliHandlerModule();
 
         $this->out(
             "Usage:

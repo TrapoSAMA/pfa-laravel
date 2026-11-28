@@ -366,11 +366,8 @@ class DomainHandler extends PFAHandler
 
         if (Config::bool('alias_domain')) {
             # check if this domain is an alias domain target - if yes, do not allow to delete it
-            $handler = new AliasdomainHandler(0, $this->admin_username);
-            $handler->getList(array('target_domain' => $this->id));
-            $aliasdomains = $handler->result();
-
-            if (count($aliasdomains) > 0) {
+            $domains = $this->admin_username === '' ? list_domains() : list_domains_for_admin($this->admin_username);
+            if ((new \App\Support\DomainAliases())->hasTarget($domains, $this->id)) {
                 $this->errormsg[] = Config::Lang_f('delete_domain_aliasdomain_target', $this->id);
                 return false;
             }

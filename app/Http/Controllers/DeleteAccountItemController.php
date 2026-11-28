@@ -12,7 +12,7 @@ use App\Support\Pfa\Languages;
 
 final class DeleteAccountItemController
 {
-    public function __invoke(Request $request, PostfixAdmin $backend): RedirectResponse
+    public function __invoke(Request $request, PostfixAdmin $backend, DomainAliasController $domainAlias): RedirectResponse
     {
         $session = $request->session();
         $mailboxPortal = $request->is('users/*');
@@ -27,7 +27,7 @@ final class DeleteAccountItemController
 
         $table = $request->input('table');
         $id = $request->input('delete');
-        abort_unless(is_string($table) && isset(PostfixAdmin::HANDLERS[$table]) && ! in_array($table, ['adminpassword', 'mailboxname'], true) && is_string($id) && $id !== '', 400);
+        abort_unless(is_string($table) && PostfixAdmin::supportsWebTable($table) && ! in_array($table, ['adminpassword', 'mailboxname'], true) && is_string($id) && $id !== '', 400);
         abort_if($mailboxPortal && $table !== 'totpexception', 403);
         abort_unless($backend->hasSupportedSchema(), 503);
 
@@ -42,6 +42,10 @@ final class DeleteAccountItemController
         abort_if($account === null, 403);
         $username = $account['username'];
         $backend->labels($session->get('pfa.language', Languages::check_language(false)));
+
+        if ($table === 'aliasdomain') {
+            return $backend->asActor($username, $roles, fn () => $domainAlias->delete($request, $id, $username));
+        }
 
         return $backend->asActor($username, $roles, function () use ($request, $table, $id, $username, $mailboxPortal): RedirectResponse {
             $class = PostfixAdmin::HANDLERS[$table];

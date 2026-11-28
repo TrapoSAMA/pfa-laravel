@@ -13,7 +13,6 @@ final class PostfixAdmin
         'admin' => Pfa\AdminHandler::class,
         'adminpassword' => Pfa\AdminpasswordHandler::class,
         'alias' => Pfa\AliasHandler::class,
-        'aliasdomain' => Pfa\AliasdomainHandler::class,
         'dkim' => Pfa\DkimHandler::class,
         'dkimsigning' => Pfa\DkimsigningHandler::class,
         'domain' => Pfa\DomainHandler::class,
@@ -22,6 +21,11 @@ final class PostfixAdmin
         'mailboxname' => Pfa\MailboxnameHandler::class,
         'totpexception' => Pfa\TotpexceptionHandler::class,
     ];
+
+    public static function supportsWebTable(string $table): bool
+    {
+        return $table === 'aliasdomain' || isset(self::HANDLERS[$table]);
+    }
 
     public function boot(): void
     {
@@ -32,6 +36,7 @@ final class PostfixAdmin
             Config::class => Pfa\Config::class,
             'AdminHandler' => Pfa\AdminHandler::class,
             'DomainHandler' => Pfa\DomainHandler::class,
+            'PFAHandler' => Pfa\PFAHandler::class,
             'Exec' => Pfa\Exec::class,
             'Languages' => Pfa\Languages::class,
         ] as $legacy => $local) {

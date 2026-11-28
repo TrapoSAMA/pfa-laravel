@@ -9,7 +9,7 @@ use App\Support\PostfixAdmin;
 use Config;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\View\View;
+use Illuminate\Contracts\View\View;
 use App\Support\Pfa\Languages;
 use App\Support\Pfa\Login;
 use App\Support\Pfa\PFAHandler;
@@ -17,7 +17,7 @@ use App\Support\Pfa\TotpPf;
 
 final class EditAccountItemController
 {
-    public function __invoke(Request $request, PostfixAdmin $backend): RedirectResponse|View
+    public function __invoke(Request $request, PostfixAdmin $backend, DomainAliasController $domainAlias): RedirectResponse|View
     {
         $session = $request->session();
         $portal = $request->is('users/*') ? 'mailbox' : 'admin';
@@ -32,7 +32,7 @@ final class EditAccountItemController
 
         $table = $request->input('table');
         $id = $request->input('edit', '');
-        abort_unless(is_string($table) && isset(PostfixAdmin::HANDLERS[$table]) && is_string($id), 400);
+        abort_unless(is_string($table) && PostfixAdmin::supportsWebTable($table) && is_string($id), 400);
         abort_if(! $isAdmin && ! in_array($table, ['alias', 'mailboxname', 'totpexception'], true), 403);
         abort_unless($backend->hasSupportedSchema(), 503);
 
@@ -52,6 +52,10 @@ final class EditAccountItemController
         $language = $session->get('pfa.language', Languages::check_language(false));
         $labels = $backend->labels($language);
         $username = $account['username'];
+
+        if ($table === 'aliasdomain') {
+            return $backend->asActor($username, $roles, fn () => $domainAlias->form($request, $id, $username, $language, $labels));
+        }
 
         return $backend->asActor($username, $roles, fn () => $this->handleForm($request, $table, $id, $username, $isAdmin, $language, $labels));
     }

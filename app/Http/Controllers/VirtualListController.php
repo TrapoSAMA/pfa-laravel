@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
-use App\Support\Pfa\AliasdomainHandler;
+use App\Support\DomainAliases;
 use App\Support\Pfa\AliasHandler;
 use App\Support\ListCsv;
 use App\Support\PostfixAdmin;
@@ -19,7 +19,7 @@ use App\Support\Pfa\Languages;
 
 final class VirtualListController
 {
-    public function __invoke(Request $request, PostfixAdmin $backend): RedirectResponse|View|StreamedResponse
+    public function __invoke(Request $request, PostfixAdmin $backend, DomainAliases $domainAliasStore): RedirectResponse|View|StreamedResponse
     {
         $session = $request->session();
         if ($session->has('pfa.admin_pending')) {
@@ -74,7 +74,7 @@ final class VirtualListController
         }
         $global = ! empty($admin['superadmin']);
         $roles = $global ? ['admin', 'global-admin'] : ['admin'];
-        $details = $backend->asActor($admin['username'], $roles, function () use ($admin, $domain, $domains, $allDomains, $search, $active, $size, $requested, $mailboxStatus, $export, $labels) {
+        $details = $backend->asActor($admin['username'], $roles, function () use ($admin, $domain, $domains, $allDomains, $search, $active, $size, $requested, $mailboxStatus, $export, $labels, $domainAliasStore) {
             $aliasHandler = new AliasHandler(0, $admin['username']);
             $aliasHandler->webformConfig();
             $aliasFilter = $allDomains ? [] : ['domain' => $domain];
@@ -100,19 +100,9 @@ final class VirtualListController
             $aliasHandler->getList($aliasFilter, [], $size, $aliasOffset);
             $aliases = $aliasHandler->result();
 
-            $domainAliases = null;
-            if (Config::bool('alias_domain')) {
-                $handler = new AliasdomainHandler(0, $admin['username']);
-                if (! $allDomains) {
-                    $handler->getList(['alias_domain' => $domain]);
-                    $left = $handler->result();
-                    $handler->getList(['target_domain' => $domain]);
-                    $domainAliases = $left + $handler->result();
-                } else {
-                    $handler->getList('');
-                    $domainAliases = $handler->result();
-                }
-            }
+            $domainAliases = Config::bool('alias_domain')
+                ? $domainAliasStore->rows($domains, $allDomains ? null : $domain)
+                : null;
 
             if ($export === 'aliasdomain') {
                 abort_if($domainAliases === null, 404);

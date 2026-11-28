@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Support\DomainAliases;
 use App\Support\ListCsv;
 use App\Support\Pfa\DomainHandler;
 use App\Support\PostfixAdmin;
@@ -16,7 +17,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 final class AccountListController
 {
-    public function __invoke(Request $request, PostfixAdmin $backend): RedirectResponse|StreamedResponse|View
+    public function __invoke(Request $request, PostfixAdmin $backend, DomainAliases $domainAliases): RedirectResponse|StreamedResponse|View
     {
         $session = $request->session();
         if ($session->has('pfa.admin_pending')) {
@@ -28,7 +29,7 @@ final class AccountListController
         }
 
         $table = $request->query('table');
-        abort_unless(is_string($table) && isset(PostfixAdmin::HANDLERS[$table]) && ! in_array($table, ['adminpassword', 'mailboxname'], true), 404);
+        abort_unless(is_string($table) && PostfixAdmin::supportsWebTable($table) && ! in_array($table, ['adminpassword', 'mailboxname'], true), 404);
         abort_unless($backend->hasSupportedSchema(), 503);
         $admin = $backend->activeAdmin($username);
         abort_if($admin === null, 403);
@@ -38,11 +39,11 @@ final class AccountListController
         $labels = $backend->labels($language);
         $roles = $global ? ['admin', 'global-admin'] : ['admin'];
 
-        return $backend->asActor($admin['username'], $roles, function () use ($request, $table, $admin, $global, $labels, $language): StreamedResponse|View {
-            $class = PostfixAdmin::HANDLERS[$table];
+        return $backend->asActor($admin['username'], $roles, function () use ($request, $table, $admin, $global, $labels, $language, $domainAliases): StreamedResponse|View {
             $selected = $admin['username'];
-            $handler = new $class(0, $selected);
-            $config = $handler->webformConfig();
+            $class = PostfixAdmin::HANDLERS[$table] ?? null;
+            $handler = $class === null ? null : new $class(0, $selected);
+            $config = $handler?->webformConfig() ?? ['required_role' => 'admin', 'create_button' => 'add_alias_domain'];
             abort_unless(authentication_has_role($config['required_role']), 403);
 
             $admins = [];
@@ -51,8 +52,10 @@ final class AccountListController
                 $requested = $request->input('username');
                 if (is_string($requested) && in_array($requested, $admins, true) && $requested !== $selected) {
                     $selected = $requested;
-                    $handler = new $class(0, $selected);
-                    $config = $handler->webformConfig();
+                    if ($class !== null) {
+                        $handler = new $class(0, $selected);
+                        $config = $handler->webformConfig();
+                    }
                 }
             }
 
@@ -68,10 +71,16 @@ final class AccountListController
                 $request->session()->put(["$key.search" => $search, "$key.modes" => $modes]);
             }
 
-            $fields = array_filter($handler->getStruct(), static fn (array $field): bool =>
+            $domains = $handler === null ? list_domains_for_admin($selected) : [];
+            $fields = $handler === null ? $domainAliases->listFields($domains) : array_filter($handler->getStruct(), static fn (array $field): bool =>
                 $field['display_in_list'] && trim($field['label']) !== '' && $field['type'] !== 'pass');
+            $query = $handler === null ? $domainAliases->filteredList($domains, $search, $modes) : null;
 
             if ($request->query('output') === 'csv') {
+                if ($query !== null) {
+                    return ListCsv::download($table, $fields, $domainAliases->listRows($query, $fields), null);
+                }
+
                 $handler->getList($search, $modes);
                 $domain = $request->input('fDomain', $request->query('domain', $request->session()->get('pfa.virtual.domain')));
 
@@ -79,15 +88,24 @@ final class AccountListController
             }
 
             $size = max(1, (int) Config::read('page_size'));
-            $pages = $handler->getPagebrowser($search, $modes);
+            $pages = $query !== null ? $domainAliases->listPages($query) : $handler->getPagebrowser($search, $modes);
             $requestedOffset = filter_var($request->query('limit', 0), FILTER_VALIDATE_INT);
             $offset = min(max(0, count($pages) - 1), intdiv(max(0, $requestedOffset ?: 0), $size)) * $size;
-            $handler->getList($search, $modes, $size, $offset);
+            if ($query !== null) {
+                $rows = $domainAliases->listRows($query->limit($size)->offset($offset), $fields);
+            } else {
+                $handler->getList($search, $modes, $size, $offset);
+                $rows = $handler->result();
+            }
             $params = ['table' => $table, 'search' => $search, 'searchmode' => $modes];
             if ($admins !== []) {
                 $params['username'] = $selected;
             }
-            $messages = $handler->getMsg();
+            $messages = $handler?->getMsg() ?? [
+                'list_header' => 'pOverview_alias_domain_title',
+                'can_create' => true,
+                'show_simple_search' => true,
+            ];
             $createLabel = !empty($messages['can_create']) && isset($config['create_button'])
                 ? ($labels[$config['create_button']] ?? null)
                 : null;
@@ -101,13 +119,13 @@ final class AccountListController
                 'dnsOldest' => $dns ? $handler->oldestDnsCheck() : '',
                 'fields' => $fields,
                 'heading' => $labels[$messages['list_header'] ?? ''] ?? '',
-                'idField' => $handler->getId_field(),
+                'idField' => $handler?->getId_field() ?? 'alias_domain',
                 'labels' => $labels,
                 'language' => $language,
                 'modernDomains' => $table === 'domain' && Config::bool('modern_ui'),
                 'pagination' => page_browser_pagination($pages, $offset, $size, $params, 'main_div'),
                 'params' => $params,
-                'rows' => $handler->result(),
+                'rows' => $rows,
                 'selected' => $selected,
                 'showDomainSmtp' => $table === 'domain' && Config::bool('smtp_active_flag'),
                 'canUpdateDomainSmtp' => $table === 'domain' && DomainHandler::canUpdateMailboxSmtp(),

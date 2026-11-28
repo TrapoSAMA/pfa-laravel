@@ -20,8 +20,7 @@ class CliScheme extends Shell
     */
     public function execute()
     {
-        $module = preg_replace('/Handler$/', '', (new \ReflectionClass($this->handler_to_use))->getShortName());
-        $module = strtolower($module);
+        $module = $this->cliHandlerModule(true);
 
         $class = $this->handler_to_use;
 
@@ -92,8 +91,7 @@ class CliScheme extends Shell
     */
     public function help()
     {
-        $module = preg_replace('/Handler$/', '', (new \ReflectionClass($this->handler_to_use))->getShortName());
-        $module = strtolower($module);
+        $module = $this->cliHandlerModule(true);
 
         $this->out(
             "Usage:

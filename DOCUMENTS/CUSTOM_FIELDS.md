@@ -45,6 +45,10 @@ There's one hook per Handler. The config keys all live (empty by default) in
 | `dkim_struct_hook` | DKIM keys |
 | `dkim_signing_struct_hook` | DKIM signing |
 
+Domain aliases use the Laravel service with the same `alias_domain_struct_hook`
+field definitions for the edit form, generic list, CSV export, and CLI. Domain
+ownership and the source and target rules still apply to customized fields.
+
 Your hook is just a function that takes `$struct` and returns it back, modified.
 Don't forget to return it.
 

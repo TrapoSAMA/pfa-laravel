@@ -27,8 +27,7 @@ class CliHelp extends Shell
         $_ = new $class();
         # TODO: adjust help text according to $handler->taskNames
 
-        $module = preg_replace('/Handler$/', '', (new \ReflectionClass($this->handler_to_use))->getShortName());
-        $module = strtolower($module);
+        $module = $this->cliHandlerModule(true);
 
         $this->out(
             "Usage:

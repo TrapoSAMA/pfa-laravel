@@ -26,7 +26,7 @@ The class name must match the URL parameter: `list.php?table=foo` loads
 capitalised:
 
 - `table=dkim` -> `DkimHandler`
-- `table=aliasdomain` -> `AliasdomainHandler`
+- `table=aliasdomain` uses the Laravel `DomainAliases` service, including custom fields and CLI operations.
 
 Composer loads App\Support\Pfa classes through the PSR-4 App namespace.
 

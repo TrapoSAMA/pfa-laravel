@@ -3,6 +3,7 @@
 
 namespace App\Support\Pfa;
 
+use App\Support\DomainAliasCli;
 use App\Support\PostfixAdmin as Backend;
 use Exception;
 
@@ -201,6 +202,10 @@ class PostfixAdmin
         $shell = new $this->shellClass($this);
 
         $shell->handler_to_use = Backend::HANDLERS[$this->shell] ?? __NAMESPACE__ . '\\' . ucfirst($this->shell) . 'Handler';
+
+        if ($this->shell === 'aliasdomain') {
+            $shell->handler_to_use = DomainAliasCli::class;
+        }
 
         if (!class_exists($shell->handler_to_use)) {
             $this->stderr('Unknown module ' . $this->shell);

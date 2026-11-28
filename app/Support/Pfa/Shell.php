@@ -119,6 +119,17 @@ class Shell
         $this->Dispatch = & $dispatch;
     }
 
+    protected function cliHandlerModule(bool $short = false): string
+    {
+        if ($this->handler_to_use === \App\Support\DomainAliasCli::class) {
+            return $short ? 'aliasdomain' : strtolower(__NAMESPACE__).'\\aliasdomain';
+        }
+
+        $name = $short ? (new \ReflectionClass($this->handler_to_use))->getShortName() : $this->handler_to_use;
+
+        return strtolower(preg_replace('/Handler$/', '', $name));
+    }
+
     /**
      * Starts up the the Shell
      * allows for checking and configuring prior to command or main execution

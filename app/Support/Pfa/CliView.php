@@ -30,8 +30,7 @@ class CliView extends Shell
      */
     protected function __interactive()
     {
-        $module = preg_replace('/Handler$/', '', $this->handler_to_use);
-        $module = strtolower($module);
+        $module = $this->cliHandlerModule();
 
         $question = "Which $module do you want to view?";
         $address = $this->in($question);
@@ -100,8 +99,7 @@ class CliView extends Shell
     */
     public function help()
     {
-        $module = preg_replace('/Handler$/', '', $this->handler_to_use);
-        $module = strtolower($module);
+        $module = $this->cliHandlerModule();
 
         $this->out(
             "Usage:
