@@ -4,6 +4,10 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ## Unreleased
 
+- Show and manage SMTP access for all mailboxes in a domain when the SMTP flag is enabled, following PostfixAdmin #1223. The domain indicator tooltip shows the enabled and total mailbox counts.
+
+- Clarify the page-expired message and tell users to select Continue and retry, following PostfixAdmin #1221.
+
 - Improve the session-expired page with a centered, responsive warning card.
 
 ## 0.1.0-beta.5 (2026-11-28)

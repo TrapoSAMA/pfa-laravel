@@ -36,8 +36,8 @@ return Application::configure(basePath: dirname(__DIR__))
 
             return response()->view('errors.419', [
                 'language' => $language,
-                'title' => $labels['session_expired_title'] ?? 'Session expired',
-                'message' => $labels['session_expired_message'] ?? 'The page token is no longer valid. Please return and try again.',
+                'title' => $labels['session_expired_title'] ?? 'Page expired',
+                'message' => $labels['session_expired_message'] ?? 'Click Continue, then try your action again.',
                 'button' => $labels['session_expired_button'] ?? 'Continue',
                 'continueUrl' => $request->is('users/*') ? url('/users') : route('postfixadmin.admin.main'),
             ], 419, [

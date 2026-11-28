@@ -7,6 +7,7 @@ use App\Http\Controllers\BroadcastController;
 use App\Http\Controllers\DeleteAccountItemController;
 use App\Http\Controllers\DeleteInactiveAliasesController;
 use App\Http\Controllers\DomainDnsController;
+use App\Http\Controllers\DomainSmtpController;
 use App\Http\Controllers\EditAccountItemController;
 use App\Http\Controllers\LoginController;
 use App\Http\Controllers\MailboxMainController;
@@ -75,6 +76,7 @@ Route::middleware(PostfixAdminHeaders::class)->group(function (): void {
     Route::match(['get', 'post'], '/app-passwords.php', AppPasswordsController::class)->name('postfixadmin.admin.app_passwords');
     Route::match(['get', 'post'], '/totp-exceptions.php', TotpExceptionsController::class)->name('postfixadmin.admin.totp_exceptions');
     Route::match(['get', 'post'], '/vacation.php', VacationController::class)->name('postfixadmin.admin.vacation');
+    Route::post('/domain-smtp.php', DomainSmtpController::class)->name('postfixadmin.admin.domain_smtp');
     Route::post('/refresh-domain-dns.php', DomainDnsController::class)->name('postfixadmin.admin.dns');
     Route::match(['get', 'post'], '/list-virtual.php', VirtualListController::class)->name('postfixadmin.admin.virtual');
     Route::match(['get', 'post'], '/broadcast-message.php', [BroadcastController::class, 'compose'])->name('postfixadmin.admin.broadcast');

@@ -158,6 +158,10 @@ and you're using dovecot sasl with postfix, the dovecot queries can be updated t
 password_query = SELECT username AS user,password FROM mailbox WHERE username = '%u' AND (('%s' = 'smtp' AND smtp_active = '1') OR ('%s' <> 'smtp' AND active = '1'))
 user_query = SELECT CONCAT('/var/mail/vmail/', maildir) AS home, 1001 AS uid, 1001 AS gid, CONCAT('*:bytes=', quota) AS quota_rule FROM mailbox WHERE username = '%u' AND (('%s' = 'smtp' AND smtp_active = '1') OR ('%s' <> 'smtp' AND active = '1'))
 
+The domain list shows the SMTP state when smtp_active_flag is enabled. Administrators
+can change SMTP access for all mailboxes in an authorized domain unless a mailbox
+post-edit script is configured. SMTP AUTH must consult smtp_active to enforce it.
+
 3. Permissions
 --------------
 

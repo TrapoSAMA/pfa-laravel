@@ -640,8 +640,8 @@ $PALANG['pUpdate_changelog_unavailable'] = 'Release notes are unavailable for th
 $PALANG['pUpdate_fetch_error'] = 'Neither cURL nor allow_url_fopen is available. Cannot check for updates.';
 $PALANG['pUpdate_network_error'] = 'Could not fetch release information from GitHub. Check that your server can reach api.github.com.';
 
-$PALANG['session_expired_title'] = 'Session expired';
-$PALANG['session_expired_message'] = 'The page token is no longer valid. Please return and try again.';
+$PALANG['session_expired_title'] = 'Page expired';
+$PALANG['session_expired_message'] = 'Click Continue, then try your action again.';
 $PALANG['session_expired_button'] = 'Continue';
 
 $PALANG['pTOTP_enabled'] = 'TOTP is enabled.';
@@ -652,4 +652,14 @@ $PALANG['pUsers_name_invalid'] = 'Use a valid display name of at most 255 charac
 
 $PALANG['please_keep_this_as_last_entry'] = ''; # needed for language-check.sh
 /* vim: set expandtab ft=php softtabstop=3 tabstop=3 shiftwidth=3: */
+
+$PALANG['smtp_domain_empty'] = 'No mailboxes';
+$PALANG['smtp_domain_none'] = 'None enabled';
+$PALANG['smtp_domain_all'] = 'All enabled';
+$PALANG['smtp_domain_some'] = 'Some enabled';
+$PALANG['smtp_domain_confirm'] = 'Apply the SMTP change to every mailbox in this domain?';
+$PALANG['smtp_domain_enable'] = 'Enable all';
+$PALANG['smtp_domain_disable'] = 'Disable all';
+$PALANG['smtp_domain_tooltip'] = 'SMTP: %1$d of %2$d mailboxes enabled. Click for options.';
+$PALANG['smtp_domain_updated'] = 'Mailboxes updated: %s';
 ?>

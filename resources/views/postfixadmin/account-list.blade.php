@@ -84,6 +84,9 @@
                         <tr>
                             @foreach ($fields as $fieldKey => $field)
                                 <th scope="col" class="list-col-{{ $fieldKey }}">{{ html_entity_decode($field['label']) }}</th>
+                                @if (($showDomainSmtp ?? false) && $fieldKey === 'active')
+                                    <th scope="col" class="list-col-smtp-status">{{ $labels['smtp_active'] }}</th>
+                                @endif
                             @endforeach
                             @if ($modernDomains)
                                 <th scope="col" class="modern-domain-actions text-end">{{ $labels['modern_list_actions'] }}</th>
@@ -126,6 +129,11 @@
                                     @if ($modernDomains && $key === 'domain')
                                         </th>
                                     @else
+                                        </td>
+                                    @endif
+                                    @if (($showDomainSmtp ?? false) && $key === 'active')
+                                        <td class="list-col-smtp-status">
+                                            @include('postfixadmin.domain-smtp-status', ['dialogId' => 'domain-smtp-' . $loop->parent->index])
                                         </td>
                                     @endif
                                 @endforeach
@@ -180,3 +188,9 @@
         </div>
     </section>
 @endsection
+
+@if ($showDomainSmtp ?? false)
+    @push('styles')
+        <script src="{{ asset('js/domain-smtp.js') }}?v=1" defer></script>
+    @endpush
+@endif

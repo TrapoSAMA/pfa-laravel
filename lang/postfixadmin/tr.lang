@@ -601,8 +601,8 @@ $PALANG['pUpdate_check_releases'] = 'Sürümleri GitHub\'da görüntüle';
 $PALANG['pUpdate_changelog'] = 'Değişiklik Günlüğü';
 $PALANG['pUpdate_fetch_error'] = 'Ne cURL ne de allow_url_fopen mevcut. Güncellemeler kontrol edilemiyor.';
 $PALANG['pUpdate_network_error'] = 'GitHub\'dan sürüm bilgisi alınamadı. Sunucunuzun api.github.com adresine erişebildiğini kontrol edin.';
-$PALANG['session_expired_title'] = 'Oturum süresi doldu';
-$PALANG['session_expired_message'] = 'Sayfa jetonu artık geçerli değil. Lütfen geri dönüp tekrar deneyin.';
+$PALANG['session_expired_title'] = 'Sayfanın süresi doldu';
+$PALANG['session_expired_message'] = 'Devam Et düğmesine tıklayın ve tekrar deneyin.';
 $PALANG['session_expired_button'] = 'Devam Et';
 $PALANG['pDkim_field_domain_and_selector'] = 'Domain:Seçici';
 $PALANG['pDkim_field_description'] = 'Açıklama';
@@ -613,4 +613,13 @@ $PALANG['pUsers_name_invalid'] = 'Use a valid display name of at most 255 charac
 
 $PALANG['please_keep_this_as_last_entry'] = ''; # needed for language-check.sh
 /* vim: set expandtab ft=php softtabstop=3 tabstop=3 shiftwidth=3: */
+
+$PALANG['smtp_domain_empty'] = 'No mailboxes'; # XXX
+$PALANG['smtp_domain_none'] = 'None enabled'; # XXX
+$PALANG['smtp_domain_all'] = 'All enabled'; # XXX
+$PALANG['smtp_domain_some'] = 'Some enabled'; # XXX
+$PALANG['smtp_domain_confirm'] = 'Apply the SMTP change to every mailbox in this domain?'; # XXX
+$PALANG['smtp_domain_enable'] = 'Enable all'; # XXX
+$PALANG['smtp_domain_disable'] = 'Disable all'; # XXX
+$PALANG['smtp_domain_updated'] = 'Mailboxes updated: %s'; # XXX
 ?>

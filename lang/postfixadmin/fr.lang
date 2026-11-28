@@ -605,8 +605,8 @@ $PALANG['pUpdate_check_releases'] = 'Voir les mises à jour sur GitHub';
 $PALANG['pUpdate_changelog'] = 'Nouveautés';
 $PALANG['pUpdate_fetch_error'] = 'Ni cURL ni allow_url_fopen ne sont disponibles. Impossible de vérifier les mises à jour.';
 $PALANG['pUpdate_network_error'] = 'Impossible de récupérer les informations de mise à jour depuis GitHub. Vérifiez que votre serveur peut joindre api.github.com.';
-$PALANG['session_expired_title'] = 'Session expirée';
-$PALANG['session_expired_message'] = 'Le token de la page a expiré. Merci de revenir en arrière et de réessayer.';
+$PALANG['session_expired_title'] = 'Page expirée';
+$PALANG['session_expired_message'] = 'Cliquez sur Continuer, puis réessayez.';
 $PALANG['session_expired_button'] = 'Continuer';
 $PALANG['pDkim_field_domain_and_selector'] = 'Domaine:Sélection';
 $PALANG['pDkim_field_description'] = 'Description';
@@ -617,4 +617,13 @@ $PALANG['pUsers_name_invalid'] = 'Utilisez un nom d\'affichage valide qui contie
 
 $PALANG['please_keep_this_as_last_entry'] = ''; # needed for language-check.sh
 /* vim: set expandtab ft=php softtabstop=3 tabstop=3 shiftwidth=3: */
+
+$PALANG['smtp_domain_empty'] = 'No mailboxes'; # XXX
+$PALANG['smtp_domain_none'] = 'None enabled'; # XXX
+$PALANG['smtp_domain_all'] = 'All enabled'; # XXX
+$PALANG['smtp_domain_some'] = 'Some enabled'; # XXX
+$PALANG['smtp_domain_confirm'] = 'Apply the SMTP change to every mailbox in this domain?'; # XXX
+$PALANG['smtp_domain_enable'] = 'Enable all'; # XXX
+$PALANG['smtp_domain_disable'] = 'Disable all'; # XXX
+$PALANG['smtp_domain_updated'] = 'Mailboxes updated: %s'; # XXX
 ?>

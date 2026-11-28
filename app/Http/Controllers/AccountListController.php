@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Support\ListCsv;
+use App\Support\Pfa\DomainHandler;
 use App\Support\PostfixAdmin;
 use Config;
 use Illuminate\Http\RedirectResponse;
@@ -108,6 +109,8 @@ final class AccountListController
                 'params' => $params,
                 'rows' => $handler->result(),
                 'selected' => $selected,
+                'showDomainSmtp' => $table === 'domain' && Config::bool('smtp_active_flag'),
+                'canUpdateDomainSmtp' => $table === 'domain' && DomainHandler::canUpdateMailboxSmtp(),
                 'simpleSearch' => ! empty($messages['show_simple_search']),
                 'table' => $table,
             ]);
