@@ -264,6 +264,10 @@ function _do_upgrade(int $current_version): bool
                 echo_out(" &nbsp; done");
             }
         }
+        if ($i === 1859) {
+            // The data conversion records its revision inside its transaction.
+            continue;
+        }
         // Update config table so we don't run the same query twice in the future.
         $table = table_by_key('config');
         $sql = "UPDATE $table SET value = :value WHERE name = 'version'";
@@ -2449,4 +2453,65 @@ function upgrade_1858_sqlite()
     db_query("CREATE INDEX IF NOT EXISTS idx_broadcast_job_status ON $jobTable (status)");
     db_query("CREATE INDEX IF NOT EXISTS idx_broadcast_job_domain ON $jobDomainTable (domain, job_id)");
     db_query("CREATE INDEX IF NOT EXISTS idx_broadcast_recipient_job_status ON $recipientTable (job_id, status)");
+}
+
+/**
+ * Decode descriptions saved as HTML entities before output escaping moved into
+ * the templates (PostfixAdmin #1215).
+ */
+function upgrade_1859(): void
+{
+    $db = db_connect();
+    $config = table_by_key('config');
+    $tables = array_map('table_by_key', ['mailbox_app_password', 'totp_exception_address']);
+    if (db_mysql()) {
+        $engine = $db->prepare(
+            "SELECT e.TRANSACTIONS FROM information_schema.TABLES t
+             JOIN information_schema.ENGINES e ON e.ENGINE = t.ENGINE
+             WHERE t.TABLE_SCHEMA = DATABASE() AND t.TABLE_NAME = :table",
+        );
+        foreach ([$config, ...$tables] as $table) {
+            $engine->execute(['table' => trim($table, '`')]);
+            if ($engine->fetchColumn() !== 'YES') {
+                throw new RuntimeException('Schema revision 1859 requires transactional tables.');
+            }
+        }
+    }
+
+    $db->beginTransaction();
+
+    try {
+        // Serialize concurrent attempts on the schema marker before reading it.
+        $db->exec("UPDATE $config SET value = value WHERE name = 'version'");
+        $version = $db->query("SELECT value FROM $config WHERE name = 'version'")->fetchColumn();
+        if ((int) $version >= 1859) {
+            $db->commit();
+            return;
+        }
+        if ((int) $version !== 1858) {
+            throw new RuntimeException('Unexpected schema revision before upgrade 1859.');
+        }
+
+        $lock = db_sqlite() ? '' : ' FOR UPDATE';
+        foreach ($tables as $table) {
+            $select = $db->prepare("SELECT id, description FROM $table WHERE description LIKE :pattern$lock");
+            $select->execute(['pattern' => '%&%;%']);
+            $rows = $select->fetchAll(PDO::FETCH_ASSOC);
+            $update = $db->prepare("UPDATE $table SET description = :description WHERE id = :id");
+            foreach ($rows as $row) {
+                $decoded = html_entity_decode((string) $row['description'], ENT_QUOTES | ENT_HTML5, 'UTF-8');
+                if ($decoded !== $row['description']) {
+                    $update->execute(['description' => $decoded, 'id' => $row['id']]);
+                }
+            }
+        }
+
+        $db->exec("UPDATE $config SET value = '1859' WHERE name = 'version'");
+        $db->commit();
+    } catch (Throwable $error) {
+        if ($db->inTransaction()) {
+            $db->rollBack();
+        }
+        throw new RuntimeException('PostfixAdmin schema revision 1859 failed.');
+    }
 }

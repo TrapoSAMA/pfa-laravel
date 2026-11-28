@@ -177,6 +177,11 @@ database changes separately according to the schema and backup plan.
 
 ## Work with an existing PostfixAdmin database
 
+Schema revision 1859 decodes HTML entities once in existing app-password and
+TOTP-exception descriptions. It is skipped if the shared database already
+records that revision. MySQL and MariaDB require transactional tables for this
+step.
+
 The application reuses the PostfixAdmin schema. Back up the database before
 upgrading it and verify that all consumers of a shared database support the
 target schema. Review the setup screen at /setup.php before starting a

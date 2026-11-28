@@ -6,6 +6,10 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ## 0.1.0-beta.5 (2026-11-28)
 
+- Apply schema revision 1859 from PostfixAdmin #1215 to decode stored descriptions for app passwords and TOTP exceptions once.
+
+- Use plain text in Bulgarian, Czech, Galician, and Ukrainian messages ported from PostfixAdmin #1215.
+
 - Exclude development-only agent, editor, and npm configuration files from the installable ZIP.
 
 - Remove unused Laravel starter views, demo assets, sample user data, and the example console command.
