@@ -78,7 +78,7 @@
                             <input type="text" class="form-control" id="field-{{ $key }}" name="value[{{ $key }}]" value="{{ is_array($value) ? '' : $value }}">
                         @endif
                         @if ($field['desc'] !== '')
-                            <div class="form-text">{{ html_entity_decode($field['desc']) }}</div>
+                            <div class="form-text">{!! nl2br(e(html_entity_decode($field['desc'])), false) !!}</div>
                         @endif
                     </div>
                 </div>
