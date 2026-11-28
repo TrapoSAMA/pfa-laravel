@@ -4,6 +4,16 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ## Unreleased
 
+## 0.1.0-beta.6 (2026-11-28)
+
+- Use the Laravel domain alias service for CLI operations and the domain deletion check. Interactive CLI add and update support target selection. The Laravel service also uses the existing custom field hook in the web interface and CLI. The old domain alias handler has been removed.
+
+- Use Laravel queries for the generic domain alias list, including filtering, pagination and CSV export. The CSV follows the list filters, and SQLite displays the modification date.
+
+- Render the line break in the Spanish catch-all help on the alias creation form.
+
+- Manage domain aliases from the virtual account list with Laravel database queries and validation on the existing PostfixAdmin schema. The classic and modern interfaces keep their current forms and actions.
+
 - Show and manage SMTP access for all mailboxes in a domain when the SMTP flag is enabled, following PostfixAdmin #1223. The domain indicator tooltip shows the enabled and total mailbox counts.
 
 - Clarify the page-expired message and tell users to select Continue and retry, following PostfixAdmin #1221.
