@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Usage: ./check-install.sh [--prod]
+# --prod runs composer install --no-dev and removes development dependencies from vendor/.
 set -euo pipefail
 
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
@@ -8,6 +10,16 @@ fail() {
     printf 'Error: %s\n' "$*" >&2
     exit 1
 }
+
+production=false
+case "$#" in
+    0) ;;
+    1)
+        [[ "$1" == --prod ]] || fail 'Usage: ./check-install.sh [--prod]'
+        production=true
+        ;;
+    *) fail 'Usage: ./check-install.sh [--prod]' ;;
+esac
 
 command -v "$php_bin" >/dev/null || fail "PHP executable not found: $php_bin"
 "$php_bin" -r 'exit(PHP_VERSION_ID >= 80300 && PHP_VERSION_ID < 80600 ? 0 : 1);' ||
@@ -23,6 +35,15 @@ done
 
 unreadable=$(find app config routes resources/views public -type f ! -readable -print -quit)
 [[ -z "$unreadable" ]] || fail "Application file is unreadable: $unreadable"
+
+if "$production"; then
+    command -v composer >/dev/null || fail 'Composer is required for --prod.'
+    composer install --no-dev --no-interaction
+fi
+
+if command -v composer >/dev/null; then
+    composer fund --no-interaction
+fi
 
 for cache in config route view; do
     "$php_bin" artisan "${cache}:clear" --no-interaction

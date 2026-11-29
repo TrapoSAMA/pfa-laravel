@@ -37,6 +37,14 @@ The script clears compiled configuration, routes, and Blade views and checks
 PHP, file access, the application key, compiled assets, and the PostfixAdmin
 schema. It leaves Redis, sessions, and database records untouched. If needed,
 select a specific PHP CLI executable with `PFA_PHP_BIN`.
+When Composer is available, the script displays dependency funding links.
+Use `--prod` to also run `composer install --no-dev` in the installation
+directory, which removes development dependencies from `vendor/`. For the
+same Rocky Linux example:
+
+```sh
+runuser -u apache -- bash ./check-install.sh --prod
+```
 
 ## Install from source
 
