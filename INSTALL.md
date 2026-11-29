@@ -38,9 +38,9 @@ PHP, file access, the application key, compiled assets, and the PostfixAdmin
 schema. It leaves Redis, sessions, and database records untouched. If needed,
 select a specific PHP CLI executable with `PFA_PHP_BIN`.
 When Composer is available, the script displays dependency funding links.
-Use `--prod` to also run `composer install --no-dev` in the installation
-directory, which removes development dependencies from `vendor/`. For the
-same Rocky Linux example:
+Use `--prod` to install only the locked production dependencies in `vendor/`
+and check their PHP and extension requirements. Composer removes any installed
+development dependencies. For the same Rocky Linux example:
 
 ```sh
 runuser -u apache -- bash ./check-install.sh --prod

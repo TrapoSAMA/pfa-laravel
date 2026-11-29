@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Usage: ./check-install.sh [--prod]
-# --prod runs composer install --no-dev and removes development dependencies from vendor/.
+# --prod installs and validates the locked production dependencies in vendor/.
 set -euo pipefail
 
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
@@ -39,6 +39,7 @@ unreadable=$(find app config routes resources/views public -type f ! -readable -
 if "$production"; then
     command -v composer >/dev/null || fail 'Composer is required for --prod.'
     composer install --no-dev --no-interaction
+    composer check-platform-reqs --no-dev --no-interaction
 fi
 
 if command -v composer >/dev/null; then

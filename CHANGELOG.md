@@ -6,7 +6,7 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ## 0.1.0-beta.7 (2026-11-29)
 
-- Add an installation check option to install only production Composer dependencies and show dependency funding links when Composer is available.
+- Add an installation check option to install and validate only production Composer dependencies. Show dependency funding links when Composer is available.
 
 - Use shared Laravel mailbox operations for web and CLI, including quota limits, alias synchronization, MFA reset and password recovery. Commit mailbox and alias writes together. Consume a recovery code in the same write that changes the password. Remove mailbox-specific app passwords and TOTP exceptions on deletion.
 
