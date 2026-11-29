@@ -1,7 +1,7 @@
 <?php
 
 use App\Support\Pfa\DomainDnsStatus;
-use App\Support\Pfa\VacationHandler;
+use App\Support\Pfa\Vacation;
 use Illuminate\Support\Facades\Artisan;
 
 Artisan::command('pfa:domain-dns-check {--dry-run : Count domains without performing DNS lookups}', function (): int {
@@ -45,9 +45,8 @@ Artisan::command('pfa:vacation-expire {--dry-run : Count expired entries without
         return 1;
     }
 
-    $table = table_by_key('vacation');
-    $now = db_sqlite() ? "datetime('now')" : 'NOW()';
-    $expired = db_query_all("SELECT email FROM $table WHERE activeuntil <= $now AND active = :active", ['active' => true]);
+    $vacation = app(Vacation::class);
+    $expired = $vacation->expiredMailboxes();
     if ($this->option('dry-run')) {
         $this->line(sprintf('Expired vacation entries: %d.', count($expired)));
 
@@ -56,9 +55,9 @@ Artisan::command('pfa:vacation-expire {--dry-run : Count expired entries without
 
     $backend->labels('en');
     $failed = 0;
-    foreach ($expired as $row) {
+    foreach ($expired as $mailbox) {
         try {
-            if (! (new VacationHandler($row['email']))->remove()) {
+            if (! $vacation->expire($mailbox)) {
                 $failed++;
             }
         } catch (\Exception $error) {

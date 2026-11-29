@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Support;
 
 use App\Support\Pfa\Config;
-use App\Support\Pfa\VacationHandler;
+use App\Support\Pfa\Vacation;
 use Illuminate\Http\Request;
 
 final class PortalNavigation
@@ -204,8 +204,8 @@ final class PortalNavigation
     {
         $actions = [];
 
-        if (Config::bool('vacation')) {
-            $onVacation = $showVacationStatus && (new VacationHandler($username))->check_vacation();
+        if (app(Vacation::class)->supported()) {
+            $onVacation = $showVacationStatus && app(Vacation::class)->isAway($username);
             $actions[] = [route('postfixadmin.mailbox.vacation'), 'pUsersMenu_vacation', $onVacation ? 'pUsersMain_vacationSet' : 'pUsersMain_vacation'];
         }
         if (Config::bool('edit_alias')) {

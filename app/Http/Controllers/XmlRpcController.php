@@ -14,12 +14,13 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use App\Support\Pfa\Login;
 use App\Support\Pfa\TotpPf;
+use App\Support\Pfa\Vacation;
 use Zend_XmlRpc_Request;
 use Zend_XmlRpc_Server;
 
 final class XmlRpcController
 {
-    public function __invoke(Request $request, PostfixAdmin $backend): Response
+    public function __invoke(Request $request, PostfixAdmin $backend, Vacation $vacation): Response
     {
         $backend->boot();
         if (! Config::bool('xmlrpc_enabled')) {
@@ -56,7 +57,7 @@ final class XmlRpcController
             $result = $server->handle($rpcRequest);
         } else {
             $server->setClass(new UserProxy($username), 'user');
-            $server->setClass(new VacationProxy($username), 'vacation');
+            $server->setClass(new VacationProxy($username, $vacation), 'vacation');
             $server->setClass(new AliasProxy($username), 'alias');
             $result = $backend->asActor($username, ['user'], fn () => $server->handle($rpcRequest));
         }

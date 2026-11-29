@@ -21,8 +21,8 @@ common PFAHandler.php base had 1,162 lines and is tracked separately.
 | 4 | DkimsigningHandler (replaced by [Dkimsigning](../app/Support/Pfa/Dkimsigning.php)) | 168 | 3 |
 | 5 | FetchmailHandler (replaced by [Fetchmail](../app/Support/Pfa/Fetchmail.php)) | 200 | 4 |
 | 6 | AdminHandler (replaced by [Admin](../app/Support/Pfa/Admin.php)) | 253 | 6 |
-| 7 | [VacationHandler](../app/Support/Pfa/VacationHandler.php) | 307 | 7 |
-| 8 | [TotpexceptionHandler](../app/Support/Pfa/TotpexceptionHandler.php) | 374 | 8 |
+| 7 | VacationHandler (replaced by [Vacation](../app/Support/Pfa/Vacation.php)) | 307 | 7 |
+| 8 | TotpexceptionHandler (replaced by [TotpException](../app/Support/Pfa/TotpException.php)) | 374 | 8 |
 | 9 | [DomainHandler](../app/Support/Pfa/DomainHandler.php) | 523 | 9 |
 | 10 | [AliasHandler](../app/Support/Pfa/AliasHandler.php) | 620 | 10 |
 | 11 | [MailboxHandler](../app/Support/Pfa/MailboxHandler.php) | 780 | 11 |
@@ -45,7 +45,7 @@ unless the status section records otherwise.
 | 5 | Administrator password | The authenticated account, current-password verification, confirmation, password policy, hashing and audit. Check success, incorrect credentials and a request aimed at another administrator. Exercise the existing interfaces that expose this operation. |
 | 6 | Administrators and domain assignments | Administrator lifecycle, scope, domain assignments, superadmin state and its ALL assignment, MFA availability and deletion side effects. Verify consistent related records and authorization after an interrupted write or retry. |
 | 7 | Vacation | Keep the dedicated web path and shared mailbox scope. Check dates, reply intervals, the vacation alias, notification cleanup and enable/disable behavior. Use isolated database and delivery fixtures. |
-| 8 | TOTP exceptions | Treat this as an authentication-policy change. Verify global, domain and account scopes, current-password checks, IP and expiry rules, auditing, and configured scripts. Exercise the admin and mailbox entry points and the consumers in TotpPf. |
+| 8 | TOTP exceptions | Treat this as an authentication-policy change. Verify global, domain and account scopes, current-password checks, IP validation, auditing, and configured scripts. Exercise the admin and mailbox entry points. The current schema has no expiration field and the login flow does not consult exception records. |
 | 9 | Domains | Split into list and read, write and settings, and deletion. Preserve DNS and SMTP controls, quotas, password expiration, configured scripts, related-table cleanup and the domain alias target guard. Coordinate shared account queries with steps 10 and 11. |
 | 10 | Address aliases | Split into list and export, then mutations. Preserve domain and mailbox scope, catch-all and multiple destinations, default destinations and preferences, special alias rules, mailbox-linked rows, and vacation interactions. Keep list and CSV filters consistent. |
 | 11 | Mailboxes | Split into list and export, create and edit, then deletion. Preserve alias synchronization, quota and password rules, flags, MFA-related behavior, configured scripts and directory and welcome-mail side effects. Verify failures and retries using fixtures before exercising integrations. |
@@ -74,9 +74,10 @@ Domain aliases are the completed pilot. The shared operations and hook support
 shipped in Beta 6. The later domain alias refinements, mailbox display-name
 editing, DKIM keys, DKIM signing rules, and Fetchmail accounts are on main.
 Administrator password editing and administrator management are also complete on main.
-Five concrete handlers remain. Administrator management shares AccountRecord
-with DKIM and Fetchmail, and is also used during setup, recovery and MFA reset.
-Vacation is the next planned module.
+Administrator management shares AccountRecord with DKIM and Fetchmail and is
+used during setup, recovery and MFA reset. Vacation is complete on main. Its web,
+XML-RPC and expiration flows share one operation. TOTP exception management is
+also complete on main. Three concrete handlers remain. Domains are next.
 
 Review PFAHandler.php after its concrete consumers have migrated. Its public
 pacol() field definition helper also has a documented configuration contract.

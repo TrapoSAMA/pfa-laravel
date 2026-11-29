@@ -204,12 +204,14 @@ final class Admin extends AccountRecord
         unset($values['token'], $values['token_validity'], $values['totp_secret']);
     }
 
-    protected function beforeSave(array &$values): void
+    protected function beforeSave(array &$values): bool
     {
         if ($this->new) {
             $values['token'] = '';
             $values['token_validity'] = date('Y-m-d H:i:s');
         }
+
+        return true;
     }
 
     protected function afterSave(array $values): void

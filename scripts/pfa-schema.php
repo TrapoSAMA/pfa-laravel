@@ -2260,7 +2260,7 @@ function upgrade_1852_sqlite()
 
 /**
  * Add created/modified columns to totp_exception_address table.
- * Required for TotpexceptionHandler to work with PFAHandler's save() method.
+ * Used to track when TOTP exception records were created and modified.
  */
 function upgrade_1853()
 {

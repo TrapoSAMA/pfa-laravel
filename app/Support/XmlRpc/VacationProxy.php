@@ -6,19 +6,18 @@ namespace App\Support\XmlRpc;
 
 // Derived from Postfix Admin public/xmlrpc.php, GPL-2.0-or-later.
 
-use App\Support\Pfa\VacationHandler;
+use App\Support\Pfa\Vacation;
 
 final class VacationProxy
 {
-    public function __construct(private readonly string $username) {}
+    public function __construct(private readonly string $username, private readonly Vacation $vacation) {}
 
     /**
      * @return boolean true if the vacation is removed successfully. Else false.
      */
     public function remove()
     {
-        $vh = new VacationHandler($this->username);
-        return $vh->remove();
+        return $this->vacation->disable($this->username, $this->username);
     }
 
     /**
@@ -27,8 +26,7 @@ final class VacationProxy
      */
     public function isVacationSupported()
     {
-        $vh = new VacationHandler($this->username);
-        return $vh->vacation_supported();
+        return $this->vacation->supported();
     }
 
     /**
@@ -36,8 +34,7 @@ final class VacationProxy
      */
     public function checkVacation()
     {
-        $vh = new VacationHandler($this->username);
-        return $vh->check_vacation();
+        return $this->vacation->isAway($this->username);
     }
 
     /**
@@ -45,8 +42,7 @@ final class VacationProxy
      */
     public function getDetails()
     {
-        $vh = new VacationHandler($this->username);
-        return $vh->get_details();
+        return $this->vacation->details($this->username);
     }
 
     /**
@@ -56,11 +52,11 @@ final class VacationProxy
      * @param string $activeFrom
      * @param string $activeUntil
      * @return boolean true on success.
-     * Whatiis @replyType?? for
      */
     public function setAway($subject, $body, $interval_time = 0, $activeFrom = '2000-01-01', $activeUntil = '2099-12-31')
     {
-        $vh = new VacationHandler($this->username);
-        return $vh->set_away($subject, $body, $interval_time, new \DateTimeImmutable($activeFrom), new \DateTimeImmutable($activeUntil));
+        $until = func_num_args() < 5 ? $this->vacation->defaultEnd() : new \DateTimeImmutable($activeUntil);
+
+        return $this->vacation->enable($this->username, $this->username, false, $subject, $body, $interval_time, new \DateTimeImmutable($activeFrom), $until);
     }
 }

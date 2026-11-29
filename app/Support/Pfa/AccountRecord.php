@@ -127,7 +127,10 @@ abstract class AccountRecord
     protected function afterDelete(int|string $id): void {}
 
     /** @param array<string, mixed> $values */
-    protected function beforeSave(array &$values): void {}
+    protected function beforeSave(array &$values): bool
+    {
+        return true;
+    }
 
     /** @param array<string, mixed> $values */
     protected function afterSave(array $values): void {}
@@ -343,7 +346,9 @@ abstract class AccountRecord
         try {
             $saved = $connection->transaction(function () use ($timestamp): bool {
                 $values = $this->values;
-                $this->beforeSave($values);
+                if (! $this->beforeSave($values)) {
+                    return false;
+                }
                 if ($this->new) {
                     if ($this->id !== null) {
                         $values[static::ID_FIELD] = $this->id;

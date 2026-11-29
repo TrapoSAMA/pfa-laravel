@@ -4,6 +4,10 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ## Unreleased
 
+- Share TOTP exception management across the dedicated forms and generic account editor. Validate the acting account’s password on create and edit, apply scope before pagination, and replace matching records in a transaction.
+
+- Share vacation reply operations across the web interface, XML-RPC and the expiration command. Save vacation settings, the vacation alias destination and notification cleanup in one transaction. Honor vacation self-service settings and fall back to the default reply interval for invalid form input. Use a MySQL-compatible end date when XML-RPC clients omit it.
+
 - Manage administrators through shared Laravel operations in the web interface and CLI. Save administrator details, domain assignments and the superadministrator flag together. The setup and recovery flows also use the new implementation. Administrator modification dates display on SQLite.
 
 - Change the signed-in administrator’s password through a shared Laravel operation. Require the current password, a policy-compliant new password, and exact confirmation. The password form only writes the password and modification date.

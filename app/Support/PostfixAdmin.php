@@ -17,7 +17,7 @@ final class PostfixAdmin
         'domain' => Pfa\DomainHandler::class,
         'fetchmail' => Pfa\Fetchmail::class,
         'mailbox' => Pfa\MailboxHandler::class,
-        'totpexception' => Pfa\TotpexceptionHandler::class,
+        'totpexception' => Pfa\TotpException::class,
     ];
 
     public static function supportsWebTable(string $table): bool

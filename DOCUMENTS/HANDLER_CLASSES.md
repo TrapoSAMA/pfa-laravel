@@ -210,13 +210,12 @@ protected function _validate_ip(string $field, string $value): bool
 ```
 
 These are called automatically by `PFAHandler::set()` when processing input.
-`TotpexceptionHandler::set()` additionally requires `password_current` for the
-acting account on every creation or edit. The generic editor submits this as
-`value[password_current]`. The password is not persisted, and a later `set()`
-call requires confirmation again. `TotpPf::addException()` shares the same
-password check while retaining its existing signature and persistence/hooks.
-Mailbox users do not select a target: the handler always uses their acting
-username, even when a different target is submitted.
+The dedicated and generic TOTP exception screens share the TotpException
+operation. Creation and editing verify the acting account's current password.
+The generic editor submits it as value[password_current]. The password is never
+stored. Mailbox users can write only their own exceptions. Domain administrators
+can modify exceptions in assigned domains, and global administrators can manage
+global entries. Post-add and post-delete hooks run after the database commits.
 
 ### 9. Hooks: preSave() and postSave()
 
