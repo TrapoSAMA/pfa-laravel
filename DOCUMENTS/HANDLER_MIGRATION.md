@@ -1,0 +1,85 @@
+# PostfixAdmin handler migration to Laravel
+
+The domain alias pilot established the target structure. HTTP and CLI entry
+points delegate to shared application operations on the existing PostfixAdmin
+schema. Move one operation or module at a time, starting with mailbox
+display-name editing. Keep shared form and list behavior available to the
+modules that still use it.
+
+## Inventory by file size
+
+Line counts are physical lines, including comments and blank lines, in
+app/Support/Pfa at the start of the 2026-11-29 review. The inventory had eleven
+concrete handlers after AliasdomainHandler.php was removed in Beta 6. The
+common PFAHandler.php base had 1,162 lines and is tracked separately.
+
+| Size order | Handler | Lines | Migration order |
+| ---: | --- | ---: | ---: |
+| 1 | MailboxnameHandler (replaced by [MailboxName](../app/Support/MailboxName.php)) | 103 | 1 |
+| 2 | DkimHandler (replaced by [Dkim](../app/Support/Pfa/Dkim.php)) | 124 | 2 |
+| 3 | [AdminpasswordHandler](../app/Support/Pfa/AdminpasswordHandler.php) | 134 | 5 |
+| 4 | DkimsigningHandler (replaced by [Dkimsigning](../app/Support/Pfa/Dkimsigning.php)) | 168 | 3 |
+| 5 | FetchmailHandler (replaced by [Fetchmail](../app/Support/Pfa/Fetchmail.php)) | 200 | 4 |
+| 6 | [AdminHandler](../app/Support/Pfa/AdminHandler.php) | 253 | 6 |
+| 7 | [VacationHandler](../app/Support/Pfa/VacationHandler.php) | 307 | 7 |
+| 8 | [TotpexceptionHandler](../app/Support/Pfa/TotpexceptionHandler.php) | 374 | 8 |
+| 9 | [DomainHandler](../app/Support/Pfa/DomainHandler.php) | 523 | 9 |
+| 10 | [AliasHandler](../app/Support/Pfa/AliasHandler.php) | 620 | 10 |
+| 11 | [MailboxHandler](../app/Support/Pfa/MailboxHandler.php) | 780 | 11 |
+
+## Migration order and verification
+
+Use file size as a starting point. The proposed order also accounts for
+authorization, credential handling, shared dependencies, database side
+effects, and external integrations. Admin password editing follows the
+smaller CRUD modules because it changes credentials. DKIM keys come before
+signing rules because those rules reference the keys. Each row is pending
+unless the status section records otherwise.
+
+| Order | Slice | What to preserve and verify |
+| ---: | --- | --- |
+| 1 | Mailbox display name | Self-service edit of the account's own name, global and per-domain configuration, name-only writes and auditing. Verify that create and delete remain unavailable and that mail routing and quota fields stay intact. The operation can be separated from MailboxHandler without migrating mailbox CRUD. |
+| 2 | DKIM keys | Domain ownership, the DKIM feature and role settings, selector and domain rules, and the database's behavior when a key has signing references. Test with fixture keys and check which fields appear in each existing output. |
+| 3 | DKIM signing rules | Domain or mailbox authors, key selection, domain-admin visibility, and the shared list and CSV. Reuse the DKIM key query after step 2 and preserve the existing mailbox and domain selectors. |
+| 4 | Fetchmail accounts | Mailbox ownership, protocol and authentication options, initial credentials and preservation of a stored password on partial edits. Use synthetic credentials and check the consumer's existing storage format. |
+| 5 | Administrator password | The authenticated account, current-password verification, confirmation, password policy, hashing and audit. Check success, incorrect credentials and a request aimed at another administrator. Exercise the existing interfaces that expose this operation. |
+| 6 | Administrators and domain assignments | Administrator lifecycle, scope, domain assignments, superadmin state and its ALL assignment, MFA availability and deletion side effects. Verify consistent related records and authorization after an interrupted write or retry. |
+| 7 | Vacation | Keep the dedicated web path and shared mailbox scope. Check dates, reply intervals, the vacation alias, notification cleanup and enable/disable behavior. Use isolated database and delivery fixtures. |
+| 8 | TOTP exceptions | Treat this as an authentication-policy change. Verify global, domain and account scopes, current-password checks, IP and expiry rules, auditing, and configured scripts. Exercise the admin and mailbox entry points and the consumers in TotpPf. |
+| 9 | Domains | Split into list and read, write and settings, and deletion. Preserve DNS and SMTP controls, quotas, password expiration, configured scripts, related-table cleanup and the domain alias target guard. Coordinate shared account queries with steps 10 and 11. |
+| 10 | Address aliases | Split into list and export, then mutations. Preserve domain and mailbox scope, catch-all and multiple destinations, default destinations and preferences, special alias rules, mailbox-linked rows, and vacation interactions. Keep list and CSV filters consistent. |
+| 11 | Mailboxes | Split into list and export, create and edit, then deletion. Preserve alias synchronization, quota and password rules, flags, MFA-related behavior, configured scripts and directory and welcome-mail side effects. Verify failures and retries using fixtures before exercising integrations. |
+
+## Completion for each operation
+
+1. Trace the existing web and CLI entry points and any consumers such as
+   XML-RPC, scripts, configured field hooks or other modules. Record which
+   actually apply. Preserve the schema, table settings and existing caller
+   contracts.
+2. Put validation, authorization for the supplied scope, persistence, and side
+   effects in application code callable without a web request. Let HTTP
+   controllers obtain the authenticated context and translate outcomes. Reuse
+   the shared form processor and account lists as applicable.
+3. Verify each supported operation directly, then test the web path with
+   authorized and unauthorized roles and realistic existing data. Check
+   classic and modern_ui against the equivalent master screen. Cover the
+   CLI contract where it exists or the task explicitly adds it.
+4. Confirm that the replaced class has no remaining consumers before deleting
+   it. Record checks and pending compatibility work in the migration register
+   and relevant shipped changes in CHANGELOG.md.
+
+## Status
+
+Domain aliases are the completed pilot. Beta 6 contains the shared operations
+and custom field hook support and removed the old handler. The later changes
+to transport-independent errors and shared form processing are local at this
+review. Mailbox display-name editing, DKIM keys, DKIM signing rules, and Fetchmail
+accounts are complete in the local checkout. Their old handlers were removed
+and seven concrete handlers remain. Fetchmail and both DKIM modules share
+AutoIdRecord for form, list, and persistence behavior. Administrator password
+editing is the next planned module.
+
+Review PFAHandler.php after its concrete consumers have migrated. Its public
+pacol() field definition helper also has a documented configuration contract.
+Inventory hook users and preserve a supported compatibility path before
+removing the base class or that helper.

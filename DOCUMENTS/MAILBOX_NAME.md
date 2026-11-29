@@ -1,7 +1,6 @@
 # Mailbox user display-name editing
 
-Mailbox users can edit their own display name through the shared handler-based
-editor when the installation administrator enables it in `pfa-config/config.local.php`:
+Mailbox users can edit their own display name through the shared account editor when the installation administrator enables it in `pfa-config/config.local.php`:
 
 ```php
 // All domains:
@@ -18,7 +17,7 @@ validation applies when administrators create or update mailboxes.
 
 Only `mailbox.name` and the normal modification timestamp are updated. Users
 cannot change their address, password, quota, forwarding, activation or TOTP
-through this form. The handler checks ownership and policy again before saving.
+through this form. The Laravel operation checks ownership and policy again before saving. The shared form continues to use the mailbox field hook for presentation and edit permissions.
 Display names accept Unicode text and at most 255 characters; control characters
 are rejected. Empty names remain permitted, as in administrative mailbox editing.
 

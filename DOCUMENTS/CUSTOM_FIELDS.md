@@ -49,6 +49,10 @@ Domain aliases use the Laravel service with the same `alias_domain_struct_hook`
 field definitions for the edit form, generic list, CSV export, and CLI. Domain
 ownership and the source and target rules still apply to customized fields.
 
+DKIM keys and signing rules use their existing hooks in the Laravel-backed web
+and CLI operations. Private keys remain editable in the authorized form, and the
+list, CSV and signing selector exclude them.
+
 Your hook is just a function that takes `$struct` and returns it back, modified.
 Don't forget to return it.
 

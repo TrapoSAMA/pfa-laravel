@@ -4,6 +4,18 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ## Unreleased
 
+- Manage Fetchmail accounts through shared Laravel operations for web and CLI. Keep existing credentials on edits with a blank password and preserve the storage format used by the Fetchmail script. Fetchmail modification dates display on SQLite.
+
+- Use shared Laravel operations for DKIM signing rules in the web interface and CLI. Apply author scope before pagination and export the filtered signing list.
+
+- Manage DKIM keys through shared Laravel operations for web and CLI, preserving signing-rule references and custom fields. DKIM CSV exports use the active list filters. Private keys stay out of lists, exports, and database error messages.
+
+- Use the shared Laravel operation for self-service mailbox display-name editing, including the existing post-edit script and audit entry. Remove the legacy display-name handler.
+
+- Share submitted field processing between the generic account form and the domain alias form.
+
+- Validate domain alias search modes and status changes in the shared service so callers can handle errors without an HTTP request.
+
 ## 0.1.0-beta.6 (2026-11-28)
 
 - Use the Laravel domain alias service for CLI operations and the domain deletion check. Interactive CLI add and update support target selection. The Laravel service also uses the existing custom field hook in the web interface and CLI. The old domain alias handler has been removed.

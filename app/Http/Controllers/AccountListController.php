@@ -12,6 +12,7 @@ use Config;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
+use InvalidArgumentException;
 use App\Support\Pfa\Languages;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -74,21 +75,33 @@ final class AccountListController
             $domains = $handler === null ? list_domains_for_admin($selected) : [];
             $fields = $handler === null ? $domainAliases->listFields($domains) : array_filter($handler->getStruct(), static fn (array $field): bool =>
                 $field['display_in_list'] && trim($field['label']) !== '' && $field['type'] !== 'pass');
-            $query = $handler === null ? $domainAliases->filteredList($domains, $search, $modes) : null;
+            try {
+                $query = $handler === null ? $domainAliases->filteredList($domains, $search, $modes) : null;
+            } catch (InvalidArgumentException) {
+                abort(400);
+            }
 
             if ($request->query('output') === 'csv') {
                 if ($query !== null) {
                     return ListCsv::download($table, $fields, $domainAliases->listRows($query, $fields), null);
                 }
 
-                $handler->getList($search, $modes);
-                $domain = $request->input('fDomain', $request->query('domain', $request->session()->get('pfa.virtual.domain')));
+                try {
+                    $handler->getList($search, $modes);
+                } catch (InvalidArgumentException) {
+                    abort(400);
+                }
+                $domain = in_array($table, ['dkim', 'dkimsigning'], true) ? null : $request->input('fDomain', $request->query('domain', $request->session()->get('pfa.virtual.domain')));
 
                 return ListCsv::download($table, $fields, $handler->result(), $domain);
             }
 
             $size = max(1, (int) Config::read('page_size'));
-            $pages = $query !== null ? $domainAliases->listPages($query) : $handler->getPagebrowser($search, $modes);
+            try {
+                $pages = $query !== null ? $domainAliases->listPages($query) : $handler->getPagebrowser($search, $modes);
+            } catch (InvalidArgumentException) {
+                abort(400);
+            }
             $requestedOffset = filter_var($request->query('limit', 0), FILTER_VALIDATE_INT);
             $offset = min(max(0, count($pages) - 1), intdiv(max(0, $requestedOffset ?: 0), $size)) * $size;
             if ($query !== null) {

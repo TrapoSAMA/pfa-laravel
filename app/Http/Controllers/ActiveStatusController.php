@@ -30,7 +30,8 @@ final class ActiveStatusController
         $active = $request->input('active');
         abort_unless(is_string($table) && PostfixAdmin::supportsWebTable($table) && ! in_array($table, ['adminpassword', 'mailboxname'], true) && is_string($id) && $id !== '', 400);
         abort_unless($field === 'active' || ($table === 'mailbox' && $field === 'smtp_active'), 400);
-        abort_unless(in_array($active, ['0', '1', 0, 1], true), 400);
+        abort_unless(is_int($active) || is_string($active), 400);
+        abort_if($table !== 'aliasdomain' && ! in_array($active, ['0', '1', 0, 1], true), 400);
 
         abort_unless($backend->hasSupportedSchema(), 503);
         $admin = $backend->activeAdmin($username);
@@ -39,7 +40,7 @@ final class ActiveStatusController
         $roles = ! empty($admin['superadmin']) ? ['admin', 'global-admin'] : ['admin'];
 
         if ($table === 'aliasdomain') {
-            return $backend->asActor($admin['username'], $roles, fn () => $domainAlias->toggle($request, $id, $admin['username'], (string) $active));
+            return $backend->asActor($admin['username'], $roles, fn () => $domainAlias->toggle($request, $id, $admin['username'], $active));
         }
 
         return $backend->asActor($admin['username'], $roles, function () use ($request, $table, $id, $field, $active, $admin): RedirectResponse {

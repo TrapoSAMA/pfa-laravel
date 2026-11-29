@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Support\DomainAliasCli;
+use App\Support\DomainAliases;
 use App\Support\PostfixAdmin;
+use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Tests\TestCase;
@@ -277,5 +279,45 @@ final class DomainAliasTest extends TestCase
         $this->post('/editactive.php', ['table' => 'aliasdomain', 'id' => 'source.test', 'active' => '0'])->assertForbidden();
         $this->post('/delete.php', ['table' => 'aliasdomain', 'delete' => 'source.test'])->assertForbidden();
         self::assertSame('CLI edit', db_query_one('SELECT x_note FROM test_domain_redirect')['x_note']);
+    }
+
+    public function test_invalid_search_mode_is_a_service_error_and_an_http_bad_request(): void
+    {
+        $this->get('/list.php?table=aliasdomain&search[description]=test&searchmode[description]=invalid')
+            ->assertBadRequest();
+
+        $this->expectException(InvalidArgumentException::class);
+        app(DomainAliases::class)->filteredList(['source.test'], ['description' => 'test'], ['description' => 'invalid']);
+    }
+
+    public function test_active_status_can_be_changed_and_validated_without_http(): void
+    {
+        db_insert('alias_domain', [
+            'alias_domain' => 'source.test',
+            'target_domain' => 'target.test',
+            'description' => '',
+            'active' => true,
+        ], throw_exceptions: true);
+
+        $aliases = app(DomainAliases::class);
+        [$messages, $errors] = $aliases->setActive(['source.test'], 'source.test', 0);
+        self::assertArrayHasKey('success', $messages);
+        self::assertSame([], $errors);
+        self::assertSame(0, $aliases->find(['source.test'], 'source.test')['active']);
+
+        $this->post('/editactive.php', ['table' => 'aliasdomain', 'id' => 'source.test', 'active' => 'invalid'])
+            ->assertBadRequest();
+
+        global $CONF;
+        $CONF['alias_domain_struct_hook'] = static function (array $fields): array {
+            unset($fields['active']);
+
+            return $fields;
+        };
+        $this->post('/editactive.php', ['table' => 'aliasdomain', 'id' => 'source.test', 'active' => '1'])
+            ->assertBadRequest();
+
+        $this->expectException(InvalidArgumentException::class);
+        $aliases->setActive(['source.test'], 'source.test', '1');
     }
 }

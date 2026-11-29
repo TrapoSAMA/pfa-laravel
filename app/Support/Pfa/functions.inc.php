@@ -2111,7 +2111,7 @@ function db_update(string $table, string $where_col, string $where_value, array 
  * Call: db_log (string domain, string action, string data)
  * Possible actions are defined in $LANG["pViewlog_action_$action"]
  */
-function db_log(string $domain, string $action, string $data): bool
+function db_log(string $domain, string $action, string $data, ?string $actor = null): bool
 {
     if (!Config::bool('logging')) {
         return true;
@@ -2121,7 +2121,7 @@ function db_log(string $domain, string $action, string $data): bool
 
     // must not redirect to login.php - db_log() is also reached without a session, e.g. when
     // resetting a forgotten password via password-change.php
-    $username = authentication_get_username_if_known() ?? 'unauthenticated';
+    $username = $actor ?? authentication_get_username_if_known() ?? 'unauthenticated';
 
     if (Config::Lang("pViewlog_action_$action") == '') {
         throw new Exception("Invalid log action : $action");   // could do with something better?

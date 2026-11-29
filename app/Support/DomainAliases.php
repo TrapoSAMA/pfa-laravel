@@ -5,20 +5,22 @@ declare(strict_types=1);
 namespace App\Support;
 
 use App\Support\Pfa\Config;
-use Illuminate\Database\Connection;
-use Illuminate\Database\MySqlConnection;
-use Illuminate\Database\PostgresConnection;
+use DomainException;
 use Illuminate\Database\Query\Builder;
-use Illuminate\Database\Query\Expression;
 use Illuminate\Database\QueryException;
-use Illuminate\Database\SQLiteConnection;
+use InvalidArgumentException;
 use PDO;
-use RuntimeException;
 
-/** @phpstan-import-type Field from DomainAliasFields */
+/**
+ * Callers authenticate the actor and supply their authorized domains. Every
+ * operation that takes $domains scopes alias sources to that list. A trusted
+ * maintenance command may supply all configured domains.
+ *
+ * @phpstan-import-type Field from DomainAliasFields
+ */
 final class DomainAliases
 {
-    private ?Connection $connection = null;
+    public function __construct(private readonly PostfixAdminDatabase $database = new PostfixAdminDatabase) {}
 
     /**
      * @param  list<string>  $domains
@@ -52,7 +54,7 @@ final class DomainAliases
         $query = $this->scoped($domains);
         $fields = DomainAliasFields::hasHook() ? $this->fields($domains) : DomainAliasFields::make();
         if (DomainAliasFields::hasHook()) {
-            $query = $this->connection()->query()->fromSub($this->customProjection($query, $fields), 'domain_aliases');
+            $query = $this->database->connection()->query()->fromSub($this->customProjection($query, $fields), 'domain_aliases');
         }
         $query->orderBy('alias_domain');
         if (isset($search['_'])) {
@@ -76,7 +78,9 @@ final class DomainAliases
                     $query->where($field, 'like', $mode === 'CONT' ? '%'.$value.'%' : $value);
                     break;
                 default:
-                    abort_unless(in_array($mode, ['=', '!=', '<>', '<', '>', '<=', '>='], true), 400);
+                    if (! in_array($mode, ['=', '!=', '<>', '<', '>', '<=', '>='], true)) {
+                        throw new InvalidArgumentException('Unsupported domain alias search mode.');
+                    }
                     $query->where($field, $mode, $fields[$field]['type'] === 'bool' ? (bool) $value : $value);
             }
         }
@@ -114,7 +118,7 @@ final class DomainAliases
             $dates[] = $key;
             $column = $query->getGrammar()->wrap($key);
             $alias = $query->getGrammar()->wrap('_display_'.$key);
-            $expression = match ($this->connection()->getPdo()->getAttribute(PDO::ATTR_DRIVER_NAME)) {
+            $expression = match ($this->database->connection()->getPdo()->getAttribute(PDO::ATTR_DRIVER_NAME)) {
                 'pgsql' => "TO_CHAR($column, ?)",
                 'sqlite' => "strftime(?, $column)",
                 default => "DATE_FORMAT($column, ?)",
@@ -227,6 +231,30 @@ final class DomainAliases
 
     /**
      * @param  list<string>  $domains
+     * @return array{array<string, string>, array<array-key, string>}
+     *
+     * @throws InvalidArgumentException If the status value or field is unavailable.
+     * @throws DomainException If the alias is read-only for this actor.
+     */
+    public function setActive(array $domains, string $id, string|int $active): array
+    {
+        if (! in_array($active, ['0', '1', 0, 1], true)) {
+            throw new InvalidArgumentException('Domain alias status must be 0 or 1.');
+        }
+
+        $alias = $this->find($domains, $id);
+        if ($alias !== null && empty($alias['_can_edit'])) {
+            throw new DomainException('Domain alias is read-only.');
+        }
+        if (! isset($this->fields($domains)['active'])) {
+            throw new InvalidArgumentException('The domain alias status field is unavailable.');
+        }
+
+        return $this->save($domains, $id, ['active' => $active]);
+    }
+
+    /**
+     * @param  list<string>  $domains
      * @param  array<string, string|int>  $values
      * @param  array<string, scalar|null>  $defaults
      * @return array{array<string, string>, array<array-key, string>}
@@ -237,11 +265,11 @@ final class DomainAliases
         $id = strtolower($id ?? (string) ($values['alias_domain'] ?? ''));
         unset($values['alias_domain']);
         try {
-            $errors = $this->connection()->transaction(function () use ($domains, $id, $values, $new, $defaults): array {
+            $errors = $this->database->connection()->transaction(function () use ($domains, $id, $values, $new, $defaults): array {
                 // Serialize changes that share an endpoint, even when the alias row is new.
                 $target = $values['target_domain'] ?? $defaults['target_domain'] ?? $id;
                 $endpoints = array_intersect($domains, [$id, $target]);
-                $this->table('domain')->whereIn('domain', $endpoints)->orderBy('domain')->lockForUpdate()->get(['domain']);
+                $this->database->table('domain')->whereIn('domain', $endpoints)->orderBy('domain')->lockForUpdate()->get(['domain']);
 
                 $alias = $this->scoped($domains)->where('alias_domain', $id);
                 $exists = (clone $alias)->lockForUpdate()->first(['alias_domain']) !== null;
@@ -274,10 +302,10 @@ final class DomainAliases
                     };
                 }
 
-                $timestamp = $this->connection()->raw('CURRENT_TIMESTAMP');
+                $timestamp = $this->database->connection()->raw('CURRENT_TIMESTAMP');
                 $values['modified'] = $timestamp;
                 if ($new) {
-                    $this->table('alias_domain')->insert($values + ['alias_domain' => $id, 'created' => $timestamp]);
+                    $this->database->table('alias_domain')->insert($values + ['alias_domain' => $id, 'created' => $timestamp]);
                 } else {
                     $alias->update($values);
                 }
@@ -390,7 +418,7 @@ final class DomainAliases
     public function delete(array $domains, string $id): array
     {
         $id = strtolower($id);
-        $target = $this->connection()->transaction(function () use ($domains, $id): ?string {
+        $target = $this->database->connection()->transaction(function () use ($domains, $id): ?string {
             $alias = $this->scoped($domains)->where('alias_domain', $id);
             $target = (clone $alias)->lockForUpdate()->value('target_domain');
             if ($target !== null && DomainAliasFields::hasHook() && empty(($this->find($domains, $id) ?? [])['_can_delete'])) {
@@ -409,72 +437,27 @@ final class DomainAliases
     }
 
     /** @param array<string, Field> $fields */
+    /** @param array<string, Field> $fields */
     private function customProjection(Builder $query, array $fields): Builder
     {
-        $columns = ['alias_domain', 'target_domain', 'description', 'created', 'modified', 'active'];
-        foreach ($fields as $key => $field) {
-            if ($field['not_in_db'] || (! $field['display_in_list'] && ! $field['display_in_form'])) {
-                continue;
-            }
-
-            // SQL fragments come from the installation's PHP callback.
-            if ($field['extrafrom'] !== '') {
-                $table = table_by_key('alias_domain');
-                $from = $from ?? $table;
-                $from .= ' '.$field['extrafrom'];
-            }
-            if ($field['select'] !== '') {
-                $columns = array_values(array_diff($columns, [$key]));
-                /** @var literal-string $select */
-                $select = $field['select'];
-                $query->selectRaw($select);
-            } else {
-                $columns[] = $key;
-            }
-        }
         if (! isset($fields['_can_edit'])) {
             $query->selectRaw('0 AS _can_edit');
         }
         if (! isset($fields['_can_delete'])) {
             $query->selectRaw('0 AS _can_delete');
         }
-        if (isset($from)) {
-            /** @var literal-string&non-falsy-string $from */
-            $query->from(new Expression($from));
-        }
 
-        return $query->addSelect(array_values(array_unique($columns)));
+        return $this->database->projectFields(
+            'alias_domain',
+            ['alias_domain', 'target_domain', 'description', 'created', 'modified', 'active'],
+            $query,
+            $fields,
+        );
     }
 
     /** @param list<string> $domains */
     private function scoped(array $domains): Builder
     {
-        return $this->table('alias_domain')->whereIn('alias_domain', $domains);
-    }
-
-    private function table(string $key): Builder
-    {
-        $connection = $this->connection();
-
-        // The configured PFA table name already includes mapping, prefix and engine quoting.
-        /** @var literal-string $table */
-        $table = table_by_key($key);
-
-        return $connection->table(new Expression($table));
-    }
-
-    private function connection(): Connection
-    {
-        if ($this->connection === null) {
-            $pdo = db_connect();
-            $this->connection = match ($pdo->getAttribute(PDO::ATTR_DRIVER_NAME)) {
-                'mysql' => new MySqlConnection($pdo),
-                'pgsql' => new PostgresConnection($pdo),
-                'sqlite' => new SQLiteConnection($pdo),
-                default => throw new RuntimeException('Unsupported Postfix Admin database driver.'),
-            };
-        }
-
-        return $this->connection;
+        return $this->database->table('alias_domain')->whereIn('alias_domain', $domains);
     }
 }

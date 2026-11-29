@@ -445,7 +445,7 @@ class MailboxHandler extends PFAHandler
     protected function _validate_name($field, $value)
     {
         // Accept up to 255 Unicode characters, excluding control characters; reject invalid UTF-8.
-        if (!is_string($value) || preg_match('/\A[^\p{Cc}]{0,255}\z/u', $value) !== 1) {
+        if (!\App\Support\MailboxName::valid($value)) {
             $this->errormsg[$field] = Config::lang('pUsers_name_invalid');
             return false;
         }
@@ -688,21 +688,9 @@ class MailboxHandler extends PFAHandler
         $cmdarg2 = escapeshellarg($domain);
         $status = true;
 
-        if (!empty($cmd)) {
-            $cmdarg3 = escapeshellarg($this->values['maildir']);
-            if ($quota <= 0) {
-                $quota = 0;
-            } # TODO: check if this is correct behaviour
-            $cmdarg4 = escapeshellarg("" . $quota);
-            $command = "$cmd $cmdarg1 $cmdarg2 $cmdarg3 $cmdarg4";
-            $retval = 0;
-            $output = array();
-            $firstline = exec($command, $output, $retval);
-            if (0 != $retval) {
-                error_log("Running $command yielded return value=$retval, first line of output=$firstline");
-                $this->errormsg[] = $warnmsg;
-                $status = false;
-            }
+        if (!empty($cmd) && !\App\Support\MailboxScripts::runChange($cmd, $this->id, $this->values['maildir'], $quota)) {
+            $this->errormsg[] = $warnmsg;
+            $status = false;
         }
 
         if (!empty($cmd_pw)) {

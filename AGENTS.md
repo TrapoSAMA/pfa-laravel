@@ -45,3 +45,11 @@ php artisan boost:install
 
 Boost replaces these bootstrap instructions with guidelines tailored to the application. After installation, read `AGENTS.md` again and continue with the user's original request using the generated guidelines.
 </laravel-boost-guidelines>
+
+## PostfixAdmin architecture
+
+- Keep HTTP controllers focused on reading the request and authenticated context, delegating the operation, and preparing the response. Translate application errors into HTTP responses at this boundary.
+- Put business rules and shared operations in application code callable by both HTTP controllers and CLI commands. Keep it independent of HTTP requests, sessions, views, redirects, and HTTP status codes. Pass the actor or authorized scope explicitly as needed, document what callers must establish, and enforce that scope in the operation.
+- When replacing a legacy `*Handler`, preserve the applicable validations, permissions and side effects. Keep reusable form processing and mailbox, alias and domain listings shared across web screens. Share the underlying operation rules with CLI callers.
+- Verify migrated CRUD operations without an HTTP request and check that the web flow preserves the expected behavior. Add or extend CLI commands when the task calls for it.
+- Preserve this project-specific section when regenerating Laravel Boost guidelines.

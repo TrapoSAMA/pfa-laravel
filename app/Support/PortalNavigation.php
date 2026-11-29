@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Support;
 
 use App\Support\Pfa\Config;
-use App\Support\Pfa\MailboxnameHandler;
 use App\Support\Pfa\VacationHandler;
 use Illuminate\Http\Request;
 
@@ -213,7 +212,7 @@ final class PortalNavigation
             $actions[] = [route('postfixadmin.mailbox.edit', ['table' => 'alias', 'edit' => $username]), 'pUsersMenu_edit_alias', 'pUsersMain_edit_alias'];
         }
         $actions[] = [route('postfixadmin.mailbox.password'), 'change_password', 'pUsersMain_password'];
-        if (MailboxnameHandler::userCanEditName($username)) {
+        if (MailboxName::canEdit($username)) {
             $actions[] = [route('postfixadmin.mailbox.edit', ['table' => 'mailboxname', 'edit' => $username]), 'pUsersMenu_edit_name', 'pCreate_mailbox_name_text'];
         }
         if (Config::bool('totp')) {

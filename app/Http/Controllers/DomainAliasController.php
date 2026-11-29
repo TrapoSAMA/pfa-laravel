@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Support\AccountFormValues;
 use App\Support\DomainAliases;
 use App\Support\HandlerNavigation;
 use App\Support\Pfa\Config;
+use DomainException;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use InvalidArgumentException;
 
 final readonly class DomainAliasController
 {
@@ -48,19 +51,11 @@ final readonly class DomainAliasController
         $action = $new ? ['table' => 'aliasdomain'] : ['table' => 'aliasdomain', 'edit' => $id];
         if ($request->isMethod('POST')) {
             abort_if(! $canEdit || $request->input('reset_totp') === '1', 403);
-            $input = $request->input('value');
-            if (! is_array($input)) {
+            try {
+                // Domain alias fields persist scalar values, including custom fields.
+                $changes = AccountFormValues::from($request->input('value'), $fields, expandLists: false);
+            } catch (InvalidArgumentException) {
                 abort(400);
-            }
-            $changes = [];
-            foreach ($fields as $field => $definition) {
-                if ($definition['editable'] && $definition['display_in_form'] && array_key_exists($field, $input)) {
-                    $value = $input[$field] ?? '';
-                    if (! is_scalar($value)) {
-                        abort(400);
-                    }
-                    $changes[$field] = (string) $value;
-                }
             }
 
             $defaults = array_intersect_key(array_map(static fn (array $field) => $field['default'], $fields), array_flip(self::PREFILL));
@@ -94,14 +89,17 @@ final readonly class DomainAliasController
         ]);
     }
 
-    public function toggle(Request $request, string $id, string $username, string $active): RedirectResponse
+    public function toggle(Request $request, string $id, string $username, string|int $active): RedirectResponse
     {
         /** @var list<string> $domains */
         $domains = list_domains_for_admin($username);
-        $record = $this->aliases->find($domains, $id);
-        abort_if($record !== null && empty($record['_can_edit']), 403);
-        abort_unless(isset($this->aliases->fields($domains)['active']), 400);
-        [$messages, $errors] = $this->aliases->save($domains, $id, ['active' => $active]);
+        try {
+            [$messages, $errors] = $this->aliases->setActive($domains, $id, $active);
+        } catch (InvalidArgumentException) {
+            abort(400);
+        } catch (DomainException) {
+            abort(403);
+        }
 
         return $this->result(HandlerNavigation::back($request, 'list-virtual.php', 'aliasdomain'), $messages, $errors);
     }

@@ -13,18 +13,17 @@ final class PostfixAdmin
         'admin' => Pfa\AdminHandler::class,
         'adminpassword' => Pfa\AdminpasswordHandler::class,
         'alias' => Pfa\AliasHandler::class,
-        'dkim' => Pfa\DkimHandler::class,
-        'dkimsigning' => Pfa\DkimsigningHandler::class,
+        'dkim' => Pfa\Dkim::class,
+        'dkimsigning' => Pfa\Dkimsigning::class,
         'domain' => Pfa\DomainHandler::class,
-        'fetchmail' => Pfa\FetchmailHandler::class,
+        'fetchmail' => Pfa\Fetchmail::class,
         'mailbox' => Pfa\MailboxHandler::class,
-        'mailboxname' => Pfa\MailboxnameHandler::class,
         'totpexception' => Pfa\TotpexceptionHandler::class,
     ];
 
     public static function supportsWebTable(string $table): bool
     {
-        return $table === 'aliasdomain' || isset(self::HANDLERS[$table]);
+        return in_array($table, ['aliasdomain', 'mailboxname'], true) || isset(self::HANDLERS[$table]);
     }
 
     public function boot(): void

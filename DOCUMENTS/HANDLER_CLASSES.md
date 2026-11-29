@@ -14,7 +14,7 @@ database entities. Once a Handler is created, it automatically works with:
 - `editactive.php` - toggle active status
 - CLI via `postfixadmin-cli`
 
-Existing examples: `DkimHandler`, `FetchmailHandler`, `MailboxHandler`,
+Existing examples include `MailboxHandler`,
 `AliasHandler`, `DomainHandler`, `AdminHandler`.
 
 ## Creating a Handler
@@ -25,7 +25,7 @@ The class name must match the URL parameter: `list.php?table=foo` loads
 `FooHandler` from `app/Support/Pfa/FooHandler.php`. Note that only the first letter is
 capitalised:
 
-- `table=dkim` -> `DkimHandler`
+- `table=dkim` and `table=dkimsigning` use Laravel operations through the shared form and list controllers.
 - `table=aliasdomain` uses the Laravel `DomainAliases` service, including custom fields and CLI operations.
 
 Composer loads App\Support\Pfa classes through the PSR-4 App namespace.

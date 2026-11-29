@@ -4,12 +4,16 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Support\AccountFormValues;
 use App\Support\HandlerNavigation;
+use App\Support\MailboxName;
 use App\Support\PostfixAdmin;
 use Config;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use InvalidArgumentException;
 use Illuminate\Contracts\View\View;
+use App\Support\Pfa\AutoIdRecord;
 use App\Support\Pfa\Languages;
 use App\Support\Pfa\Login;
 use App\Support\Pfa\PFAHandler;
@@ -17,7 +21,7 @@ use App\Support\Pfa\TotpPf;
 
 final class EditAccountItemController
 {
-    public function __invoke(Request $request, PostfixAdmin $backend, DomainAliasController $domainAlias): RedirectResponse|View
+    public function __invoke(Request $request, PostfixAdmin $backend, DomainAliasController $domainAlias, MailboxName $mailboxName): RedirectResponse|View
     {
         $session = $request->session();
         $portal = $request->is('users/*') ? 'mailbox' : 'admin';
@@ -53,11 +57,60 @@ final class EditAccountItemController
         $labels = $backend->labels($language);
         $username = $account['username'];
 
+        if ($table === 'mailboxname') {
+            abort_if($isAdmin || $id === '', 403);
+
+            return $this->mailboxNameForm($request, $mailboxName, $username, $id, $language, $labels);
+        }
+
         if ($table === 'aliasdomain') {
             return $backend->asActor($username, $roles, fn () => $domainAlias->form($request, $id, $username, $language, $labels));
         }
 
         return $backend->asActor($username, $roles, fn () => $this->handleForm($request, $table, $id, $username, $isAdmin, $language, $labels));
+    }
+
+    /** @param array<string, string> $labels */
+    private function mailboxNameForm(Request $request, MailboxName $mailboxName, string $username, string $id, string $language, array $labels): RedirectResponse|View
+    {
+        $back = redirect()->route('postfixadmin.mailbox.main');
+        $values = $mailboxName->find($username, $id);
+        if ($values === null) {
+            return $back->with('pfa.admin_errors', [Config::lang_f('edit_not_allowed', $id)]);
+        }
+
+        $fields = $mailboxName->fields();
+        $canEdit = ! empty($values['_can_edit']);
+        $errors = [];
+        if ($request->isMethod('POST')) {
+            abort_if(! $canEdit || $request->input('reset_totp') === '1', 403);
+            try {
+                $changes = AccountFormValues::from($request->input('value'), $fields, expandLists: false);
+            } catch (InvalidArgumentException) {
+                abort(400);
+            }
+
+            [$messages, $errors] = $mailboxName->update($username, $id, $changes['name'] ?? null);
+            if ($messages !== []) {
+                return $back->with(['pfa.admin_errors' => $errors, 'pfa.admin_messages' => $messages]);
+            }
+            $values = $changes + $values;
+        }
+
+        return view('postfixadmin.edit-item', [
+            'actionUrl' => route('postfixadmin.mailbox.edit', ['table' => 'mailboxname', 'edit' => $id]),
+            'backUrl' => $back->getTargetUrl(),
+            'canEdit' => $canEdit,
+            'canReset' => false,
+            'errors' => $errors,
+            'fields' => $fields,
+            'heading' => $labels['pUsersMenu_edit_name'],
+            'labels' => $labels,
+            'language' => $language,
+            'submit' => $labels['save'],
+            'table' => 'mailboxname',
+            'values' => $values,
+        ]);
     }
 
     private function handleForm(
@@ -75,7 +128,7 @@ final class EditAccountItemController
             $id = $username;
         }
         $class = PostfixAdmin::HANDLERS[$table];
-        /** @var PFAHandler $handler */
+        /** @var PFAHandler|AutoIdRecord $handler */
         $handler = new $class($new ? 1 : 0, $username, $isAdmin ? 1 : 0);
         $form = $handler->webformConfig();
         $back = HandlerNavigation::back($request, $form['listview'] ?? '', $table, $isAdmin);
@@ -116,9 +169,11 @@ final class EditAccountItemController
                 return redirect($actionUrl)->with('pfa.admin_messages', [Config::lang_f('pTOTP_reset_success', $id)]);
             }
 
-            $input = $request->input('value');
-            abort_unless(is_array($input), 400);
-            $values = $this->values($input, $formFields);
+            try {
+                $values = AccountFormValues::from($request->input('value'), $formFields);
+            } catch (InvalidArgumentException) {
+                abort(400);
+            }
             if (! $new) {
                 $values[$idField] = $id;
             } elseif (empty($formFields[$idField]['display_in_form'])) {
@@ -154,31 +209,5 @@ final class EditAccountItemController
             'table' => $table,
             'values' => $values,
         ]);
-    }
-
-    private function values(array $input, array $fields): array
-    {
-        $values = [];
-        foreach ($fields as $key => $field) {
-            if (! $field['editable'] || ! $field['display_in_form'] || ! array_key_exists($key, $input)) {
-                continue;
-            }
-
-            $value = $input[$key] ?? '';
-            if ($field['type'] === 'list') {
-                if (! is_array($value)) {
-                    $value = [];
-                }
-                $values[$key] = array_values(array_filter($value, static fn ($item): bool => is_string($item) && $item !== ''));
-                continue;
-            }
-            abort_unless(is_scalar($value), 400);
-
-            $values[$key] = $field['type'] === 'txtl'
-                ? preg_split('/[\r\n,]+/', trim((string) $value), -1, PREG_SPLIT_NO_EMPTY)
-                : (string) $value;
-        }
-
-        return $values;
     }
 }
