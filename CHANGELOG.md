@@ -4,6 +4,8 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ## Unreleased
 
+- Remove the unused Laravel base controller.
+
 - Share TOTP exception management across the dedicated forms and generic account editor. Validate the acting account’s password on create and edit, apply scope before pagination, and replace matching records in a transaction.
 
 - Share vacation reply operations across the web interface, XML-RPC and the expiration command. Save vacation settings, the vacation alias destination and notification cleanup in one transaction. Honor vacation self-service settings and fall back to the default reply interval for invalid form input. Use a MySQL-compatible end date when XML-RPC clients omit it.
