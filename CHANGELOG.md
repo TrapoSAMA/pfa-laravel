@@ -4,7 +4,15 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ## Unreleased
 
+- Use shared Laravel mailbox operations for web and CLI, including quota limits, alias synchronization, MFA reset and password recovery. Commit mailbox and alias writes together. Consume a recovery code in the same write that changes the password. Remove mailbox-specific app passwords and TOTP exceptions on deletion.
+
+- Share address alias operations across administrator and mailbox forms, XML-RPC and CLI. Preserve local delivery and vacation destinations when changing forwarding, scope alias lists before pagination, and keep default destination preferences with the alias creation that saves them.
+
 - Remove the unused Laravel base controller.
+
+- Manage domains through shared Laravel operations for web and CLI, including scoped lists, DNS status and bulk SMTP controls. Create default aliases with the domain and delete related records in the same transaction. Domain CSV exports follow the list filters and SQLite shows the modification date.
+
+- Preserve exact mailbox username and active-state search filters in virtual mailbox lists, pagination and CSV downloads (#1216).
 
 - Share TOTP exception management across the dedicated forms and generic account editor. Validate the acting account’s password on create and edit, apply scope before pagination, and replace matching records in a transaction.
 

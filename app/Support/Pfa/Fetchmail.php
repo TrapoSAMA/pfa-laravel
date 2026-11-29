@@ -78,8 +78,8 @@ final class Fetchmail extends AccountRecord
         ];
 
         if ($this->domains !== []) {
-            $handler = new MailboxHandler(0, $this->actor);
-            $handler->getList('1=1');
+            $handler = new Mailbox(0, $this->actor);
+            $handler->getList([]);
             /** @var array<string, mixed> $rows */
             $rows = $handler->result();
             $this->mailboxes = array_keys($rows);

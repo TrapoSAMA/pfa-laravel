@@ -6,7 +6,7 @@ namespace App\Http\Controllers;
 
 use App\Support\PostfixAdmin;
 use App\Support\Pfa\DomainDnsStatus;
-use App\Support\Pfa\DomainHandler;
+use App\Support\Pfa\Domain;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use App\Support\Pfa\Languages;
@@ -55,7 +55,7 @@ final class DomainDnsController
 
         return $backend->asActor($admin['username'], $roles, function () use ($target, $domain, $params): RedirectResponse {
             $domains = list_domains_for_admin($target);
-            $handler = new DomainHandler(0, $target);
+            $handler = new Domain(0, $target);
             $status = new DomainDnsStatus(1.0, null, $handler);
 
             if ($domain !== '') {

@@ -7,7 +7,6 @@ namespace App\Support\XmlRpc;
 // Derived from Postfix Admin public/xmlrpc.php, GPL-2.0-or-later.
 
 use App\Support\Pfa\Login;
-use App\Support\Pfa\MailboxHandler;
 
 final class UserProxy
 {
@@ -20,15 +19,10 @@ final class UserProxy
      */
     public function changePassword($old_password, $new_password)
     {
-        $uh = new MailboxHandler();
         $username = $this->username;
 
         if (empty($username)) {
             throw new \Exception("not logged in? invalid session");
-        }
-
-        if (!$uh->init($username)) {
-            return false; // user doesn't exist.
         }
 
         $login = new Login('mailbox');

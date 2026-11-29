@@ -17,12 +17,12 @@ class DomainDnsStatus
     public const CHECK_MX = 2;
 
     private int $mode;
-    private DomainHandler $domains;
+    private Domain $domains;
 
-    public function __construct(private float $timeout = 1.0, ?int $mode = null, ?DomainHandler $domains = null)
+    public function __construct(private float $timeout = 1.0, ?int $mode = null, ?Domain $domains = null)
     {
         $this->mode = $mode ?? self::configuredMode();
-        $this->domains = $domains ?? new DomainHandler();
+        $this->domains = $domains ?? new Domain();
     }
 
     public static function configuredMode(): int

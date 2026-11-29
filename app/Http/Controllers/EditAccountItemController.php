@@ -17,9 +17,8 @@ use Illuminate\Contracts\View\View;
 use App\Support\Pfa\AccountRecord;
 use App\Support\Pfa\Admin;
 use App\Support\Pfa\Languages;
-use App\Support\Pfa\Login;
+use App\Support\Pfa\Mailbox;
 use App\Support\Pfa\PFAHandler;
-use App\Support\Pfa\TotpPf;
 
 final class EditAccountItemController
 {
@@ -209,11 +208,7 @@ final class EditAccountItemController
 
             if ($request->input('reset_totp') === '1') {
                 abort_unless($canReset, 403);
-                if ($handler instanceof Admin) {
-                    abort_unless($handler->resetMfa(), 403);
-                } else {
-                    (new TotpPf($table, new Login($table)))->removeTotpFromUser($id);
-                }
+                abort_unless(($handler instanceof Admin || $handler instanceof Mailbox) && $handler->resetMfa(), 403);
 
                 return redirect($actionUrl)->with('pfa.admin_messages', [Config::lang_f('pTOTP_reset_success', $id)]);
             }

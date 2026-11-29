@@ -6,7 +6,7 @@ namespace App\Http\Controllers;
 
 use App\Support\DomainAliases;
 use App\Support\ListCsv;
-use App\Support\Pfa\DomainHandler;
+use App\Support\Pfa\Domain;
 use App\Support\PostfixAdmin;
 use Config;
 use Illuminate\Http\RedirectResponse;
@@ -91,7 +91,7 @@ final class AccountListController
                 } catch (InvalidArgumentException) {
                     abort(400);
                 }
-                $domain = in_array($table, ['dkim', 'dkimsigning'], true) ? null : $request->input('fDomain', $request->query('domain', $request->session()->get('pfa.virtual.domain')));
+                $domain = in_array($table, ['dkim', 'dkimsigning', 'domain'], true) ? null : $request->input('fDomain', $request->query('domain', $request->session()->get('pfa.virtual.domain')));
 
                 return ListCsv::download($table, $fields, $handler->result(), $domain);
             }
@@ -141,7 +141,7 @@ final class AccountListController
                 'rows' => $rows,
                 'selected' => $selected,
                 'showDomainSmtp' => $table === 'domain' && Config::bool('smtp_active_flag'),
-                'canUpdateDomainSmtp' => $table === 'domain' && DomainHandler::canUpdateMailboxSmtp(),
+                'canUpdateDomainSmtp' => $table === 'domain' && Domain::canUpdateMailboxSmtp(),
                 'simpleSearch' => ! empty($messages['show_simple_search']),
                 'table' => $table,
             ]);

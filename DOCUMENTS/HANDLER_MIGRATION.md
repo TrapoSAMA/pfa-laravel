@@ -23,9 +23,9 @@ common PFAHandler.php base had 1,162 lines and is tracked separately.
 | 6 | AdminHandler (replaced by [Admin](../app/Support/Pfa/Admin.php)) | 253 | 6 |
 | 7 | VacationHandler (replaced by [Vacation](../app/Support/Pfa/Vacation.php)) | 307 | 7 |
 | 8 | TotpexceptionHandler (replaced by [TotpException](../app/Support/Pfa/TotpException.php)) | 374 | 8 |
-| 9 | [DomainHandler](../app/Support/Pfa/DomainHandler.php) | 523 | 9 |
-| 10 | [AliasHandler](../app/Support/Pfa/AliasHandler.php) | 620 | 10 |
-| 11 | [MailboxHandler](../app/Support/Pfa/MailboxHandler.php) | 780 | 11 |
+| 9 | DomainHandler (replaced by [Domain](../app/Support/Pfa/Domain.php)) | 523 | 9 |
+| 10 | AliasHandler (replaced by [Alias](../app/Support/Pfa/Alias.php)) | 620 | 10 |
+| 11 | MailboxHandler (replaced by [Mailbox](../app/Support/Pfa/Mailbox.php)) | 780 | 11 |
 
 ## Migration order and verification
 
@@ -77,7 +77,9 @@ Administrator password editing and administrator management are also complete on
 Administrator management shares AccountRecord with DKIM and Fetchmail and is
 used during setup, recovery and MFA reset. Vacation is complete on main. Its web,
 XML-RPC and expiration flows share one operation. TOTP exception management is
-also complete on main. Three concrete handlers remain. Domains are next.
+also complete on main. Domains, address aliases, and mailboxes are complete
+on main. All concrete handlers have been migrated. The review of PFAHandler.php
+and shared compatibility helpers is a separate follow-up.
 
 Review PFAHandler.php after its concrete consumers have migrated. Its public
 pacol() field definition helper also has a documented configuration contract.

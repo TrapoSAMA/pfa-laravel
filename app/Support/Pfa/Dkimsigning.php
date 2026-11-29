@@ -41,14 +41,14 @@ final class Dkimsigning extends AccountRecord
     {
         if ($this->domains !== []) {
             // Continue to use the account selectors, including installation field hooks.
-            $domains = new DomainHandler(0, $this->actor);
-            $domains->getList('1=1');
+            $domains = new Domain(0, $this->actor);
+            $domains->getList([]);
             /** @var array<string, mixed> $domainRows */
             $domainRows = $domains->result();
             $this->domains = array_values(array_intersect($this->domains, array_keys($domainRows)));
 
-            $mailboxes = new MailboxHandler(0, $this->actor);
-            $mailboxes->getList('1=1');
+            $mailboxes = new Mailbox(0, $this->actor);
+            $mailboxes->getList([]);
             /** @var array<string, mixed> $mailboxRows */
             $mailboxRows = $mailboxes->result();
             $this->authors = array_merge($this->domains, array_keys($mailboxRows));

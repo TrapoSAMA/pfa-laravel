@@ -54,6 +54,10 @@ abstract class AccountRecord
 
     protected const SECRET_FIELDS = [];
 
+    protected const NONSEARCHABLE_FIELDS = [];
+
+    protected const SEARCH_FIELDS = [];
+
     protected const PREVALIDATED_FIELDS = [];
 
     protected const WRITE_ONLY_FIELDS = [];
@@ -81,7 +85,7 @@ abstract class AccountRecord
     private bool $validated = false;
 
     /** @var array<string, array<string, mixed>> */
-    private array $fields;
+    protected array $fields;
 
     public function __construct(
         protected readonly int $new = 0,
@@ -122,7 +126,10 @@ abstract class AccountRecord
     /** @param array<string, mixed> $values */
     abstract protected function validateScope(array &$values): void;
 
-    protected function beforeDelete(int|string $id): void {}
+    protected function beforeDelete(int|string $id): bool
+    {
+        return true;
+    }
 
     protected function afterDelete(int|string $id): void {}
 
@@ -192,7 +199,7 @@ abstract class AccountRecord
     /** @return array<string, scalar> */
     public function getMsg(): array
     {
-        return ['id_field' => static::ID_FIELD, 'can_create' => true, 'show_simple_search' => false];
+        return ['id_field' => static::ID_FIELD, 'can_create' => true, 'show_simple_search' => static::SEARCH_FIELDS !== []];
     }
 
     /** @return array<string, array<string, mixed>> */
@@ -345,6 +352,10 @@ abstract class AccountRecord
         $timestamp = $connection->raw('CURRENT_TIMESTAMP');
         try {
             $saved = $connection->transaction(function () use ($timestamp): bool {
+                if (! $this->new && ($this->id === null || ! $this->lockKey() || ! $this->view() || empty($this->result['_can_edit']))) {
+                    return false;
+                }
+
                 $values = $this->values;
                 if (! $this->beforeSave($values)) {
                     return false;
@@ -359,10 +370,6 @@ abstract class AccountRecord
                     $this->afterSave($values);
 
                     return true;
-                }
-
-                if ($this->id === null || ! $this->lockKey() || ! $this->view() || empty($this->result['_can_edit'])) {
-                    return false;
                 }
 
                 $this->scope()->where(static::ID_FIELD, $this->id)->update(array_replace($values, ['modified' => $timestamp]));
@@ -400,7 +407,9 @@ abstract class AccountRecord
                 }
 
                 $id = $this->id;
-                $this->beforeDelete($id);
+                if (! $this->beforeDelete($id)) {
+                    return null;
+                }
                 if ($this->scope()->where(static::ID_FIELD, $id)->delete() !== 1) {
                     throw new \RuntimeException('Unable to delete the locked account record.');
                 }
@@ -415,7 +424,9 @@ abstract class AccountRecord
             return false;
         }
         if ($deleted === null) {
-            $this->errormsg[] = Config::lang(static::DOES_NOT_EXIST);
+            if ($this->errormsg === []) {
+                $this->errormsg[] = Config::lang(static::DOES_NOT_EXIST);
+            }
 
             return false;
         }
@@ -521,9 +532,16 @@ abstract class AccountRecord
         foreach (static::ORDER as $column) {
             $query->orderBy($column);
         }
+        if (isset($search['_']) && static::SEARCH_FIELDS !== []) {
+            $query->where(function (Builder $filter) use ($search): void {
+                foreach (static::SEARCH_FIELDS as $column) {
+                    $filter->orWhere($column, 'like', '%'.$search['_'].'%');
+                }
+            });
+        }
         foreach (array_intersect_key($search, $this->fields) as $field => $value) {
             $definition = $this->fields[$field];
-            if (in_array($field, static::SECRET_FIELDS, true) || (! $definition['display_in_list'] && ! $definition['display_in_form'])
+            if (in_array($field, static::SECRET_FIELDS, true) || in_array($field, static::NONSEARCHABLE_FIELDS, true) || (! $definition['display_in_list'] && ! $definition['display_in_form'])
                 || $definition['not_in_db'] || $definition['type'] === 'pass') {
                 continue;
             }

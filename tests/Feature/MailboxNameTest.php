@@ -81,6 +81,42 @@ final class MailboxNameTest extends TestCase
         parent::tearDown();
     }
 
+    public function test_virtual_mailbox_csv_preserves_structured_search_and_domain_scope(): void
+    {
+        db_insert('domain_admins', ['username' => 'test-admin', 'domain' => 'example.test'], ['created'], true);
+        $inactive = 'inactive@example.test';
+        db_insert('mailbox', [
+            'username' => $inactive, 'name' => 'Inactive fixture', 'password' => 'fixture',
+            'maildir' => 'example.test/inactive/', 'local_part' => 'inactive', 'domain' => 'example.test',
+            'quota' => 4096, 'active' => false,
+        ], throw_exceptions: true);
+
+        $this->withSession(['pfa.admin.username' => 'test-admin', 'pfa.language' => 'en']);
+
+        foreach ([
+            [['active' => '1'], [self::OWNER]],
+            [['active' => '0'], [$inactive]],
+            [['username' => self::OWNER], [self::OWNER]],
+            [['_' => 'fixture', 'username' => $inactive, 'active' => '0'], [$inactive]],
+            [['username' => self::OTHER, 'active' => '1'], []],
+        ] as [$filters, $expected]) {
+            $list = $this->get('/list-virtual.php?'.http_build_query([
+                'domain' => '*', 'tab' => 'mailbox', 'search' => $filters,
+            ]))->assertOk();
+            self::assertSame($expected, array_column($list->viewData('mailboxes'), 'username'));
+
+            self::assertSame(1, preg_match('/href="([^"]*export=mailbox[^"]*)"/', $list->getContent(), $match));
+            $url = html_entity_decode($match[1], ENT_QUOTES);
+            parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
+            self::assertSame($filters, $query['search']);
+
+            $csv = $this->get($url)->assertOk()->streamedContent();
+            $lines = preg_split('/\r?\n/', trim($csv));
+            $usernames = array_map(fn (string $line): string => str_getcsv($line, escape: '')[0], array_slice($lines, 2));
+            self::assertSame($expected, $usernames);
+        }
+    }
+
     public function test_direct_operation_preserves_scope_data_validation_and_audit(): void
     {
         $name = app(MailboxName::class);

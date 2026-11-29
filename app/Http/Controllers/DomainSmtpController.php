@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Support\Pfa\Config;
-use App\Support\Pfa\DomainHandler;
+use App\Support\Pfa\Domain;
 use App\Support\Pfa\Languages;
 use App\Support\PostfixAdmin;
 use Illuminate\Http\RedirectResponse;
@@ -31,12 +31,12 @@ final class DomainSmtpController
         $domain = $request->input('domain');
         $enabled = $request->input('enabled');
         abort_unless(is_string($domain) && $domain !== '' && in_array($enabled, ['0', '1'], true), 400);
-        abort_unless(DomainHandler::canUpdateMailboxSmtp(), 409);
+        abort_unless(Domain::canUpdateMailboxSmtp(), 409);
         $backend->labels($session->get('pfa.language', Languages::check_language(false)));
         $roles = $admin['superadmin'] ? ['admin', 'global-admin'] : ['admin'];
 
         return $backend->asActor($admin['username'], $roles, function () use ($admin, $domain, $enabled): RedirectResponse {
-            $handler = new DomainHandler(0, $admin['username']);
+            $handler = new Domain(0, $admin['username']);
             try {
                 $count = $handler->updateMailboxSmtp($domain, $enabled === '1');
             } catch (\InvalidArgumentException) {

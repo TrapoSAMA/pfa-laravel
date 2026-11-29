@@ -14,8 +14,7 @@ database entities. Once a Handler is created, it automatically works with:
 - `editactive.php` - toggle active status
 - CLI via `postfixadmin-cli`
 
-Existing examples include `MailboxHandler`,
-`AliasHandler`, `DomainHandler`.
+The concrete handlers in this migration have been replaced. The field definition contract remains available to configuration hooks.
 
 ## Creating a Handler
 

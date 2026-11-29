@@ -556,7 +556,7 @@ function safesession($param, $default = "")
  */
 function get_domain_properties($domain)
 {
-    $handler = new DomainHandler();
+    $handler = new \App\Support\Pfa\Domain();
     if (!$handler->init($domain)) {
         throw new Exception("Error: " . join("\n", $handler->errormsg));
     }

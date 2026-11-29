@@ -247,9 +247,11 @@ final class Admin extends AccountRecord
         ]);
     }
 
-    protected function beforeDelete(int|string $id): void
+    protected function beforeDelete(int|string $id): bool
     {
         $this->database->table('domain_admins')->where('username', $id)->delete();
+
+        return true;
     }
 
     public function resetMfa(): bool

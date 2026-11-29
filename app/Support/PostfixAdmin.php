@@ -11,12 +11,12 @@ final class PostfixAdmin
 {
     public const HANDLERS = [
         'admin' => Pfa\Admin::class,
-        'alias' => Pfa\AliasHandler::class,
+        'alias' => Pfa\Alias::class,
         'dkim' => Pfa\Dkim::class,
         'dkimsigning' => Pfa\Dkimsigning::class,
-        'domain' => Pfa\DomainHandler::class,
+        'domain' => Pfa\Domain::class,
         'fetchmail' => Pfa\Fetchmail::class,
-        'mailbox' => Pfa\MailboxHandler::class,
+        'mailbox' => Pfa\Mailbox::class,
         'totpexception' => Pfa\TotpException::class,
     ];
 
@@ -32,7 +32,6 @@ final class PostfixAdmin
         // The unchanged procedural helpers use these original class names.
         foreach ([
             Config::class => Pfa\Config::class,
-            'DomainHandler' => Pfa\DomainHandler::class,
             'PFAHandler' => Pfa\PFAHandler::class,
             'Exec' => Pfa\Exec::class,
             'Languages' => Pfa\Languages::class,

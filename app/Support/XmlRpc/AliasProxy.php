@@ -6,7 +6,7 @@ namespace App\Support\XmlRpc;
 
 // Derived from Postfix Admin public/xmlrpc.php, GPL-2.0-or-later.
 
-use App\Support\Pfa\AliasHandler;
+use App\Support\Pfa\Alias;
 
 final class AliasProxy
 {
@@ -17,13 +17,13 @@ final class AliasProxy
      */
     public function get()
     {
-        $ah = new AliasHandler();
+        $ah = new Alias(0, $this->username, 0);
         if (! $ah->init($this->username)) {
             return false;
         }
         /* I see no point in returning special addresses to the user. */
         $ah->view();
-        $result = $ah->result;
+        $result = $ah->result();
         return $result['goto'] ?? [];
     }
 
@@ -34,7 +34,7 @@ final class AliasProxy
      */
     public function update($addresses, $flags)
     {
-        $ah = new AliasHandler();
+        $ah = new Alias(0, $this->username, 0);
         if (! $ah->init($this->username)) {
             return false;
         }
@@ -63,12 +63,12 @@ final class AliasProxy
      */
     public function hasStoreAndForward()
     {
-        $ah = new AliasHandler();
+        $ah = new Alias(0, $this->username, 0);
         if (! $ah->init($this->username)) {
             return false;
         }
         $ah->view();
-        $result = $ah->result;
+        $result = $ah->result();
         return ($result['goto_mailbox'] ?? 0) == 1;
     }
 }

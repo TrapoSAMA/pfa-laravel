@@ -5,17 +5,18 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Support\DomainAliases;
-use App\Support\Pfa\AliasHandler;
+use App\Support\Pfa\Alias;
 use App\Support\ListCsv;
 use App\Support\PostfixAdmin;
 use Config;
 use App\Support\Pfa\DomainDnsStatus;
-use App\Support\Pfa\DomainHandler;
+use App\Support\Pfa\Domain;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use App\Support\Pfa\Languages;
+use App\Support\Pfa\Mailbox;
 
 final class VirtualListController
 {
@@ -49,8 +50,18 @@ final class VirtualListController
             return redirect()->route('postfixadmin.admin.list', ['table' => 'domain']);
         }
 
-        $search = $request->input('search');
-        $search = is_array($search) && is_string($search['_'] ?? null) ? trim($search['_']) : '';
+        $input = $request->array('search');
+        $filters = [];
+        foreach (['_', 'username', 'active'] as $field) {
+            $value = $input[$field] ?? null;
+            if (is_string($value) && trim($value) !== '') {
+                $filters[$field] = trim($value);
+            }
+        }
+        if (! in_array($filters['active'] ?? null, ['0', '1'], true)) {
+            unset($filters['active']);
+        }
+        $search = $filters['_'] ?? '';
         $active = $request->input('alias_active', $session->get('pfa.virtual.alias_active', 'all'));
         $active = in_array($active, ['all', 'active', 'inactive'], true) ? $active : 'all';
         $modernUiEnabled = Config::bool('modern_ui');
@@ -74,8 +85,9 @@ final class VirtualListController
         }
         $global = ! empty($admin['superadmin']);
         $roles = $global ? ['admin', 'global-admin'] : ['admin'];
-        $details = $backend->asActor($admin['username'], $roles, function () use ($admin, $domain, $domains, $allDomains, $search, $active, $size, $requested, $mailboxStatus, $export, $labels, $domainAliasStore) {
-            $aliasHandler = new AliasHandler(0, $admin['username']);
+        $details = $backend->asActor($admin['username'], $roles, function () use ($admin, $domain, $domains, $allDomains, $filters, $search, $active, $size, $requested, $mailboxStatus, $export, $labels, $domainAliasStore) {
+            $mailboxStore = new Mailbox(0, $admin['username']);
+            $aliasHandler = new Alias(0, $admin['username']);
             $aliasHandler->webformConfig();
             $aliasFilter = $allDomains ? [] : ['domain' => $domain];
             if ($search !== '') {
@@ -90,7 +102,7 @@ final class VirtualListController
                 return $this->csv('alias', $aliasHandler->result(), $labels);
             }
             if ($export === 'mailbox') {
-                [$mailboxes] = $this->mailboxes($domains, $domain, $search, null, 0, $mailboxStatus);
+                [$mailboxes] = $mailboxStore->overview($domains, $domain, $filters, null, 0, $mailboxStatus);
 
                 return $this->csv('mailbox', $mailboxes, $labels);
             }
@@ -110,10 +122,10 @@ final class VirtualListController
                 return $this->csv('aliasdomain', $domainAliases, $labels);
             }
 
-            [$mailboxes, $mailPages, $mailOffset, $showMfa] = $this->mailboxes($domains, $domain, $search, $size, $requested, $mailboxStatus);
+            [$mailboxes, $mailPages, $mailOffset, $showMfa] = $mailboxStore->overview($domains, $domain, $filters, $size, $requested, $mailboxStatus);
 
             $properties = $allDomains ? null : get_domain_properties($domain);
-            $dns = ! $allDomains && DomainDnsStatus::configuredMode() > 0 ? (new DomainHandler(0, $admin['username']))->dnsStatus($domain) : [];
+            $dns = ! $allDomains && DomainDnsStatus::configuredMode() > 0 ? (new Domain(0, $admin['username']))->dnsStatus($domain) : [];
 
             return compact('aliases', 'aliasPages', 'aliasOffset', 'domainAliases', 'mailboxes', 'mailPages', 'mailOffset', 'showMfa', 'properties', 'dns');
         });
@@ -123,8 +135,8 @@ final class VirtualListController
         }
 
         $params = ['domain' => $domain, 'tab' => $tab, 'alias_active' => $active];
-        if ($search !== '') {
-            $params['search'] = ['_' => $search];
+        if ($filters !== []) {
+            $params['search'] = $filters;
         }
 
         if ($mailboxStatus !== null) {
@@ -174,98 +186,5 @@ final class VirtualListController
     private function offset(int $requested, int $size, int $pages): int
     {
         return min(max(0, $pages - 1), intdiv(max(0, $requested), $size)) * $size;
-    }
-
-    private function mailboxes(array $domains, string $domain, string $search, ?int $size, int $requested, ?string $status): array
-    {
-        $mailbox = table_by_key('mailbox');
-        $select = "$mailbox.username, $mailbox.name, $mailbox.active, $mailbox.quota, $mailbox.modified";
-        if (Config::bool('smtp_active_flag')) {
-            $select .= ", $mailbox.smtp_active";
-        }
-        $select .= ", CASE WHEN $mailbox.totp_secret IS NOT NULL AND $mailbox.totp_secret <> '' THEN 1 ELSE 0 END AS mfa";
-        $from = "FROM $mailbox";
-        $params = [];
-        $conditions = [];
-        $alias = table_by_key('alias');
-        $includeAliases = Config::bool('alias_control_admin');
-
-        if ($includeAliases) {
-            $select .= ", $alias.goto";
-            $from .= " LEFT JOIN $alias ON $mailbox.username = $alias.address";
-        }
-        if (Config::bool('password_expiration')) {
-            $domainsTable = table_by_key('domain');
-            $select .= ", $mailbox.password_expiry, $domainsTable.password_expiry AS domain_expiry";
-            $from .= " LEFT JOIN $domainsTable ON $mailbox.domain = $domainsTable.domain";
-        }
-        if (Config::bool('vacation_control_admin') && Config::bool('vacation')) {
-            $vacation = table_by_key('vacation');
-            $select .= ", $vacation.active AS vacation_active";
-            $from .= " LEFT JOIN $vacation ON $mailbox.username = $vacation.email";
-        }
-        if (Config::bool('used_quotas')) {
-            $newTable = Config::bool('new_quota_table');
-            $quota = table_by_key($newTable ? 'quota2' : 'quota');
-            $select .= $newTable ? ", $quota.bytes AS used_quota" : ", $quota.current AS used_quota";
-            $from .= " LEFT JOIN $quota ON $mailbox.username = $quota.username";
-            if (! $newTable) {
-                $conditions[] = "($quota.path = 'quota/storage' OR $quota.path IS NULL)";
-            }
-        }
-        if ($domain !== '*') {
-            $conditions[] = "$mailbox.domain = :domain";
-            $params['domain'] = $domain;
-        } else {
-            $conditions[] = db_in_clause("$mailbox.domain", $domains, $params);
-        }
-        if ($status !== null) {
-            $conditions[] = "$mailbox.active = :mailbox_status";
-            $params['mailbox_status'] = $status === 'active';
-        }
-        if ($search !== '') {
-            $like = db_pgsql() ? 'ILIKE' : 'LIKE';
-            $match = "$mailbox.username $like :username OR $mailbox.name $like :name";
-            $params['username'] = $params['name'] = '%'.$search.'%';
-            if ($includeAliases) {
-                $match .= " OR $alias.goto $like :goto";
-                $params['goto'] = '%'.$search.'%';
-            }
-            $conditions[] = "($match)";
-        }
-
-        $query = $from.' WHERE '.implode(' AND ', $conditions);
-        $order = "ORDER BY $mailbox.username";
-        if ($size === null) {
-            return [db_query_all("SELECT $select $query $order", $params)];
-        }
-        $pages = create_page_browser("$mailbox.username", "$query $order", $params);
-        $offset = $this->offset($requested, $size, count($pages));
-        $showMfa = db_query_one("SELECT 1 $query AND $mailbox.totp_secret IS NOT NULL AND $mailbox.totp_secret <> '' LIMIT 1", $params) !== null;
-        $rows = db_query_all("SELECT $select $query $order LIMIT $size OFFSET $offset", $params);
-
-        $showStatus = Config::bool('show_status');
-        $delimiter = Config::read_string('recipient_delimiter');
-        $vacationTarget = Config::bool('vacation') ? '@'.Config::read_string('vacation_domain') : null;
-        foreach ($rows as &$row) {
-            if ($showStatus) {
-                $row['status_indicators'] = gen_show_status($row['username'], $domains, true);
-            }
-            if ($includeAliases) {
-                $row['goto_mailbox'] = false;
-                $row['goto_other'] = [];
-                foreach (explode(',', (string) ($row['goto'] ?? '')) as $destination) {
-                    if ($destination === $row['username']
-                        || recipient_delimiter_base_address($destination, $delimiter) === $row['username']) {
-                        $row['goto_mailbox'] = true;
-                    } elseif ($destination !== '' && ($vacationTarget === null || !str_ends_with($destination, $vacationTarget))) {
-                        $row['goto_other'][] = $destination;
-                    }
-                }
-            }
-        }
-        unset($row);
-
-        return [$rows, $pages, $offset, $showMfa];
     }
 }

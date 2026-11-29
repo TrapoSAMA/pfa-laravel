@@ -64,7 +64,7 @@ class CliHelp extends Shell
                         "\t\tA address of recipient.\n",
         );
 
-        if (in_array($this->handler_to_use, [Admin::class, MailboxHandler::class], true)) {
+        if (in_array($this->handler_to_use, [Admin::class, Mailbox::class], true)) {
             $this->out("    resetmfa <address>    Reset MFA for an existing account.\n");
         }
 

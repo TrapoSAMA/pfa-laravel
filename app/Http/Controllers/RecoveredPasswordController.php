@@ -12,10 +12,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\RateLimiter;
 use App\Support\Pfa\Languages;
-use App\Support\Pfa\Login;
-use App\Support\Pfa\MailboxHandler;
-use App\Support\Pfa\PasswordChangeAttempt;
-use App\Support\Pfa\TotpPf;
+use App\Support\Pfa\Mailbox;
 
 final class RecoveredPasswordController
 {
@@ -51,7 +48,7 @@ final class RecoveredPasswordController
             } else {
                 $result = $portal === 'admin'
                     ? (new Admin)->recover($username, $code, $totpCode, $password, $confirmation)
-                    : PasswordChangeAttempt::run(new MailboxHandler, new TotpPf('mailbox', new Login('mailbox')), $username, $code, $totpCode, $password, $confirmation);
+                    : (new Mailbox)->recover($username, $code, $totpCode, $password, $confirmation);
                 if ($result['success']) {
                     RateLimiter::clear($key);
                     $session->forget(["pfa.$portal", "pfa.{$portal}_pending"]);
