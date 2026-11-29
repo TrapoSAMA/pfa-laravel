@@ -36,7 +36,7 @@ There's one hook per Handler. The config keys all live (empty by default) in
 
 | Config key | Entity / table |
 |------------|----------------|
-| `admin_struct_hook` | admins |
+| `admin_struct_hook` | admins and the administrator password form (additional fields are read-only there) |
 | `domain_struct_hook` | domains |
 | `alias_struct_hook` | aliases |
 | `mailbox_struct_hook` | mailboxes |

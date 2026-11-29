@@ -10,8 +10,7 @@ use RuntimeException;
 final class PostfixAdmin
 {
     public const HANDLERS = [
-        'admin' => Pfa\AdminHandler::class,
-        'adminpassword' => Pfa\AdminpasswordHandler::class,
+        'admin' => Pfa\Admin::class,
         'alias' => Pfa\AliasHandler::class,
         'dkim' => Pfa\Dkim::class,
         'dkimsigning' => Pfa\Dkimsigning::class,
@@ -23,7 +22,7 @@ final class PostfixAdmin
 
     public static function supportsWebTable(string $table): bool
     {
-        return in_array($table, ['aliasdomain', 'mailboxname'], true) || isset(self::HANDLERS[$table]);
+        return in_array($table, ['adminpassword', 'aliasdomain', 'mailboxname'], true) || isset(self::HANDLERS[$table]);
     }
 
     public function boot(): void
@@ -33,7 +32,6 @@ final class PostfixAdmin
         // The unchanged procedural helpers use these original class names.
         foreach ([
             Config::class => Pfa\Config::class,
-            'AdminHandler' => Pfa\AdminHandler::class,
             'DomainHandler' => Pfa\DomainHandler::class,
             'PFAHandler' => Pfa\PFAHandler::class,
             'Exec' => Pfa\Exec::class,

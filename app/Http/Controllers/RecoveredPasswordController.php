@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
-use App\Support\Pfa\AdminHandler;
+use App\Support\Pfa\Admin;
 use App\Support\PostfixAdmin;
 use Config;
 use Illuminate\Http\RedirectResponse;
@@ -49,9 +49,9 @@ final class RecoveredPasswordController
             } elseif ($username === '' || $code === '' || ! is_string($totpCode)) {
                 $errors[] = $labels['pPassword_code_text_error'];
             } else {
-                $handler = $portal === 'admin' ? new AdminHandler() : new MailboxHandler();
-                $totp = new TotpPf($portal, new Login($portal));
-                $result = PasswordChangeAttempt::run($handler, $totp, $username, $code, $totpCode, $password, $confirmation);
+                $result = $portal === 'admin'
+                    ? (new Admin)->recover($username, $code, $totpCode, $password, $confirmation)
+                    : PasswordChangeAttempt::run(new MailboxHandler, new TotpPf('mailbox', new Login('mailbox')), $username, $code, $totpCode, $password, $confirmation);
                 if ($result['success']) {
                     RateLimiter::clear($key);
                     $session->forget(["pfa.$portal", "pfa.{$portal}_pending"]);

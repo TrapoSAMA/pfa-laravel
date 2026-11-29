@@ -17,10 +17,10 @@ common PFAHandler.php base had 1,162 lines and is tracked separately.
 | ---: | --- | ---: | ---: |
 | 1 | MailboxnameHandler (replaced by [MailboxName](../app/Support/MailboxName.php)) | 103 | 1 |
 | 2 | DkimHandler (replaced by [Dkim](../app/Support/Pfa/Dkim.php)) | 124 | 2 |
-| 3 | [AdminpasswordHandler](../app/Support/Pfa/AdminpasswordHandler.php) | 134 | 5 |
+| 3 | AdminpasswordHandler (replaced by [AdminPassword](../app/Support/AdminPassword.php)) | 134 | 5 |
 | 4 | DkimsigningHandler (replaced by [Dkimsigning](../app/Support/Pfa/Dkimsigning.php)) | 168 | 3 |
 | 5 | FetchmailHandler (replaced by [Fetchmail](../app/Support/Pfa/Fetchmail.php)) | 200 | 4 |
-| 6 | [AdminHandler](../app/Support/Pfa/AdminHandler.php) | 253 | 6 |
+| 6 | AdminHandler (replaced by [Admin](../app/Support/Pfa/Admin.php)) | 253 | 6 |
 | 7 | [VacationHandler](../app/Support/Pfa/VacationHandler.php) | 307 | 7 |
 | 8 | [TotpexceptionHandler](../app/Support/Pfa/TotpexceptionHandler.php) | 374 | 8 |
 | 9 | [DomainHandler](../app/Support/Pfa/DomainHandler.php) | 523 | 9 |
@@ -70,14 +70,13 @@ unless the status section records otherwise.
 
 ## Status
 
-Domain aliases are the completed pilot. Beta 6 contains the shared operations
-and custom field hook support and removed the old handler. The later changes
-to transport-independent errors and shared form processing are local at this
-review. Mailbox display-name editing, DKIM keys, DKIM signing rules, and Fetchmail
-accounts are complete in the local checkout. Their old handlers were removed
-and seven concrete handlers remain. Fetchmail and both DKIM modules share
-AutoIdRecord for form, list, and persistence behavior. Administrator password
-editing is the next planned module.
+Domain aliases are the completed pilot. The shared operations and hook support
+shipped in Beta 6. The later domain alias refinements, mailbox display-name
+editing, DKIM keys, DKIM signing rules, and Fetchmail accounts are on main.
+Administrator password editing and administrator management are also complete on main.
+Five concrete handlers remain. Administrator management shares AccountRecord
+with DKIM and Fetchmail, and is also used during setup, recovery and MFA reset.
+Vacation is the next planned module.
 
 Review PFAHandler.php after its concrete consumers have migrated. Its public
 pacol() field definition helper also has a documented configuration contract.

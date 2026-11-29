@@ -10,15 +10,23 @@ use Illuminate\Database\QueryException;
 use InvalidArgumentException;
 
 /**
- * Auto-increment record operations shared by the web and console entry points.
+ * Account record operations shared by the web and console entry points.
  * Web callers authenticate the actor and enforce required_role. An empty actor
  * is reserved for trusted local console commands.
  */
-abstract class AutoIdRecord
+abstract class AccountRecord
 {
     protected const TABLE = '';
 
     protected const MODULE = '';
+
+    protected const ID_FIELD = 'id';
+
+    protected const CREATE_BUTTON = 'pFetchmail_new_entry';
+
+    protected const SAVE_ERROR = 'pFetchmail_database_save_error';
+
+    protected const SAVE_SUCCESS = 'pFetchmail_database_save_success';
 
     protected const FORM_CREATE_TITLE = '';
 
@@ -46,6 +54,8 @@ abstract class AutoIdRecord
 
     protected const SECRET_FIELDS = [];
 
+    protected const PREVALIDATED_FIELDS = [];
+
     protected const WRITE_ONLY_FIELDS = [];
 
     /** @var list<string> */
@@ -66,7 +76,7 @@ abstract class AutoIdRecord
     /** @var array<array-key, mixed> */
     private array $result = [];
 
-    private ?int $id = null;
+    protected int|string|null $id = null;
 
     private bool $validated = false;
 
@@ -76,12 +86,12 @@ abstract class AutoIdRecord
     public function __construct(
         protected readonly int $new = 0,
         protected readonly string $actor = '',
-        int $isAdmin = 1,
+        protected readonly int $administratorPortal = 1,
         protected readonly PostfixAdminDatabase $database = new PostfixAdminDatabase,
     ) {
         /** @var list<string> $domains */
         $domains = $actor === '' ? list_domains() : list_domains_for_admin($actor);
-        $this->domains = $isAdmin ? $domains : [];
+        $this->domains = $administratorPortal ? $domains : [];
         $this->fields = $this->recordFields() + [
             '_can_edit' => PFAHandler::pacol(0, 0, 1, 'vnum', '', '', dont_write_to_db: 1, select: '1 as _can_edit'),
             '_can_delete' => PFAHandler::pacol(0, 0, 1, 'vnum', '', '', dont_write_to_db: 1, select: '1 as _can_delete'),
@@ -112,7 +122,43 @@ abstract class AutoIdRecord
     /** @param array<string, mixed> $values */
     abstract protected function validateScope(array &$values): void;
 
-    protected function afterDelete(int $id): void {}
+    protected function beforeDelete(int|string $id): void {}
+
+    protected function afterDelete(int|string $id): void {}
+
+    /** @param array<string, mixed> $values */
+    protected function beforeSave(array &$values): void {}
+
+    /** @param array<string, mixed> $values */
+    protected function afterSave(array $values): void {}
+
+    /** @param array<string, mixed> $input */
+    protected function prepareInput(array $input): void {}
+
+    protected function authorized(): bool
+    {
+        return true;
+    }
+
+    protected function initialId(string $id): int|string|null
+    {
+        $numeric = ctype_digit($id) ? filter_var(ltrim($id, '0'), FILTER_VALIDATE_INT) : false;
+
+        return is_int($numeric) && $numeric > 0 ? $numeric : null;
+    }
+
+    protected function validNewId(): bool
+    {
+        if ($this->id === null) {
+            return true;
+        }
+
+        $this->errormsg[static::ID_FIELD] = $this->scope()->where(static::ID_FIELD, $this->id)->exists()
+            ? Config::lang(static::ALREADY_EXISTS)
+            : 'auto_increment value, you must pass an empty string!';
+
+        return false;
+    }
 
     /** @param array<string, mixed> $values */
     protected function saveAuditDomain(array $values): string
@@ -132,7 +178,7 @@ abstract class AutoIdRecord
         return [
             'formtitle_create' => static::FORM_CREATE_TITLE,
             'formtitle_edit' => static::FORM_EDIT_TITLE,
-            'create_button' => 'pFetchmail_new_entry',
+            'create_button' => static::CREATE_BUTTON,
             'required_role' => static::GLOBAL_ROLE_SETTING === null || Config::bool(static::GLOBAL_ROLE_SETTING) ? 'admin' : 'global-admin',
             'listview' => 'list.php?table='.static::MODULE,
             'early_init' => 0,
@@ -143,7 +189,7 @@ abstract class AutoIdRecord
     /** @return array<string, scalar> */
     public function getMsg(): array
     {
-        return ['id_field' => 'id', 'can_create' => true, 'show_simple_search' => false];
+        return ['id_field' => static::ID_FIELD, 'can_create' => true, 'show_simple_search' => false];
     }
 
     /** @return array<string, array<string, mixed>> */
@@ -161,7 +207,7 @@ abstract class AutoIdRecord
 
     public function getId_field(): string
     {
-        return 'id';
+        return static::ID_FIELD;
     }
 
     /** @return array<array-key, mixed> */
@@ -174,25 +220,26 @@ abstract class AutoIdRecord
     {
         $this->validated = false;
         $this->errormsg = $this->infomsg = $this->result = [];
-        $this->id = null;
-        if ($this->new && $id === '') {
-            return true;
-        }
-
-        $numericId = ctype_digit($id) ? filter_var(ltrim($id, '0'), FILTER_VALIDATE_INT) : false;
-        $this->id = is_int($numericId) && $numericId > 0 ? $numericId : null;
-        if ($this->new) {
-            $this->errormsg['id'] = $this->id !== null && $this->scope()->where('id', $this->id)->exists()
-                ? Config::lang(static::ALREADY_EXISTS)
-                : 'auto_increment value, you must pass an empty string!';
+        $this->id = $this->initialId($id);
+        if (! $this->authorized()) {
+            $this->errormsg[] = Config::lang_f('edit_not_allowed', $id);
 
             return false;
+        }
+        if ($this->new) {
+            if (static::ID_FIELD === 'id' && $id !== '' && $this->id === null) {
+                $this->errormsg['id'] = 'auto_increment value, you must pass an empty string!';
+
+                return false;
+            }
+
+            return $this->validNewId();
         }
         if ($this->view()) {
             return true;
         }
 
-        $this->errormsg['id'] = Config::lang(static::DOES_NOT_EXIST);
+        $this->errormsg[static::ID_FIELD] = Config::lang(static::DOES_NOT_EXIST);
 
         return false;
     }
@@ -206,7 +253,7 @@ abstract class AutoIdRecord
         }
 
         $query = $this->database->connection()->query()
-            ->fromSub($this->projection(true)->where('id', $this->id), 'account_record');
+            ->fromSub($this->projection(true)->where(static::ID_FIELD, $this->id), 'account_record');
         $dates = $this->selectDisplayDates($query);
         $record = $query->first();
         $this->result = $record === null ? [] : $this->displayRow((array) $record, $dates);
@@ -225,8 +272,9 @@ abstract class AutoIdRecord
             return false;
         }
 
+        $this->prepareInput($values);
         foreach ($this->fields as $key => $field) {
-            if ($key === 'id' || str_starts_with($key, '_can_')) {
+            if ($key === static::ID_FIELD || in_array($key, static::PREVALIDATED_FIELDS, true) || str_starts_with($key, '_can_')) {
                 continue;
             }
             if (! $this->new && (empty($field['editable']) || ! isset($values[$key]))) {
@@ -286,7 +334,7 @@ abstract class AutoIdRecord
 
     public function save(): bool
     {
-        if (! $this->validated) {
+        if (! $this->validated || ! $this->authorized()) {
             return false;
         }
 
@@ -294,15 +342,26 @@ abstract class AutoIdRecord
         $timestamp = $connection->raw('CURRENT_TIMESTAMP');
         try {
             $saved = $connection->transaction(function () use ($timestamp): bool {
+                $values = $this->values;
+                $this->beforeSave($values);
                 if ($this->new) {
-                    return $this->database->table(static::TABLE)->insert(array_replace($this->values, ['created' => $timestamp, 'modified' => $timestamp]));
+                    if ($this->id !== null) {
+                        $values[static::ID_FIELD] = $this->id;
+                    }
+                    if (! $this->database->table(static::TABLE)->insert(array_replace($values, ['created' => $timestamp, 'modified' => $timestamp]))) {
+                        return false;
+                    }
+                    $this->afterSave($values);
+
+                    return true;
                 }
 
                 if ($this->id === null || ! $this->lockKey() || ! $this->view() || empty($this->result['_can_edit'])) {
                     return false;
                 }
 
-                $this->scope()->where('id', $this->id)->update(array_replace($this->values, ['modified' => $timestamp]));
+                $this->scope()->where(static::ID_FIELD, $this->id)->update(array_replace($values, ['modified' => $timestamp]));
+                $this->afterSave($values);
 
                 return true;
             }, 3);
@@ -312,20 +371,20 @@ abstract class AutoIdRecord
         }
         $this->validated = false;
         if (! $saved) {
-            $this->errormsg[] = Config::lang('pFetchmail_database_save_error');
+            $this->errormsg[] = $this->saveMessage(false);
 
             return false;
         }
 
-        db_log($this->saveAuditDomain($this->values), $this->new ? static::CREATE_ACTION : static::EDIT_ACTION, $this->new ? '' : (string) $this->id, $this->auditActor());
-        $this->infomsg['success'] = Config::lang('pFetchmail_database_save_success');
+        db_log($this->saveAuditDomain($this->values), $this->new ? static::CREATE_ACTION : static::EDIT_ACTION, (string) $this->id, $this->auditActor());
+        $this->infomsg['success'] = $this->saveMessage(true);
 
         return true;
     }
 
     public function delete(): bool
     {
-        if ($this->id === null) {
+        if ($this->id === null || ! $this->authorized()) {
             return false;
         }
 
@@ -335,16 +394,18 @@ abstract class AutoIdRecord
                     return null;
                 }
 
-                if ($this->scope()->where('id', $this->id)->delete() !== 1) {
-                    return null;
+                $id = $this->id;
+                $this->beforeDelete($id);
+                if ($this->scope()->where(static::ID_FIELD, $id)->delete() !== 1) {
+                    throw new \RuntimeException('Unable to delete the locked account record.');
                 }
-                $this->afterDelete($this->id);
+                $this->afterDelete($id);
 
                 return $this->result;
             }, 3);
         } catch (QueryException $error) {
             self::logDatabaseError($error);
-            $this->errormsg[] = Config::lang('pFetchmail_database_save_error');
+            $this->errormsg[] = $this->saveMessage(false);
 
             return false;
         }
@@ -374,7 +435,7 @@ abstract class AutoIdRecord
         $this->result = [];
         $dates = $this->selectDisplayDates($query);
         foreach ($query->get() as $row) {
-            $this->result[$row->id] = $this->displayRow((array) $row, $dates);
+            $this->result[$row->{static::ID_FIELD}] = $this->displayRow((array) $row, $dates);
         }
 
         return true;
@@ -411,7 +472,7 @@ abstract class AutoIdRecord
      * @param  list<string>  $dates
      * @return array<string, mixed>
      */
-    private function displayRow(array $row, array $dates): array
+    protected function displayRow(array $row, array $dates): array
     {
         foreach ($this->fields as $key => $field) {
             if ($field['type'] === 'bool' && isset($row[$key])) {
@@ -494,12 +555,17 @@ abstract class AutoIdRecord
 
     private function lockKey(): bool
     {
-        return $this->scope()->where('id', $this->id)->lockForUpdate()->first(['id']) !== null;
+        return $this->scope()->where(static::ID_FIELD, $this->id)->lockForUpdate()->first([static::ID_FIELD]) !== null;
     }
 
     private function label(): string
     {
         return is_string($this->result[static::LABEL_FIELD] ?? null) ? $this->result[static::LABEL_FIELD] : (string) $this->id;
+    }
+
+    protected function saveMessage(bool $success): string
+    {
+        return Config::lang($success ? static::SAVE_SUCCESS : static::SAVE_ERROR);
     }
 
     private function auditActor(): ?string

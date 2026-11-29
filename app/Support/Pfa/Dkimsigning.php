@@ -7,7 +7,7 @@ namespace App\Support\Pfa;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\Query\Expression;
 
-final class Dkimsigning extends AutoIdRecord
+final class Dkimsigning extends AccountRecord
 {
     protected const TABLE = 'dkim_signing';
 

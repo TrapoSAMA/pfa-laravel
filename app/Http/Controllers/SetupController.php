@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
-use App\Support\Pfa\AdminHandler;
+use App\Support\Pfa\Admin;
 use App\Support\PostfixAdmin;
 use App\Support\SetupAccess;
 use App\Support\Pfa\DatabaseIntegrityChecker;
@@ -87,15 +87,10 @@ final class SetupController
             define('POSTFIXADMIN_SETUP', 1);
         }
 
-        $handler = new AdminHandler(1, 'setup.php');
+        $handler = new Admin(1, 'setup.php');
         $values = ['username' => $username, 'password' => $password, 'password2' => $confirmation, 'superadmin' => 1, 'domains' => [], 'active' => 1];
         if (! $handler->init($username) || ! $handler->set($values)) {
             return [false, $handler->errormsg];
-        }
-
-        $table = table_by_key('domain');
-        if (db_query_one("SELECT domain FROM $table WHERE domain = :domain", ['domain' => 'ALL']) === null) {
-            db_insert('domain', ['domain' => 'ALL', 'description' => '', 'transport' => '']);
         }
 
         return [$handler->save(), $handler->errormsg];

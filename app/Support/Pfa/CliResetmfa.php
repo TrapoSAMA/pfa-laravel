@@ -11,7 +11,7 @@ class CliResetmfa extends Shell
 {
     public function execute()
     {
-        if (!in_array($this->handler_to_use, [AdminHandler::class, MailboxHandler::class], true)
+        if (!in_array($this->handler_to_use, [Admin::class, MailboxHandler::class], true)
             || count($this->args) !== 1
             || array_diff(array_keys($this->params), ['webroot'])
         ) {
@@ -26,10 +26,15 @@ class CliResetmfa extends Shell
         }
 
         $username = $handler->result()[$handler->getId_field()];
-        $table = $this->handler_to_use === AdminHandler::class ? 'admin' : 'mailbox';
         try {
-            $totp = new TotpPf($table, new Login($table));
-            $totp->removeTotpFromUser($username);
+            if ($handler instanceof Admin) {
+                if (!$handler->resetMfa()) {
+                    $this->err(Config::lang_f('pTOTP_reset_failed', $username));
+                    return 1;
+                }
+            } else {
+                (new TotpPf('mailbox', new Login('mailbox')))->removeTotpFromUser($username);
+            }
         } catch (Exception $e) {
             $this->err(Config::lang_f('pTOTP_reset_failed', $username));
             return 1;

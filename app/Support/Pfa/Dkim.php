@@ -6,7 +6,7 @@ namespace App\Support\Pfa;
 
 use Illuminate\Database\Query\Builder;
 
-final class Dkim extends AutoIdRecord
+final class Dkim extends AccountRecord
 {
     protected const TABLE = 'dkim';
 
@@ -87,7 +87,7 @@ final class Dkim extends AutoIdRecord
         }
     }
 
-    protected function afterDelete(int $id): void
+    protected function afterDelete(int|string $id): void
     {
         // SQLite installations can have foreign-key enforcement disabled.
         if (db_sqlite()) {

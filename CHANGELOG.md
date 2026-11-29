@@ -4,6 +4,10 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ## Unreleased
 
+- Manage administrators through shared Laravel operations in the web interface and CLI. Save administrator details, domain assignments and the superadministrator flag together. The setup and recovery flows also use the new implementation. Administrator modification dates display on SQLite.
+
+- Change the signed-in administrator’s password through a shared Laravel operation. Require the current password, a policy-compliant new password, and exact confirmation. The password form only writes the password and modification date.
+
 - Manage Fetchmail accounts through shared Laravel operations for web and CLI. Keep existing credentials on edits with a blank password and preserve the storage format used by the Fetchmail script. Fetchmail modification dates display on SQLite.
 
 - Use shared Laravel operations for DKIM signing rules in the web interface and CLI. Apply author scope before pagination and export the filtered signing list.

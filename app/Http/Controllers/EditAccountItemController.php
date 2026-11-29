@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Support\AccountFormValues;
+use App\Support\AdminPassword;
 use App\Support\HandlerNavigation;
 use App\Support\MailboxName;
 use App\Support\PostfixAdmin;
@@ -13,7 +14,8 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use InvalidArgumentException;
 use Illuminate\Contracts\View\View;
-use App\Support\Pfa\AutoIdRecord;
+use App\Support\Pfa\AccountRecord;
+use App\Support\Pfa\Admin;
 use App\Support\Pfa\Languages;
 use App\Support\Pfa\Login;
 use App\Support\Pfa\PFAHandler;
@@ -21,7 +23,7 @@ use App\Support\Pfa\TotpPf;
 
 final class EditAccountItemController
 {
-    public function __invoke(Request $request, PostfixAdmin $backend, DomainAliasController $domainAlias, MailboxName $mailboxName): RedirectResponse|View
+    public function __invoke(Request $request, PostfixAdmin $backend, DomainAliasController $domainAlias, MailboxName $mailboxName, AdminPassword $adminPassword): RedirectResponse|View
     {
         $session = $request->session();
         $portal = $request->is('users/*') ? 'mailbox' : 'admin';
@@ -61,6 +63,10 @@ final class EditAccountItemController
             abort_if($isAdmin || $id === '', 403);
 
             return $this->mailboxNameForm($request, $mailboxName, $username, $id, $language, $labels);
+        }
+
+        if ($table === 'adminpassword') {
+            return $this->adminPasswordForm($request, $adminPassword, $username, $language, $labels);
         }
 
         if ($table === 'aliasdomain') {
@@ -113,6 +119,48 @@ final class EditAccountItemController
         ]);
     }
 
+    /** @param array<string, string> $labels */
+    private function adminPasswordForm(Request $request, AdminPassword $password, string $username, string $language, array $labels): RedirectResponse|View
+    {
+        $back = redirect()->route('postfixadmin.admin.main');
+        $values = $password->find($username);
+        if ($values === null) {
+            return $back->with('pfa.admin_errors', ['username' => $labels['admin_does_not_exist']]);
+        }
+
+        $canEdit = ! empty($values['_can_edit']);
+        $fields = $password->fields();
+        $errors = [];
+        if ($request->isMethod('POST')) {
+            abort_if(! $canEdit || $request->input('reset_totp') === '1', 403);
+            try {
+                $input = AccountFormValues::from($request->input('value'), $fields, expandLists: false);
+            } catch (InvalidArgumentException) {
+                abort(400);
+            }
+
+            $errors = $password->change($username, $input['oldpass'] ?? '', $input['password'] ?? '', $input['password2'] ?? '');
+            if ($errors === []) {
+                return $back->with('pfa.admin_messages', ['success' => Config::lang_f('pPassword_result_success', $username)]);
+            }
+        }
+
+        return view('postfixadmin.edit-item', [
+            'actionUrl' => route('postfixadmin.admin.edit', ['table' => 'adminpassword', 'edit' => $username]),
+            'backUrl' => $back->getTargetUrl(),
+            'canEdit' => $canEdit,
+            'canReset' => false,
+            'errors' => $errors,
+            'fields' => $fields,
+            'heading' => $labels['pPassword_welcome'],
+            'labels' => $labels,
+            'language' => $language,
+            'submit' => $labels['change_password'],
+            'table' => 'adminpassword',
+            'values' => $values,
+        ]);
+    }
+
     private function handleForm(
         Request $request,
         string $table,
@@ -123,12 +171,9 @@ final class EditAccountItemController
         array $labels,
     ): RedirectResponse|View {
         $session = $request->session();
-        $new = $id === '' && $table !== 'adminpassword';
-        if ($table === 'adminpassword') {
-            $id = $username;
-        }
+        $new = $id === '';
         $class = PostfixAdmin::HANDLERS[$table];
-        /** @var PFAHandler|AutoIdRecord $handler */
+        /** @var PFAHandler|AccountRecord $handler */
         $handler = new $class($new ? 1 : 0, $username, $isAdmin ? 1 : 0);
         $form = $handler->webformConfig();
         $back = HandlerNavigation::back($request, $form['listview'] ?? '', $table, $isAdmin);
@@ -164,7 +209,11 @@ final class EditAccountItemController
 
             if ($request->input('reset_totp') === '1') {
                 abort_unless($canReset, 403);
-                (new TotpPf($table, new Login($table)))->removeTotpFromUser($id);
+                if ($handler instanceof Admin) {
+                    abort_unless($handler->resetMfa(), 403);
+                } else {
+                    (new TotpPf($table, new Login($table)))->removeTotpFromUser($id);
+                }
 
                 return redirect($actionUrl)->with('pfa.admin_messages', [Config::lang_f('pTOTP_reset_success', $id)]);
             }
@@ -205,7 +254,7 @@ final class EditAccountItemController
             'heading' => $labels[$form[$new ? 'formtitle_create' : 'formtitle_edit']],
             'labels' => $labels,
             'language' => $language,
-            'submit' => $labels[$new || $table === 'adminpassword' ? $form['create_button'] : 'save'],
+            'submit' => $labels[$new ? $form['create_button'] : 'save'],
             'table' => $table,
             'values' => $values,
         ]);

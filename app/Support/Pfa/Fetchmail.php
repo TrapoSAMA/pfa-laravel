@@ -6,7 +6,7 @@ namespace App\Support\Pfa;
 
 use Illuminate\Database\Query\Builder;
 
-final class Fetchmail extends AutoIdRecord
+final class Fetchmail extends AccountRecord
 {
     protected const TABLE = 'fetchmail';
 

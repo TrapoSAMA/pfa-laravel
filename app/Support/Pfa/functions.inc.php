@@ -769,9 +769,9 @@ function list_domains()
 //
 function list_admins()
 {
-    $handler = new AdminHandler();
+    $handler = new \App\Support\Pfa\Admin();
 
-    $handler->getList('');
+    $handler->getList([]);
 
     return $handler->result();
 }

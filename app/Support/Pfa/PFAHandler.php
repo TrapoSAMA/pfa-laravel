@@ -990,7 +990,7 @@ abstract class PFAHandler
      * @param array $options optional options - for enum/list types
      * @param int $not_in_db (DEPRECATED form: array, can contain the remaining parameters as associated array. Otherwise counts as $not_in_db)
      * @param int $dont_write_to_db (Skip writing to db)
-     * @param string $select - custom SQL expression replacing the column name in SELECT, see e.g. AdminHandler's domain_count definition for example
+     * @param string $select - custom SQL expression replacing the column name in SELECT, see e.g. Admin's domain_count definition for example
      * @param string $extrafrom
      * @param string $linkto e.g. list-virtual.php?domain=%s
      * @return array for $struct

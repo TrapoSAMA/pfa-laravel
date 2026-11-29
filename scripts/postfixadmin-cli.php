@@ -160,9 +160,9 @@ class PostfixAdmin
 
     /**
      * postfixadmin-cli admin view admin@example.com
-     *              - Create AdminHandler.
+     *              - Create Admin.
      *              - and then a CliView object (Shell class)
-     *              - call CliView->view() ... which under the covers uses AdminHandler*
+     *              - call CliView->view() ... which under the covers uses Admin*
      */
     public function dispatch()
     {

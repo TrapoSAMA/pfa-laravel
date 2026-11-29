@@ -15,13 +15,13 @@ namespace App\Support\Pfa;
 class PasswordChangeAttempt
 {
     /**
-     * @param MailboxHandler|AdminHandler $handler - the only two PFAHandler subclasses
-     *        that represent an account with a login/recovery code; any other handler
+     * @param MailboxHandler $handler - the remaining handler
+     *        that uses the legacy recovery flow; any other handler
      *        wouldn't have a meaningful checkPasswordRecoveryCode()/save() flow here.
      * @return array{success: bool, errors: string[]}
      */
     public static function run(
-        MailboxHandler|AdminHandler $handler,
+        MailboxHandler $handler,
         TotpPf $totppf,
         string $username,
         string $code,

@@ -15,7 +15,7 @@ database entities. Once a Handler is created, it automatically works with:
 - CLI via `postfixadmin-cli`
 
 Existing examples include `MailboxHandler`,
-`AliasHandler`, `DomainHandler`, `AdminHandler`.
+`AliasHandler`, `DomainHandler`.
 
 ## Creating a Handler
 
@@ -100,7 +100,7 @@ protected function initStruct()
 | `$options`          | array | Options for `enum`/`list` types                                                                                        |
 | `$not_in_db`        | int | 1 - not in db, 0 - in db. (LEGACY: named array for additional options to this function)                                |
 | `$dont_write_to_db` | int | Do not write field into DB                                                                                             |
-| `$select`           | string | Custom SQL expression replacing the column name in SELECT, see e.g. AdminHandler's domain_count definition for example |
+| `$select`           | string | Custom SQL expression replacing the column name in SELECT, see e.g. Admin's domain_count definition for example |
 | `$extrafrom`        | string | SQL fragment added after FROM (for JOINs)                                                                              |
 | `$linkto`           | string | Make the value a link (`%s` replaced with ID)                                                                          |
 
