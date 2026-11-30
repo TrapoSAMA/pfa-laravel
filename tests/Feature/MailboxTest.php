@@ -60,6 +60,17 @@ final class MailboxTest extends TestCase
             'language_hook' => '',
             'modern_ui' => false,
         ]);
+        $driver = getenv('PFA_TEST_DATABASE');
+        if ($driver !== false) {
+            self::assertContains($driver, ['mysqli', 'pgsql']);
+            $CONF = array_replace($CONF, [
+                'database_type' => $driver,
+                'database_host' => '127.0.0.1',
+                'database_name' => 'postfixadmin',
+                'database_user' => 'postfixadmin',
+                'database_password' => 'fixture-password',
+            ]);
+        }
         app(PostfixAdmin::class)->labels('en');
         ob_start();
         try {

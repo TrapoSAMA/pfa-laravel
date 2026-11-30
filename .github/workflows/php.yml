@@ -38,3 +38,51 @@ jobs:
           cp .env.example .env
           php artisan key:generate --ansi
           php artisan test
+
+  database-integration:
+    name: MySQL and PostgreSQL integration
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: fixture-root-password
+          MYSQL_DATABASE: postfixadmin
+          MYSQL_USER: postfixadmin
+          MYSQL_PASSWORD: fixture-password
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=15
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: postfixadmin
+          POSTGRES_USER: postfixadmin
+          POSTGRES_PASSWORD: fixture-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -h 127.0.0.1 -U postfixadmin -d postfixadmin"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: '8.5'
+          extensions: mbstring, xml, curl, pdo_mysql, pdo_pgsql, pdo_sqlite, zip
+          coverage: none
+      - run: composer install --no-interaction --prefer-dist
+      - run: |
+          cp .env.example .env
+          php artisan key:generate --ansi
+      - name: MySQL schema and mailbox workflow
+        run: PFA_TEST_DATABASE=mysqli php artisan test --filter=test_web_overview_forms_smtp_mfa_and_recovery_use_the_same_mailbox
+      - name: PostgreSQL schema and mailbox workflow
+        if: success() || failure()
+        run: PFA_TEST_DATABASE=pgsql php artisan test --filter=test_web_overview_forms_smtp_mfa_and_recovery_use_the_same_mailbox
