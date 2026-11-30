@@ -219,6 +219,7 @@ final class MailboxTest extends TestCase
         $this->withSession($auth)->post('/edit.php?table=mailbox', ['value' => [
             'local_part' => 'web-create', 'domain' => 'allowed.test', 'quota' => '10',
             'password' => $password, 'password2' => $password,
+            'welcome_mail' => '0',
         ]])->assertRedirect();
         self::assertNotNull($mailboxes->find($newAddress));
         $this->post('/editactive.php', ['table' => 'mailbox', 'id' => $newAddress, 'active' => '1'])->assertRedirect();
