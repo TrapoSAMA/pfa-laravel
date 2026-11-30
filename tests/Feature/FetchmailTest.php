@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Support\Pfa\AccountField;
 use App\Support\Pfa\Fetchmail;
 use App\Support\PostfixAdmin;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
@@ -137,7 +138,7 @@ final class FetchmailTest extends TestCase
         global $CONF;
         db_connect()->exec("ALTER TABLE test_fetch_rules ADD COLUMN x_note VARCHAR(255) NOT NULL DEFAULT ''");
         $CONF['fetchmail_struct_hook'] = static function (array $fields): array {
-            $fields['x_note'] = \PFAHandler::pacol(1, 1, 1, 'text', '', '', 'hook default');
+            $fields['x_note'] = AccountField::define(1, 1, 1, 'text', '', '', 'hook default');
             $fields['x_note']['label'] = 'Job note';
 
             return $fields;

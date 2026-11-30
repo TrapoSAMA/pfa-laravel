@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Support\Pfa\AccountField;
 use App\Support\Pfa\Dkim;
 use App\Support\Pfa\Dkimsigning;
 use App\Support\PostfixAdmin;
@@ -112,7 +113,7 @@ final class DkimKeysTest extends TestCase
         global $CONF;
         db_connect()->exec("ALTER TABLE test_domain_keys ADD COLUMN x_note VARCHAR(255) NOT NULL DEFAULT ''");
         $CONF['dkim_struct_hook'] = static function (array $fields): array {
-            $fields['x_note'] = \PFAHandler::pacol(1, 1, 1, 'text', '', '', 'hook default');
+            $fields['x_note'] = AccountField::define(1, 1, 1, 'text', '', '', 'hook default');
             $fields['x_note']['label'] = 'Custom note';
 
             return $fields;
@@ -212,7 +213,7 @@ final class DkimKeysTest extends TestCase
         [$first, $second, $outside] = $this->signingFixtures();
         db_connect()->exec("ALTER TABLE test_dkim_signing ADD COLUMN x_note VARCHAR(255) NOT NULL DEFAULT ''");
         $CONF['dkim_signing_struct_hook'] = static function (array $fields): array {
-            $fields['x_note'] = \PFAHandler::pacol(1, 1, 1, 'text', '', '', 'hook default');
+            $fields['x_note'] = AccountField::define(1, 1, 1, 'text', '', '', 'hook default');
             $fields['x_note']['label'] = 'Rule note';
 
             return $fields;

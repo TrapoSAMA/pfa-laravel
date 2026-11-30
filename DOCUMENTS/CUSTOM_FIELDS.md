@@ -108,9 +108,9 @@ function my_language_hook($PALANG, $language) {
 still renders (PostfixAdmin shows the key as-is when it isn't found), but the
 language hook is the clean, translatable way and keeps you consistent with core.)
 
-The full `pacol()` parameter list (allow_editing, display_in_form,
+The full `AccountField::define()` parameter list (allow_editing, display_in_form,
 display_in_list, type, PALANG_label, PALANG_desc, default, options, and the
-rest) is over in [HANDLER_CLASSES.md](HANDLER_CLASSES.md#field-definition-parameters).
+rest) is over in [ACCOUNT_FIELDS.md](ACCOUNT_FIELDS.md#field-definition-parameters).
 
 The same trick works for tweaking or hiding existing fields, for example
 `$struct['transport']['display_in_form'] = 0;`.

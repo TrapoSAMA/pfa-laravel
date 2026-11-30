@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Support\Pfa\AccountField;
 use App\Support\Pfa\Config;
 use App\Support\Pfa\Login;
 use App\Support\Pfa\Mailbox;
@@ -102,7 +103,7 @@ final class MailboxTest extends TestCase
         $input = ['password' => $password, 'password2' => $password, 'name' => 'New mailbox', 'quota' => 24, 'welcome_mail' => 0, 'x_backend' => 'fixture'];
         db_connect()->exec("ALTER TABLE test_managed_mailboxes ADD COLUMN x_backend VARCHAR(255) NOT NULL DEFAULT ''");
         $CONF['mailbox_struct_hook'] = static function (array $fields): array {
-            $fields['x_backend'] = \PFAHandler::pacol(1, 1, 1, 'text', 'mailbox', '');
+            $fields['x_backend'] = AccountField::define(1, 1, 1, 'text', 'mailbox', '');
 
             return $fields;
         };

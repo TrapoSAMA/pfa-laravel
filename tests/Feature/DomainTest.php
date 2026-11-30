@@ -87,35 +87,24 @@ final class DomainTest extends TestCase
         parent::tearDown();
     }
 
-    public function test_legacy_field_builder_and_domain_creation_script_remain_compatible(): void
+    public function test_domain_field_hook_and_creation_script_work_without_legacy_builder(): void
     {
         global $CONF;
         $path = $this->database.'.hook';
         db_connect()->exec("ALTER TABLE test_managed_domains ADD COLUMN x_backend VARCHAR(255) NOT NULL DEFAULT ''");
         $CONF['domain_struct_hook'] = static function (array $fields): array {
-            $fields['x_backend'] = \PFAHandler::pacol(1, 1, 1, 'text', 'domain', '');
+            $fields['x_backend'] = AccountField::define(1, 1, 1, 'text', 'domain', '');
 
             return $fields;
         };
         $CONF['domain_postcreation_script'] = 'printf %s > '.escapeshellarg($path);
         app(PostfixAdmin::class)->labels('en');
 
-        $modern = AccountField::define(1, 1, 0, 'text', 'domain', '', not_in_db: 1, dont_write_to_db: 1);
-        self::assertSame($modern, \PFAHandler::pacol(1, 1, 0, 'text', 'domain', '', not_in_db: 1, dont_write_to_db: 1));
-        self::assertSame($modern, \App\Support\Pfa\PFAHandler::pacol(1, 1, 0, 'text', 'domain', '', not_in_db: 1, dont_write_to_db: 1));
-        self::assertFalse(method_exists(\PFAHandler::class, 'save'));
-        $warnings = [];
-        set_error_handler(static function (int $level, string $message) use (&$warnings): bool {
-            $warnings[] = [$level, $message];
-
-            return true;
-        }, E_USER_DEPRECATED);
-        try {
-            self::assertSame($modern, \PFAHandler::pacol(1, 1, 0, 'text', 'domain', '', '', [], ['not_in_db' => 1, 'dont_write_to_db' => 1]));
-        } finally {
-            restore_error_handler();
-        }
-        self::assertSame([[E_USER_DEPRECATED, 'PFAHandler::pacol() - passing mutiopt as an array is deprecated, please use the remaining parameters']], $warnings);
+        self::assertFalse(class_exists('PFAHandler'));
+        self::assertFalse(class_exists('App\\Support\\Pfa\\PFAHandler'));
+        $field = AccountField::define(1, 1, 0, 'text', 'domain', '', not_in_db: 1, dont_write_to_db: 1);
+        self::assertSame(1, $field['not_in_db']);
+        self::assertSame(1, $field['dont_write_to_db']);
 
         try {
             $domain = new Domain(1, 'global-admin');

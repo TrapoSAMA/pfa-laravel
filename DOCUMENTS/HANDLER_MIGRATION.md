@@ -78,13 +78,12 @@ Administrator management shares AccountRecord with DKIM and Fetchmail and is
 used during setup, recovery and MFA reset. Vacation is complete on main. Its web,
 XML-RPC and expiration flows share one operation. TOTP exception management is
 also complete on main. Domains, address aliases, and mailboxes are complete
-on main. All concrete handlers have been migrated. The review of PFAHandler.php
-and shared compatibility helpers is a separate follow-up.
+on main. All concrete handlers have been migrated.
 
 AccountField::define() is the public field definition API. The old stateful
-base class has been removed. A compatibility adapter still accepts
-PFAHandler::pacol() calls from existing configuration hooks.
+base class and the transitional field adapter have been removed. See the
+[field hook upgrade instructions](ACCOUNT_FIELDS.md#upgrading-configuration-hooks).
 
 The pilot is complete. The web form and CLI call Domain::create() directly.
 The domain and its default aliases commit together before the configured script runs.
-Domain edits, status changes and removal also use explicit operations from their web and CLI entry points. Domain lookup, listing, CSV, and pagination now return results directly. Address alias lookups, list, CSV, and pagination now return results directly as well. Address alias writes now use create(), update(), and remove() from web, CLI, XML-RPC and mailbox synchronization. DKIM keys, signing rules, and Fetchmail now share explicit read and write operations. Administrator and TOTP exception reads and writes are explicit in the web and CLI. Mailbox lookup, listings, CSV and selectors now use explicit queries in the local checkout. Mailbox creation, updates (including status), and removal also use explicit operations from web and CLI. Interactive CLI uses the shared target and field validation. Quota limits, alias synchronization, dependent record cleanup, and configured side effects remain part of these operations. The final block is complete in the local checkout. AccountRecord now shares field definitions, validation, queries, and the operation contracts. The web and CLI call those operations directly, including domain aliases via DomainAliasCli. Existing configuration hooks still have their configured entry points, including the transitional PFAHandler::pacol() adapter.
+Domain edits, status changes and removal also use explicit operations from their web and CLI entry points. Domain lookup, listing, CSV, and pagination now return results directly. Address alias lookups, list, CSV, and pagination now return results directly as well. Address alias writes now use create(), update(), and remove() from web, CLI, XML-RPC and mailbox synchronization. DKIM keys, signing rules, and Fetchmail now share explicit read and write operations. Administrator and TOTP exception reads and writes are explicit in the web and CLI. Mailbox lookup, listings, CSV and selectors now use explicit queries in the local checkout. Mailbox creation, updates (including status), and removal also use explicit operations from web and CLI. Interactive CLI uses the shared target and field validation. Quota limits, alias synchronization, dependent record cleanup, and configured side effects remain part of these operations. The final block is complete in the local checkout. AccountRecord now shares field definitions, validation, queries, and the operation contracts. The web and CLI call those operations directly, including domain aliases via DomainAliasCli. Existing field and script hook configuration keys are preserved.

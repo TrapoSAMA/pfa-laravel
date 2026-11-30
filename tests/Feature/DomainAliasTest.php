@@ -6,6 +6,7 @@ namespace Tests\Feature;
 
 use App\Support\DomainAliasCli;
 use App\Support\DomainAliases;
+use App\Support\Pfa\AccountField;
 use App\Support\PostfixAdmin;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
@@ -231,9 +232,9 @@ final class DomainAliasTest extends TestCase
         db_execute('INSERT INTO test_alias_extra (source_name, note) VALUES (?, ?)', ['source.test', 'joined note'], true);
         $CONF['alias_domain_struct_hook'] = static function (array $fields): array {
             $fields['description']['label'] = 'Custom description';
-            $fields['x_note'] = \PFAHandler::pacol(1, 1, 1, 'text', 'Custom note', '', 'hook default');
-            $fields['x_enabled'] = \PFAHandler::pacol(1, 1, 1, 'bool', 'Custom enabled', '', 1);
-            $fields['x_computed'] = \PFAHandler::pacol(0, 0, 1, 'vtxt', 'Computed', '', dont_write_to_db: 1, select: 'test_alias_extra.note AS x_computed',
+            $fields['x_note'] = AccountField::define(1, 1, 1, 'text', 'Custom note', '', 'hook default');
+            $fields['x_enabled'] = AccountField::define(1, 1, 1, 'bool', 'Custom enabled', '', 1);
+            $fields['x_computed'] = AccountField::define(0, 0, 1, 'vtxt', 'Computed', '', dont_write_to_db: 1, select: 'test_alias_extra.note AS x_computed',
                 extrafrom: 'LEFT JOIN test_alias_extra ON test_alias_extra.source_name = test_domain_redirect.alias_domain');
             $fields['x_note']['label'] = 'Custom note';
             $fields['x_enabled']['label'] = 'Custom enabled';

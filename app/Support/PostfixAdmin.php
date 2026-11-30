@@ -32,8 +32,6 @@ final class PostfixAdmin
         // The unchanged procedural helpers use these original class names.
         foreach ([
             Config::class => Pfa\Config::class,
-            Pfa\PFAHandler::class => Pfa\LegacyAccountField::class,
-            'PFAHandler' => Pfa\LegacyAccountField::class,
             'Exec' => Pfa\Exec::class,
             'Languages' => Pfa\Languages::class,
         ] as $legacy => $local) {

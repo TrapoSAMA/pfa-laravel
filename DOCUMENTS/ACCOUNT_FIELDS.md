@@ -1,6 +1,6 @@
 # Account field definitions
 
-Use the shared AccountField::define() API from configuration hooks to define
+Use the shared `AccountField::define()` API from configuration hooks to define
 fields for forms, listings, and exports. See [custom field hooks](CUSTOM_FIELDS.md)
 for an example. The application registers its account operations explicitly
 and keeps permissions and writes in those shared operations.
@@ -16,8 +16,8 @@ and keeps permissions and writes in those shared operations.
 | `$PALANG_label`     | string | Language key for the field label                                                                                       |
 | `$PALANG_desc`      | string | Language key for the help/description text                                                                             |
 | `$default`          | mixed | Default value                                                                                                          |
-| `$options`          | array | Options for `enum`/`list` types                                                                                        |
-| `$not_in_db`        | int | 1 - not in db, 0 - in db. (LEGACY: named array for additional options to this function)                                |
+| `$options`          | array | Allowed values for enumerated fields or metadata for the form control                                                                                        |
+| `$not_in_db`        | int or bool | Set to 1 or true for a field without a backing database column                                |
 | `$dont_write_to_db` | int | Do not write field into DB                                                                                             |
 | `$select`           | string | Custom SQL expression replacing the column name in SELECT, see e.g. Admin's domain_count definition for example |
 | `$extrafrom`        | string | SQL fragment added after FROM (for JOINs)                                                                              |
@@ -43,11 +43,25 @@ and keeps permissions and writes in those shared operations.
 | `quot` | Quota display |
 | `totp` | Read-only TOTP action in account edit forms; the operation returns a boolean and the template renders it |
 
-## Compatibility
+## Upgrading configuration hooks
 
-Existing configuration calls to PFAHandler::pacol() are accepted during the
-transition. Replace them with App\Support\Pfa\AccountField::define() using the
-same arguments. The compatibility adapter provides only the field definition
-function. Extensions that subclassed the old base class must move to
-operations of their own. Existing script hooks and field hook keys continue
-to be supported.
+Before upgrading, search your installation configuration, including
+`pfa-config/config.local.php` and any PHP files it includes, for `PFAHandler`
+and `pacol`. Replace calls to the removed field builder with
+`\App\Support\Pfa\AccountField::define()`.
+
+If a hook passed its field flags as an array immediately after `$options`,
+move those entries to named arguments.
+
+```php
+$struct['x_note'] = \App\Support\Pfa\AccountField::define(
+    1, 1, 0, 'text', 'Note', '',
+    not_in_db: 1,
+    dont_write_to_db: 1,
+);
+```
+
+If the upgrade reuses an existing Composer vendor directory, regenerate its
+autoload map with `composer dump-autoload -o`. Then check that each custom
+field still displays and saves according to its flags.
+Field and script hook configuration keys are unchanged.
