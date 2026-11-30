@@ -6,7 +6,6 @@ namespace App\Support\Pfa;
 
 use App\Support\PostfixAdminDatabase;
 use Illuminate\Database\Query\Builder;
-use Illuminate\Database\QueryException;
 use InvalidArgumentException;
 
 /**
@@ -14,7 +13,7 @@ use InvalidArgumentException;
  * Web callers authenticate the actor and enforce required_role. An empty actor
  * is reserved for trusted local console commands.
  */
-abstract class AccountRecord
+abstract class AccountRecord implements AccountRead, AccountWrite
 {
     protected const TABLE = '';
 
@@ -65,24 +64,8 @@ abstract class AccountRecord
     /** @var list<string> */
     public array $taskNames = ['Help', 'Add', 'Update', 'Delete', 'View', 'Scheme'];
 
-    /** @var array<array-key, string> */
-    public array $errormsg = [];
-
-    /** @var array<array-key, string> */
-    public array $infomsg = [];
-
     /** @var list<string> */
     protected array $domains;
-
-    /** @var array<string, mixed> */
-    private array $values = [];
-
-    /** @var array<array-key, mixed> */
-    private array $result = [];
-
-    protected int|string|null $id = null;
-
-    private bool $validated = false;
 
     /** @var array<string, array<string, mixed>> */
     protected array $fields;
@@ -117,34 +100,6 @@ abstract class AccountRecord
 
     abstract protected function scope(): Builder;
 
-    /**
-     * @param  array<string, mixed>  $row
-     * @return array{string, string}
-     */
-    abstract protected function deleteAudit(array $row): array;
-
-    /** @param array<string, mixed> $values */
-    abstract protected function validateScope(array &$values): void;
-
-    protected function beforeDelete(int|string $id): bool
-    {
-        return true;
-    }
-
-    protected function afterDelete(int|string $id): void {}
-
-    /** @param array<string, mixed> $values */
-    protected function beforeSave(array &$values): bool
-    {
-        return true;
-    }
-
-    /** @param array<string, mixed> $values */
-    protected function afterSave(array $values): void {}
-
-    /** @param array<string, mixed> $input */
-    protected function prepareInput(array $input): void {}
-
     protected function authorized(): bool
     {
         return true;
@@ -157,31 +112,6 @@ abstract class AccountRecord
         return is_int($numeric) && $numeric > 0 ? $numeric : null;
     }
 
-    protected function validNewId(): bool
-    {
-        if ($this->id === null) {
-            return true;
-        }
-
-        $this->errormsg[static::ID_FIELD] = $this->scope()->where(static::ID_FIELD, $this->id)->exists()
-            ? Config::lang(static::ALREADY_EXISTS)
-            : 'auto_increment value, you must pass an empty string!';
-
-        return false;
-    }
-
-    /** @param array<string, mixed> $values */
-    protected function saveAuditDomain(array $values): string
-    {
-        return '';
-    }
-
-    /** @param array<string, mixed> $row */
-    protected function deletionLabel(array $row): string
-    {
-        return $this->label();
-    }
-
     /** @return array<string, scalar|list<string>> */
     public function webformConfig(): array
     {
@@ -191,7 +121,6 @@ abstract class AccountRecord
             'create_button' => static::CREATE_BUTTON,
             'required_role' => static::GLOBAL_ROLE_SETTING === null || Config::bool(static::GLOBAL_ROLE_SETTING) ? 'admin' : 'global-admin',
             'listview' => 'list.php?table='.static::MODULE,
-            'early_init' => 0,
             'prefill' => static::PREFILL,
         ];
     }
@@ -220,51 +149,44 @@ abstract class AccountRecord
         return static::ID_FIELD;
     }
 
-    /** @return array<array-key, mixed> */
-    public function result(): array
+    /** @return array{record: array<string, mixed>|null, errors: array<array-key, string>} */
+    public function formLookup(string $id): array
     {
-        return $this->result;
+        $record = $this->find($id);
+
+        return ['record' => $record, 'errors' => $record === null ? [static::ID_FIELD => $this->notFoundMessage()] : []];
     }
 
-    public function init(string $id): bool
+    /** @return array<array-key, string> */
+    public function writeTargetErrors(string $id): array
     {
-        $this->validated = false;
-        $this->errormsg = $this->infomsg = $this->result = [];
-        $this->id = $this->initialId($id);
-        if (! $this->authorized()) {
-            $this->errormsg[] = Config::lang_f('edit_not_allowed', $id);
-
-            return false;
-        }
-        if ($this->new) {
-            if (static::ID_FIELD === 'id' && $id !== '' && $this->id === null) {
-                $this->errormsg['id'] = 'auto_increment value, you must pass an empty string!';
-
-                return false;
+        if (! $this->new) {
+            $lookup = $this->formLookup($id);
+            if ($lookup['record'] !== null && empty($lookup['record']['_can_edit'])) {
+                return [Config::lang_f('edit_not_allowed', $id)];
             }
 
-            return $this->validNewId();
-        }
-        if ($this->view()) {
-            return true;
+            return $lookup['errors'];
         }
 
-        $this->errormsg[static::ID_FIELD] = Config::lang(static::DOES_NOT_EXIST);
+        return $this->find($id) === null ? [] : [static::ID_FIELD => Config::lang(static::ALREADY_EXISTS)];
+    }
 
-        return false;
+    /**
+     * @param  array<string, mixed>  $input
+     * @return array<array-key, string>
+     */
+    public function writeInputErrors(string $id, array $input): array
+    {
+        $errors = [];
+        $this->validateFields($input, $errors);
+
+        return $errors;
     }
 
     final public function notFoundMessage(): string
     {
         return Config::lang(static::DOES_NOT_EXIST);
-    }
-
-    public function view(): bool
-    {
-        $record = $this->id === null ? null : $this->findRecord($this->id);
-        $this->result = $record ?? [];
-
-        return $record !== null;
     }
 
     /** @return array<string, mixed>|null */
@@ -276,24 +198,6 @@ abstract class AccountRecord
         $record = $query->first();
 
         return $record === null ? null : $this->displayRow((array) $record, $dates);
-    }
-
-    /** @param array<string, mixed> $values */
-    public function set(array $values): bool
-    {
-        $this->validated = false;
-        $this->values = [];
-        if (! $this->new && empty($this->result['_can_edit'])) {
-            $this->errormsg[] = Config::lang_f('edit_not_allowed', $this->label());
-
-            return false;
-        }
-
-        $this->prepareInput($values);
-        $this->values = $this->validateFields($values, $this->errormsg);
-        $this->validateScope($this->values);
-
-        return $this->validated = $this->errormsg === [];
     }
 
     /**
@@ -361,113 +265,6 @@ abstract class AccountRecord
         }
 
         return $validated;
-    }
-
-    public function save(): bool
-    {
-        if (! $this->validated || ! $this->authorized()) {
-            return false;
-        }
-
-        $connection = $this->database->connection();
-        $timestamp = $connection->raw('CURRENT_TIMESTAMP');
-        try {
-            $saved = $connection->transaction(function () use ($timestamp): bool {
-                if (! $this->new && ($this->id === null || ! $this->lockKey() || ! $this->view() || empty($this->result['_can_edit']))) {
-                    return false;
-                }
-
-                $values = $this->values;
-                if (! $this->beforeSave($values)) {
-                    return false;
-                }
-                if ($this->new) {
-                    if ($this->id !== null) {
-                        $values[static::ID_FIELD] = $this->id;
-                    }
-                    if (! $this->database->table(static::TABLE)->insert(array_replace($values, ['created' => $timestamp, 'modified' => $timestamp]))) {
-                        return false;
-                    }
-                    $this->afterSave($values);
-
-                    return true;
-                }
-
-                $this->scope()->where(static::ID_FIELD, $this->id)->update(array_replace($values, ['modified' => $timestamp]));
-                $this->afterSave($values);
-
-                return true;
-            }, 3);
-        } catch (QueryException $error) {
-            self::logDatabaseError($error);
-            $saved = false;
-        }
-        $this->validated = false;
-        if (! $saved) {
-            $this->errormsg[] = $this->saveMessage(false);
-
-            return false;
-        }
-
-        db_log($this->saveAuditDomain($this->values), $this->new ? static::CREATE_ACTION : static::EDIT_ACTION, (string) $this->id, $this->auditActor());
-        $this->infomsg['success'] = $this->saveMessage(true);
-
-        return true;
-    }
-
-    public function delete(): bool
-    {
-        if ($this->id === null || ! $this->authorized()) {
-            return false;
-        }
-
-        try {
-            $deleted = $this->database->connection()->transaction(function (): ?array {
-                if ($this->id === null || ! $this->lockKey() || ! $this->view() || empty($this->result['_can_delete'])) {
-                    return null;
-                }
-
-                $id = $this->id;
-                if (! $this->beforeDelete($id)) {
-                    return null;
-                }
-                if ($this->scope()->where(static::ID_FIELD, $id)->delete() !== 1) {
-                    throw new \RuntimeException('Unable to delete the locked account record.');
-                }
-                $this->afterDelete($id);
-
-                return $this->result;
-            }, 3);
-        } catch (QueryException $error) {
-            self::logDatabaseError($error);
-            $this->errormsg[] = $this->saveMessage(false);
-
-            return false;
-        }
-        if ($deleted === null) {
-            if ($this->errormsg === []) {
-                $this->errormsg[] = Config::lang(static::DOES_NOT_EXIST);
-            }
-
-            return false;
-        }
-
-        [$domain, $data] = $this->deleteAudit($deleted);
-        db_log($domain, static::DELETE_ACTION, $data, $this->auditActor());
-        $this->infomsg[] = Config::lang_f('pDelete_delete_success', $this->deletionLabel($deleted));
-
-        return true;
-    }
-
-    /**
-     * @param  array<array-key, scalar>  $search
-     * @param  array<array-key, string>  $modes
-     */
-    public function getList(array $search, array $modes = [], int $limit = -1, int $offset = -1): bool
-    {
-        $this->result = $this->records($search, $modes, $limit, $offset);
-
-        return true;
     }
 
     /**
@@ -543,16 +340,6 @@ abstract class AccountRecord
      * @param  array<array-key, string>  $modes
      * @return list<string>
      */
-    public function getPagebrowser(array $search, array $modes): array
-    {
-        return $this->recordPages($search, $modes);
-    }
-
-    /**
-     * @param  array<array-key, scalar>  $search
-     * @param  array<array-key, string>  $modes
-     * @return list<string>
-     */
     protected function recordPages(array $search, array $modes): array
     {
         $query = $this->filtered($search, $modes)->reorder();
@@ -617,31 +404,5 @@ abstract class AccountRecord
 
         /** @var array<string, array{not_in_db: int, display_in_list: int, display_in_form: int, extrafrom: string, select: string}> $fields */
         return $this->database->projectFields(static::TABLE, static::COLUMNS, $this->scope(), $fields);
-    }
-
-    private function lockKey(): bool
-    {
-        return $this->scope()->where(static::ID_FIELD, $this->id)->lockForUpdate()->first([static::ID_FIELD]) !== null;
-    }
-
-    private function label(): string
-    {
-        return is_string($this->result[static::LABEL_FIELD] ?? null) ? $this->result[static::LABEL_FIELD] : (string) $this->id;
-    }
-
-    protected function saveMessage(bool $success): string
-    {
-        return Config::lang($success ? static::SAVE_SUCCESS : static::SAVE_ERROR);
-    }
-
-    private function auditActor(): ?string
-    {
-        return $this->actor === '' ? null : $this->actor;
-    }
-
-    private static function logDatabaseError(QueryException $error): void
-    {
-        // QueryException includes SQL bindings, which can contain credentials.
-        error_log(static::MODULE.' database operation failed. SQLSTATE: '.$error->getCode());
     }
 }

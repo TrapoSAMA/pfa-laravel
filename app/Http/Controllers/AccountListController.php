@@ -6,15 +6,15 @@ namespace App\Http\Controllers;
 
 use App\Support\DomainAliases;
 use App\Support\ListCsv;
-use App\Support\Pfa\AccountRead;
 use App\Support\Pfa\Domain;
+use App\Support\Pfa\DomainDnsStatus;
+use App\Support\Pfa\Languages;
 use App\Support\PostfixAdmin;
 use Config;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 use InvalidArgumentException;
-use App\Support\Pfa\Languages;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 final class AccountListController
@@ -74,8 +74,7 @@ final class AccountListController
             }
 
             $domains = $handler === null ? list_domains_for_admin($selected) : [];
-            $fields = $handler === null ? $domainAliases->listFields($domains) : array_filter($handler->getStruct(), static fn (array $field): bool =>
-                $field['display_in_list'] && trim($field['label']) !== '' && $field['type'] !== 'pass');
+            $fields = $handler === null ? $domainAliases->listFields($domains) : array_filter($handler->getStruct(), static fn (array $field): bool => $field['display_in_list'] && trim($field['label']) !== '' && $field['type'] !== 'pass');
             try {
                 $query = $handler === null ? $domainAliases->filteredList($domains, $search, $modes) : null;
             } catch (InvalidArgumentException) {
@@ -88,12 +87,7 @@ final class AccountListController
                 }
 
                 try {
-                    if ($handler instanceof AccountRead) {
-                        $rows = $handler->search($search, $modes);
-                    } else {
-                        $handler->getList($search, $modes);
-                        $rows = $handler->result();
-                    }
+                    $rows = $handler->search($search, $modes);
                 } catch (InvalidArgumentException) {
                     abort(400);
                 }
@@ -104,20 +98,15 @@ final class AccountListController
 
             $size = max(1, (int) Config::read('page_size'));
             try {
-                $pages = $query !== null ? $domainAliases->listPages($query) : ($handler instanceof AccountRead ? $handler->pages($search, $modes) : $handler->getPagebrowser($search, $modes));
+                $pages = $query !== null ? $domainAliases->listPages($query) : $handler->pages($search, $modes);
             } catch (InvalidArgumentException) {
                 abort(400);
             }
             $requestedOffset = filter_var($request->query('limit', 0), FILTER_VALIDATE_INT);
             $offset = min(max(0, count($pages) - 1), intdiv(max(0, $requestedOffset ?: 0), $size)) * $size;
-            if ($query !== null) {
-                $rows = $domainAliases->listRows($query->limit($size)->offset($offset), $fields);
-            } elseif ($handler instanceof AccountRead) {
-                $rows = $handler->search($search, $modes, $size, $offset);
-            } else {
-                $handler->getList($search, $modes, $size, $offset);
-                $rows = $handler->result();
-            }
+            $rows = $query !== null
+                ? $domainAliases->listRows($query->limit($size)->offset($offset), $fields)
+                : $handler->search($search, $modes, $size, $offset);
             $params = ['table' => $table, 'search' => $search, 'searchmode' => $modes];
             if ($admins !== []) {
                 $params['username'] = $selected;
@@ -127,10 +116,10 @@ final class AccountListController
                 'can_create' => true,
                 'show_simple_search' => true,
             ];
-            $createLabel = !empty($messages['can_create']) && isset($config['create_button'])
+            $createLabel = ! empty($messages['can_create']) && isset($config['create_button'])
                 ? ($labels[$config['create_button']] ?? null)
                 : null;
-            $dns = $table === 'domain' && \App\Support\Pfa\DomainDnsStatus::configuredMode() > 0;
+            $dns = $table === 'domain' && DomainDnsStatus::configuredMode() > 0;
 
             return view('postfixadmin.account-list', [
                 'admins' => $admins,

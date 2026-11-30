@@ -86,16 +86,13 @@ final class FetchmailTest extends TestCase
             'mailbox' => self::OTHER, 'src_server' => 'not a hostname', 'src_user' => '',
             'src_password' => '', 'poll_time' => '0', 'protocol' => 'unsupported', 'src_auth' => 'unsupported',
         ] as $field => $bad) {
-            self::assertTrue($new->init(''));
-            self::assertFalse($new->set([$field => $bad] + $values));
-            self::assertArrayHasKey($field, $new->errormsg);
-            self::assertFalse($new->save());
+            $result = $new->create('', [$field => $bad] + $values);
+            self::assertFalse($result['saved']);
+            self::assertArrayHasKey($field, $result['errors']);
         }
         self::assertSame([], db_query_all('SELECT id FROM test_fetch_rules'));
 
-        self::assertTrue($new->init(''));
-        self::assertTrue($new->set($values + ['domain' => 'outside.test', 'mda' => 'ignored']));
-        self::assertTrue($new->save());
+        self::assertTrue($new->create('', $values + ['domain' => 'outside.test', 'mda' => 'ignored'])['saved']);
         $row = db_query_one('SELECT * FROM test_fetch_rules');
         $id = (string) $row['id'];
         self::assertSame('allowed.test', $row['domain']);
@@ -103,20 +100,14 @@ final class FetchmailTest extends TestCase
         self::assertSame('', $row['mda']);
 
         $job = new Fetchmail(0, 'scoped-admin');
-        self::assertTrue($job->init($id));
-        self::assertArrayNotHasKey('src_password', $job->result());
-        self::assertTrue($job->set(['src_folder' => 'INBOX']));
-        self::assertTrue($job->save());
-        self::assertTrue($job->init($id));
-        self::assertTrue($job->set(['src_password' => '', 'poll_time' => '12']));
-        self::assertTrue($job->save());
+        self::assertArrayNotHasKey('src_password', $job->find($id));
+        self::assertTrue($job->update($id, ['src_folder' => 'INBOX'])['saved']);
+        self::assertTrue($job->update($id, ['src_password' => '', 'poll_time' => '12'])['saved']);
         self::assertSame($row['src_password'], db_query_one('SELECT src_password FROM test_fetch_rules')['src_password']);
 
-        self::assertTrue($job->init($id));
-        self::assertTrue($job->set(['src_password' => 'new fixture secret']));
-        self::assertTrue($job->save());
+        self::assertTrue($job->update($id, ['src_password' => 'new fixture secret'])['saved']);
         self::assertSame(base64_encode('new fixture secret'), db_query_one('SELECT src_password FROM test_fetch_rules')['src_password']);
-        self::assertTrue($job->delete());
+        self::assertTrue($job->remove($id)['saved']);
         self::assertSame([], db_query_all('SELECT id FROM test_fetch_rules'));
         $audit = db_query_all('SELECT action, data FROM test_log');
         self::assertCount(5, $audit);
@@ -152,9 +143,7 @@ final class FetchmailTest extends TestCase
             return $fields;
         };
         $outside = new Fetchmail(1);
-        self::assertTrue($outside->init(''));
-        self::assertTrue($outside->set(['mailbox' => self::OTHER, 'src_user' => 'Outside source'] + $this->formValues()));
-        self::assertTrue($outside->save());
+        self::assertTrue($outside->create('', ['mailbox' => self::OTHER, 'src_user' => 'Outside source'] + $this->formValues())['saved']);
 
         $this->withSession(['pfa.admin.username' => 'scoped-admin', 'pfa.language' => 'en', 'pfa.virtual.domain' => 'allowed.test']);
         $form = '/edit.php?table=fetchmail';

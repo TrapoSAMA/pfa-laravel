@@ -13,7 +13,7 @@ use InvalidArgumentException;
 use LogicException;
 use RuntimeException;
 
-final class Domain extends AccountRecord implements AccountRead, AccountWrite
+final class Domain extends AccountRecord
 {
     protected const TABLE = 'domain';
 
@@ -48,8 +48,6 @@ final class Domain extends AccountRecord implements AccountRead, AccountWrite
     protected const EDIT_ACTION = 'edit_domain';
 
     protected const DELETE_ACTION = 'delete_domain';
-
-    private bool $defaultAliases = false;
 
     protected function recordFields(): array
     {
@@ -234,21 +232,18 @@ final class Domain extends AccountRecord implements AccountRead, AccountWrite
         return strtolower($id);
     }
 
-    protected function validNewId(): bool
+    public function writeTargetErrors(string $id): array
     {
+        if (! $this->new) {
+            return parent::writeTargetErrors($id);
+        }
+        $domain = $this->initialId($id);
         if (! $this->canManage()) {
-            $this->errormsg[] = Config::lang_f('edit_not_allowed', (string) $this->id);
-
-            return false;
+            return [Config::lang_f('edit_not_allowed', $domain)];
         }
+        $error = $this->newIdError($domain);
 
-        $id = (string) $this->id;
-        $error = $this->newIdError($id);
-        if ($error !== '') {
-            $this->errormsg['domain'] = $error;
-        }
-
-        return $error === '';
+        return $error === '' ? [] : ['domain' => $error];
     }
 
     private function newIdError(string $id): string
@@ -269,15 +264,11 @@ final class Domain extends AccountRecord implements AccountRead, AccountWrite
     public function create(string $name, array $input): array
     {
         $domain = $this->initialId($name);
-        if (! $this->new || ! $this->canManage()) {
-            return ['saved' => false, 'errors' => [Config::lang_f('edit_not_allowed', $domain)], 'messages' => []];
-        }
-        $error = $this->newIdError($domain);
-        if ($error !== '') {
-            return ['saved' => false, 'errors' => ['domain' => $error], 'messages' => []];
+        $errors = $this->new ? $this->writeTargetErrors($name) : [Config::lang_f('edit_not_allowed', $domain)];
+        if ($errors !== []) {
+            return ['saved' => false, 'errors' => $errors, 'messages' => []];
         }
 
-        $errors = [];
         $values = $this->validateFields($input, $errors);
         $this->validateExpiry($values, $errors);
         if ($errors !== []) {
@@ -311,17 +302,6 @@ final class Domain extends AccountRecord implements AccountRead, AccountWrite
         return $this->afterWrite($domain, self::CREATE_ACTION, 'domain_postcreation_script', 'domain_postcreate_failed', 'pAdminCreate_domain_result_success');
     }
 
-    protected function prepareInput(array $input): void
-    {
-        $this->defaultAliases = false;
-        if (! $this->canManage()) {
-            $this->errormsg[] = Config::lang_f('edit_not_allowed', (string) $this->id);
-
-            return;
-        }
-        $this->defaultAliases = $this->new !== 0 && $this->wantsDefaultAliases($input);
-    }
-
     /** @param array<string, mixed> $input */
     private function wantsDefaultAliases(array $input): bool
     {
@@ -331,11 +311,6 @@ final class Domain extends AccountRecord implements AccountRead, AccountWrite
         }
 
         return ! empty($field['editable']) ? ! empty($input['default_aliases'] ?? $field['default']) : ! empty($field['default']);
-    }
-
-    protected function validateScope(array &$values): void
-    {
-        $this->validateExpiry($values, $this->errormsg);
     }
 
     /** @param array<string, mixed> $values
@@ -354,20 +329,6 @@ final class Domain extends AccountRecord implements AccountRead, AccountWrite
         }
     }
 
-    protected function beforeSave(array &$values): bool
-    {
-        return $this->id !== null && $this->id !== '' && $this->canManage();
-    }
-
-    protected function afterSave(array $values): void
-    {
-        if (! $this->new || ! $this->defaultAliases) {
-            return;
-        }
-
-        $this->insertDefaultAliases((string) $this->id);
-    }
-
     private function insertDefaultAliases(string $domain): void
     {
         $timestamp = $this->database->connection()->raw('CURRENT_TIMESTAMP');
@@ -380,53 +341,6 @@ final class Domain extends AccountRecord implements AccountRead, AccountWrite
                 'modified' => $timestamp,
             ]);
         }
-    }
-
-    public function save(): bool
-    {
-        if (! parent::save()) {
-            return false;
-        }
-
-        $this->runHook($this->new ? 'domain_postcreation_script' : 'domain_postedit_script', $this->new ? 'domain_postcreate_failed' : 'domain_postedit_failed');
-
-        return true;
-    }
-
-    protected function saveMessage(bool $success): string
-    {
-        $key = match ([$this->new !== 0, $success]) {
-            [true, true] => 'pAdminCreate_domain_result_success',
-            [true, false] => 'pAdminCreate_domain_result_error',
-            [false, true] => 'domain_updated',
-            [false, false] => 'pAdminEdit_domain_result_error',
-        };
-
-        return Config::lang_f($key, (string) $this->id);
-    }
-
-    protected function saveAuditDomain(array $values): string
-    {
-        return (string) $this->id;
-    }
-
-    protected function beforeDelete(int|string $id): bool
-    {
-        $domain = (string) $id;
-        if (! $this->canManage()) {
-            $this->errormsg[] = Config::lang_f('no_delete_permissions', $domain);
-
-            return false;
-        }
-        if ($this->isAliasTarget($domain)) {
-            $this->errormsg[] = Config::lang_f('delete_domain_aliasdomain_target', $domain);
-
-            return false;
-        }
-
-        $this->deleteRelatedRows($domain);
-
-        return true;
     }
 
     private function deleteRelatedRows(string $domain): void
@@ -558,35 +472,6 @@ final class Domain extends AccountRecord implements AccountRead, AccountWrite
         $value = Config::read($name);
 
         return is_numeric($value) ? (int) $value : 0;
-    }
-
-    protected function deleteAudit(array $row): array
-    {
-        return [(string) $this->id, (string) $this->id];
-    }
-
-    public function delete(): bool
-    {
-        if (! $this->canManage()) {
-            $this->errormsg[] = Config::lang_f('no_delete_permissions', (string) $this->id);
-
-            return false;
-        }
-        if (! parent::delete()) {
-            return false;
-        }
-
-        $this->runHook('domain_postdeletion_script', 'domain_postdel_failed');
-
-        return true;
-    }
-
-    private function runHook(string $setting, string $warning): void
-    {
-        $message = $this->hookWarning($setting, $warning, (string) $this->id);
-        if ($message !== null) {
-            $this->errormsg[] = $message;
-        }
     }
 
     private function hookWarning(string $setting, string $warning, string $domain): ?string

@@ -79,7 +79,6 @@ final class DkimKeysTest extends TestCase
         $details = openssl_pkey_get_details($private);
         self::assertSame(2048, $details['bits']);
         self::assertSame(trim($details['key']), $fields['public_key']['default']);
-        self::assertTrue($new->init(''));
         self::assertTrue($new->create('', [
             'domain_name' => 'allowed.test', 'selector' => 'one', 'description' => 'original',
             'private_key' => self::PRIVATE_KEY, 'public_key' => 'public-key-fixture',
@@ -89,9 +88,7 @@ final class DkimKeysTest extends TestCase
         self::assertSame(self::PRIVATE_KEY, $stored['private_key']);
 
         $other = new Dkim(1, 'scoped-admin');
-        self::assertTrue($other->init(''));
-        self::assertFalse($other->set(['domain_name' => 'outside.test', 'selector' => 'one']));
-        self::assertFalse($other->save());
+        self::assertFalse($other->create('', ['domain_name' => 'outside.test', 'selector' => 'one'])['saved']);
 
         $key = new Dkim(0, 'scoped-admin');
         self::assertNotNull($key->find($id));
@@ -174,17 +171,15 @@ final class DkimKeysTest extends TestCase
     {
         [$first, $second, $outside] = $this->signingFixtures();
         $new = new Dkimsigning(1, 'scoped-admin');
-        self::assertTrue($new->init(''));
-        self::assertFalse($new->set(['author' => 'outside.test', 'dkim_id' => $first]));
-        self::assertArrayHasKey('author', $new->errormsg);
-        self::assertFalse($new->save());
+        $result = $new->create('', ['author' => 'outside.test', 'dkim_id' => $first]);
+        self::assertFalse($result['saved']);
+        self::assertArrayHasKey('author', $result['errors']);
 
-        self::assertTrue($new->init(''));
-        self::assertFalse($new->set(['author' => 'allowed.test', 'dkim_id' => $outside]));
-        self::assertArrayHasKey('dkim_id', $new->errormsg);
+        $result = $new->create('', ['author' => 'allowed.test', 'dkim_id' => $outside]);
+        self::assertFalse($result['saved']);
+        self::assertArrayHasKey('dkim_id', $result['errors']);
         self::assertSame([], db_query_all('SELECT action FROM test_log'));
 
-        self::assertTrue($new->init(''));
         self::assertTrue($new->create('', ['author' => 'member@allowed.test', 'dkim_id' => $first])['saved']);
         $rule = db_query_one('SELECT id, author, dkim_id FROM test_dkim_signing');
         $id = (string) $rule['id'];
@@ -192,8 +187,8 @@ final class DkimKeysTest extends TestCase
         db_insert('dkim_signing', ['author' => 'outside.test', 'dkim_id' => $outside], throw_exceptions: true);
         $outsideRule = db_query_one("SELECT id FROM test_dkim_signing WHERE author = 'outside.test'");
         $signing = new Dkimsigning(0, 'scoped-admin');
-        self::assertFalse($signing->init((string) $outsideRule['id']));
-        self::assertFalse($signing->delete());
+        self::assertNull($signing->find((string) $outsideRule['id']));
+        self::assertFalse($signing->remove((string) $outsideRule['id'])['saved']);
 
         self::assertSame('allowed.test:first', $signing->find($id)['__dkim_domain_selector']);
         self::assertFalse($signing->update((string) $outsideRule['id'], ['dkim_id' => $second])['saved']);

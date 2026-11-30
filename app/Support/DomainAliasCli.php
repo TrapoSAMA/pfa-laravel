@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Support;
 
+use App\Support\Pfa\AccountWrite;
 use App\Support\Pfa\Config;
 
 /**
@@ -12,31 +13,17 @@ use App\Support\Pfa\Config;
  *
  * @phpstan-import-type Field from DomainAliasFields
  */
-final class DomainAliasCli
+final class DomainAliasCli implements AccountWrite
 {
     public const TASKS = ['Help', 'Add', 'Update', 'Delete', 'View', 'Scheme'];
 
     /** @var list<string> */
     public array $taskNames = self::TASKS;
 
-    /** @var array<array-key, string> */
-    public array $errormsg = [];
-
-    /** @var array<array-key, string> */
-    public array $infomsg = [];
-
     private readonly DomainAliases $aliases;
 
     /** @var list<string> */
     private readonly array $domains;
-
-    private string $id = '';
-
-    /** @var array<string, string|int> */
-    private array $values = [];
-
-    /** @var array<string, mixed> */
-    private array $row = [];
 
     public function __construct(private readonly int $new = 0)
     {
@@ -51,68 +38,99 @@ final class DomainAliasCli
         return 'alias_domain';
     }
 
-    public function init(string $id): bool
+    /** @return array<array-key, string> */
+    public function writeTargetErrors(string $id): array
     {
-        $this->id = strtolower($id);
         $exists = $this->aliases->find($this->domains, $id) !== null;
         if ($exists === (bool) $this->new) {
-            $this->errormsg['alias_domain'] = Config::lang($exists ? 'alias_domain_already_exists' : 'alias_domain_does_not_exist');
-
-            return false;
+            return ['alias_domain' => $exists ? Config::lang('alias_domain_already_exists') : $this->notFoundMessage()];
         }
 
-        if ($this->new && empty($this->getStruct()['alias_domain']['options'])) {
-            $this->errormsg[] = Config::lang('pCreate_alias_domain_error4');
-
-            return false;
-        }
-
-        return true;
+        return $this->new && empty($this->getStruct()['alias_domain']['options'])
+            ? [Config::lang('pCreate_alias_domain_error4')] : [];
     }
 
-    /** @param array<string, string|int> $values */
-    public function set(array $values): bool
+    /** @param array<string, mixed> $values
+     * @return array<array-key, string>
+     */
+    public function writeInputErrors(string $id, array $values): array
+    {
+        [$values, $errors] = $this->normalize($values);
+
+        return $errors === [] ? $this->aliases->validationErrors($this->domains, strtolower($id), (bool) $this->new, $values) : $errors;
+    }
+
+    /**
+     * @param  array<string, mixed>  $values
+     * @return array{array<string, string|int>, array<string, string>}
+     */
+    private function normalize(array $values): array
     {
         unset($values['alias_domain']);
-        $this->values = $values;
-        $this->errormsg = $this->aliases->validationErrors($this->domains, $this->id, (bool) $this->new, $this->values);
-
-        return $this->errormsg === [];
-    }
-
-    public function save(): bool
-    {
-        [$this->infomsg, $this->errormsg] = $this->aliases->save(
-            $this->domains,
-            $this->new ? null : $this->id,
-            $this->values + ['alias_domain' => $this->id],
-        );
-
-        return $this->errormsg === [];
-    }
-
-    public function delete(): bool
-    {
-        [$this->infomsg, $this->errormsg] = $this->aliases->delete($this->domains, $this->id);
-
-        return $this->errormsg === [];
-    }
-
-    public function view(): bool
-    {
-        $query = $this->aliases->filteredList($this->domains, ['alias_domain' => $this->id], []);
-        $this->row = $this->aliases->listRows($query, $this->getStruct())[$this->id] ?? [];
-        if ($this->row === []) {
-            $this->errormsg['alias_domain'] = Config::lang('alias_domain_does_not_exist');
+        $input = $errors = [];
+        foreach ($values as $field => $value) {
+            if (is_string($value) || is_int($value) || is_bool($value)) {
+                $input[$field] = is_bool($value) ? (int) $value : $value;
+            } else {
+                $errors[$field] = Config::lang_f('invalid_value_given', $field);
+            }
         }
 
-        return $this->row !== [];
+        return [$input, $errors];
     }
 
-    /** @return array<string, mixed> */
-    public function result(): array
+    public function create(string $name, array $input): array
     {
-        return $this->row;
+        return $this->write($name, $input, true);
+    }
+
+    public function update(string $name, array $input): array
+    {
+        return $this->write($name, $input, false);
+    }
+
+    /** @param array<string, mixed> $input
+     * @return array{saved: bool, errors: array<array-key, string>, messages: array<array-key, string>}
+     */
+    private function write(string $id, array $input, bool $creating): array
+    {
+        if ($creating !== (bool) $this->new) {
+            return ['saved' => false, 'errors' => [Config::lang_f('edit_not_allowed', $id)], 'messages' => []];
+        }
+        $errors = $this->writeTargetErrors($id);
+        if ($errors !== []) {
+            return ['saved' => false, 'errors' => $errors, 'messages' => []];
+        }
+        [$input, $errors] = $this->normalize($input);
+        if ($errors !== []) {
+            return ['saved' => false, 'errors' => $errors, 'messages' => []];
+        }
+        [$messages, $errors] = $this->aliases->save(
+            $this->domains, $creating ? null : $id, $input + ['alias_domain' => $id],
+        );
+
+        return ['saved' => $errors === [], 'errors' => $errors, 'messages' => $messages];
+    }
+
+    public function remove(string $name): array
+    {
+        [$messages, $errors] = $this->aliases->delete($this->domains, $name);
+
+        return ['saved' => $errors === [], 'errors' => $errors, 'messages' => $messages];
+    }
+
+    public function notFoundMessage(): string
+    {
+        return Config::lang('alias_domain_does_not_exist');
+    }
+
+    /** @return array<string, mixed>|null */
+    public function find(string $id): ?array
+    {
+        $id = strtolower($id);
+        $query = $this->aliases->filteredList($this->domains, ['alias_domain' => $id], []);
+
+        return $this->aliases->listRows($query, $this->getStruct())[$id] ?? null;
     }
 
     /** @return array<string, Field> */

@@ -79,9 +79,7 @@ final class Fetchmail extends AutoNumberedAccount
 
         if ($this->domains !== []) {
             $handler = new Mailbox(0, $this->actor);
-            $handler->getList([]);
-            /** @var array<string, mixed> $rows */
-            $rows = $handler->result();
+            $rows = $handler->search();
             $this->mailboxes = array_keys($rows);
         }
         $fields['mailbox']['options'] = $this->mailboxes;
@@ -134,11 +132,6 @@ final class Fetchmail extends AutoNumberedAccount
         $id = $row['id'] ?? '';
 
         return is_scalar($id) ? [(string) $id, (string) $id] : ['', ''];
-    }
-
-    protected function deletionLabel(array $row): string
-    {
-        return $this->removalLabel($row, '');
     }
 
     protected function removalLabel(array $row, string $fallback): string

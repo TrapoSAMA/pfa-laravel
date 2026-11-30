@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Support\Pfa\Config;
 use App\Support\Pfa\Login;
 use App\Support\Pfa\Mailbox;
 use App\Support\PostfixAdmin;
@@ -84,7 +85,11 @@ final class MailboxTest extends TestCase
     protected function tearDown(): void
     {
         if (isset($this->database)) {
-            unlink($this->database);
+            foreach ([$this->database, $this->database.'.hook', $this->database.'.args.2', $this->database.'.args.4', $this->database.'.stdin'] as $file) {
+                if (is_file($file)) {
+                    unlink($file);
+                }
+            }
         }
         parent::tearDown();
     }
@@ -106,44 +111,61 @@ final class MailboxTest extends TestCase
             $called = [$name, $values['quota'], $values['maildir'], $values['x_backend']];
         };
         app(PostfixAdmin::class)->labels('en');
+        $script = $this->database.'.hook';
+        file_put_contents($script, 'printf "%s\n" "$@" > '.escapeshellarg($this->database.'.args').'".$#"'."\n"
+            .'cat > '.escapeshellarg($this->database.'.stdin')."\n");
+        Config::write('mailbox_postcreation_script', '/bin/sh '.escapeshellarg($script));
+        Config::write('mailbox_postpassword_script', '/bin/sh '.escapeshellarg($script));
         $create = new Mailbox(1, 'scoped-admin');
-        self::assertFalse($create->init('new@outside.test'));
-        self::assertTrue($create->init($username));
-        self::assertFalse($create->set(['quota' => 51] + $input));
-        self::assertArrayHasKey('quota', $create->errormsg);
+        self::assertFalse($create->create('new@outside.test', $input)['saved']);
+        $invalid = $create->create($username, ['quota' => 51] + $input);
+        self::assertFalse($invalid['saved']);
+        self::assertArrayHasKey('quota', $invalid['errors']);
+
         db_connect()->exec("CREATE TRIGGER reject_mailbox BEFORE INSERT ON test_managed_mailboxes BEGIN SELECT RAISE(ABORT, 'fixture'); END");
-        self::assertTrue($create->init($username));
-        self::assertTrue($create->set($input), implode(' ', $create->errormsg));
-        self::assertFalse($create->save());
+        self::assertFalse($create->create($username, $input)['saved']);
         self::assertNull(db_query_one('SELECT address FROM test_alias WHERE address = ?', [$username]));
         self::assertSame([], $called);
+        self::assertFileDoesNotExist($this->database.'.args.2');
+        self::assertFileDoesNotExist($this->database.'.args.4');
         db_connect()->exec('DROP TRIGGER reject_mailbox');
 
-        self::assertTrue($create->init($username));
-        self::assertTrue($create->set($input), implode(' ', $create->errormsg));
-        self::assertTrue($create->save(), implode(' ', $create->errormsg));
+        $created = $create->create(strtoupper($username), $input);
+        self::assertTrue($created['saved'], implode(' ', $created['errors']));
+        self::assertSame([], $created['errors']);
+        self::assertSame([$username, 'allowed.test'], file($this->database.'.args.2', FILE_IGNORE_NEW_LINES));
+        self::assertSame("\0".$password."\0", file_get_contents($this->database.'.stdin'));
         self::assertSame($username, db_query_one('SELECT goto FROM test_alias WHERE address = ?', [$username])['goto']);
         $read = new Mailbox(0, 'scoped-admin');
-        self::assertTrue($read->init($username));
-        self::assertEquals(24, $read->result()['quota']);
-        self::assertSame([$username, 24 * 1048576, $read->result()['maildir'], 'fixture'], $called);
+        $record = $read->find($username);
+        self::assertEquals(24, $record['quota']);
+        self::assertSame([$username, 'allowed.test', $record['maildir'], (string) (24 * 1048576)], file($this->database.'.args.4', FILE_IGNORE_NEW_LINES));
+        self::assertSame([$username, 24 * 1048576, $record['maildir'], 'fixture'], $called);
         self::assertTrue((new Login('mailbox'))->login($username, $password));
-        self::assertArrayNotHasKey('password', $read->result());
+        self::assertArrayNotHasKey('password', $record);
+        self::assertFalse($read->update(self::OTHER, ['active' => false])['saved']);
+        self::assertFalse($read->remove(self::OTHER)['saved']);
 
         db_connect()->exec("CREATE TRIGGER reject_mailbox_update BEFORE UPDATE ON test_managed_mailboxes BEGIN SELECT RAISE(ABORT, 'fixture'); END");
-        self::assertTrue($read->set(['active' => false]));
-        self::assertFalse($read->save());
+        self::assertFalse($read->update($username, ['active' => false])['saved']);
         self::assertContains(db_query_one('SELECT active FROM test_alias WHERE address = ?', [$username])['active'], [1, '1', true, 't']);
         db_connect()->exec('DROP TRIGGER reject_mailbox_update');
-        self::assertTrue($read->init($username));
-        self::assertTrue($read->set(['active' => false]));
-        self::assertTrue($read->save());
+        self::assertTrue($read->update($username, ['active' => false])['saved']);
         self::assertContains(db_query_one('SELECT active FROM test_alias WHERE address = ?', [$username])['active'], [0, '0', false, 'f']);
 
         db_insert('mailbox_app_password', ['username' => $username, 'description' => 'fixture', 'password_hash' => 'fixture'], [], true);
         db_insert('totp_exception_address', ['username' => $username, 'ip' => '192.0.2.40', 'description' => 'fixture'], throw_exceptions: true);
-        self::assertTrue($read->init($username));
-        self::assertTrue($read->delete(), implode(' ', $read->errormsg));
+        db_connect()->exec("CREATE TRIGGER reject_mailbox_delete BEFORE DELETE ON test_managed_mailboxes BEGIN SELECT RAISE(ABORT, 'fixture'); END");
+        self::assertFalse($read->remove($username)['saved']);
+        self::assertNotNull(db_query_one('SELECT address FROM test_alias WHERE address = ?', [$username]));
+        self::assertNotNull(db_query_one('SELECT id FROM test_mailbox_app_password WHERE username = ?', [$username]));
+        db_connect()->exec('DROP TRIGGER reject_mailbox_delete');
+
+        Config::write('mailbox_postdeletion_script', '/bin/false');
+        $removed = $read->remove($username);
+        self::assertTrue($removed['saved']);
+        self::assertSame([Config::lang('mailbox_postdel_failed')], $removed['errors']);
+        self::assertNull($read->find($username));
         self::assertNull(db_query_one('SELECT address FROM test_alias WHERE address = ?', [$username]));
         self::assertNull(db_query_one('SELECT id FROM test_mailbox_app_password WHERE username = ?', [$username]));
         self::assertNull(db_query_one('SELECT id FROM test_totp_exception_address WHERE username = ?', [$username]));
@@ -154,6 +176,13 @@ final class MailboxTest extends TestCase
         global $CONF;
         $username = self::OWNER;
         $auth = ['pfa.admin.username' => 'scoped-admin', 'pfa.virtual.domain' => 'allowed.test', 'pfa.language' => 'en'];
+        $mailboxes = new Mailbox(0, 'scoped-admin');
+        $row = $mailboxes->find(strtoupper($username));
+        self::assertSame($username, $row['username']);
+        self::assertArrayNotHasKey('password', $row);
+        self::assertArrayNotHasKey('totp_secret', $row);
+        self::assertNull($mailboxes->find(self::OTHER));
+        self::assertSame([$username], array_keys($mailboxes->search(['active' => '1'], [], 1, 0)));
         $edit = '/edit.php?table=mailbox&edit='.rawurlencode($username);
         $this->withSession($auth);
         foreach ([false, true] as $modern) {
@@ -163,6 +192,10 @@ final class MailboxTest extends TestCase
             $this->get('/edit.php?table=mailbox&domain=allowed.test')->assertOk()->assertSee('value[local_part]', false);
             $this->get($edit)->assertOk()->assertSee('value[smtp_active]', false);
         }
+        $csv = $this->get('/list.php?table=mailbox&search%5Busername%5D='.rawurlencode($username).'&output=csv')
+            ->assertOk()->streamedContent();
+        self::assertStringContainsString($username, $csv);
+        self::assertStringNotContainsString(self::OTHER, $csv);
         $this->post($edit, ['value' => ['smtp_active' => '0', 'name' => 'Renamed mailbox']])->assertRedirect();
         self::assertContains(db_query_one('SELECT smtp_active FROM test_managed_mailboxes WHERE username = ?', [$username])['smtp_active'], [0, '0', false, 'f']);
 
@@ -180,5 +213,16 @@ final class MailboxTest extends TestCase
         self::assertTrue((new Login('mailbox'))->login($username, $password));
         app(PostfixAdmin::class)->labels('en');
         self::assertFalse((new Mailbox)->recover($username, $code, '', $password, $password)['success']);
+
+        $newAddress = 'web-create@allowed.test';
+        $this->withSession($auth)->post('/edit.php?table=mailbox', ['value' => [
+            'local_part' => 'web-create', 'domain' => 'allowed.test', 'quota' => '10',
+            'password' => $password, 'password2' => $password,
+        ]])->assertRedirect();
+        self::assertNotNull($mailboxes->find($newAddress));
+        $this->post('/editactive.php', ['table' => 'mailbox', 'id' => $newAddress, 'active' => '1'])->assertRedirect();
+        self::assertContains(db_query_one('SELECT active FROM test_alias WHERE address = ?', [$newAddress])['active'], [1, '1', true, 't']);
+        $this->post('/delete.php', ['table' => 'mailbox', 'delete' => $newAddress])->assertRedirect();
+        self::assertNull($mailboxes->find($newAddress));
     }
 }

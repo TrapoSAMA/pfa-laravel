@@ -97,11 +97,10 @@ final class AliasTest extends TestCase
         self::assertTrue($create->create('*@ALLOWED.TEST', ['goto' => ['@outside.test'], 'goto_default' => '1'])['saved']);
         self::assertSame('@outside.test', get_admin_pref('scoped-admin', 'alias_goto_default'));
         self::assertFalse($create->create('over-quota@allowed.test', ['goto' => [self::OWNER]])['saved']);
-        self::assertTrue((new Alias(1))->forMailbox()->init('mailbox-over-quota@allowed.test'));
+        self::assertTrue((new Alias(1))->forMailbox()->create('mailbox-over-quota@allowed.test', ['goto' => [self::OWNER]])['saved']);
 
         $admin = new Alias(0, 'scoped-admin');
-        self::assertTrue($admin->getList(['_' => 'outside']));
-        self::assertSame(['@allowed.test'], array_keys($admin->result()));
+        self::assertSame(['@allowed.test'], array_keys($admin->search(['_' => 'outside'])));
         self::assertFalse($admin->remove(self::OWNER)['saved']);
         self::assertFalse($admin->remove('@allowed.test', inactiveOnly: true)['saved']);
         self::assertTrue($admin->update('@allowed.test', ['active' => false])['saved']);
@@ -124,7 +123,6 @@ final class AliasTest extends TestCase
         self::assertSame('news@allowed.test', $aliases->find('NEWS@ALLOWED.TEST')['address']);
         self::assertNull($aliases->find('news@outside.test'));
         self::assertSame(['news@allowed.test'], array_keys($aliases->search(['active' => 1], [], 1, 0)));
-        self::assertSame([], $aliases->result());
 
         $this->withSession(['pfa.admin.username' => 'scoped-admin', 'pfa.virtual.domain' => 'allowed.test', 'pfa.language' => 'en']);
         $url = '/list.php?table=alias&search%5Bactive%5D=1';
@@ -141,8 +139,8 @@ final class AliasTest extends TestCase
         $owner = self::OWNER;
         $vacation = Vacation::aliasTarget($owner);
         $update = new Alias(0, $owner, 0);
-        self::assertFalse($update->init(self::OTHER));
-        self::assertTrue($update->init($owner));
+        self::assertNull($update->find(self::OTHER));
+        self::assertNotNull($update->find($owner));
         db_update('alias', 'address', $owner, ['goto' => "$owner,$vacation"]);
         self::assertTrue($update->update($owner, ['goto' => ['first@outside.test', $vacation], 'goto_mailbox' => true, 'active' => false])['saved']);
         $row = db_query_one('SELECT goto, active FROM test_address_aliases WHERE address = ?', [$owner]);

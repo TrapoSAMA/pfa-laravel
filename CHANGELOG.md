@@ -4,6 +4,12 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ## Unreleased
 
+- Remove the transitional stateful account workflow from web and CLI. Keep shared form definitions, direct CRUD operations, and the compatibility entry point for existing field hooks.
+
+- Use shared mailbox create, update, status and delete operations from web and CLI. Keep alias synchronization and dependent record cleanup transactional and preserve configured callbacks and scripts.
+
+- Use explicit mailbox lookups and list queries for web, CSV, CLI, DKIM signing, and Fetchmail. Keep account secrets out of the returned rows.
+
 - Use explicit administrator and TOTP exception operations across web and CLI. Keep administrator domain assignments transactional and preserve the existing TOTP script arguments and failure messages.
 
 - Use explicit shared lookup and write operations for DKIM keys, DKIM signing rules and Fetchmail. Keep private keys out of lists and exports and Fetchmail credentials write-only.

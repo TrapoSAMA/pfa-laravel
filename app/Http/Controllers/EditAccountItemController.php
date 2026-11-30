@@ -8,19 +8,17 @@ use App\Support\AccountFormValues;
 use App\Support\AdminPassword;
 use App\Support\HandlerNavigation;
 use App\Support\MailboxName;
-use App\Support\PostfixAdmin;
-use Config;
-use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
-use InvalidArgumentException;
-use Illuminate\Contracts\View\View;
 use App\Support\Pfa\AccountRecord;
 use App\Support\Pfa\Admin;
-use App\Support\Pfa\AccountWrite;
-use App\Support\Pfa\AccountRead;
 use App\Support\Pfa\Alias;
 use App\Support\Pfa\Languages;
 use App\Support\Pfa\Mailbox;
+use App\Support\PostfixAdmin;
+use Config;
+use Illuminate\Contracts\View\View;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use InvalidArgumentException;
 
 final class EditAccountItemController
 {
@@ -182,19 +180,22 @@ final class EditAccountItemController
         abort_if(! empty($form['disable_edit_form']), 404);
         abort_if(! $isAdmin && $new && $table !== 'totpexception', 403);
 
-        $domain = ! $new && ($handler instanceof AccountRead && ! ($handler instanceof Alias)) ? $handler->find($id) : null;
-        if (! $new && ($handler instanceof AccountRead && ! ($handler instanceof Alias)) && $domain === null) {
-            return $back->with('pfa.admin_errors', [$handler->getId_field() => $handler->notFoundMessage()]);
-        }
-        if (! (($handler instanceof AccountRead && ! ($handler instanceof Alias))) && (! $new || ! empty($form['early_init']))) {
-            if (! $handler->init($id)) {
-                return $back->with('pfa.admin_errors', $handler->errormsg);
-            }
-        }
-
+        $values = [];
+        $errors = [];
         $formFields = $handler->getStruct();
         $idField = $handler->getId_field();
-        $values = $new ? [] : ($domain ?? $handler->result());
+        if (! $new) {
+            $lookup = $handler->formLookup($id);
+            if ($lookup['record'] === null) {
+                return $back->with('pfa.admin_errors', $lookup['errors']);
+            }
+            $values = $lookup['record'];
+            $formFields = match (true) {
+                $handler instanceof Mailbox => $handler->editFields($id),
+                $handler instanceof Alias => $handler->editFields($values),
+                default => $formFields,
+            };
+        }
         if ($new) {
             foreach ($form['prefill'] ?? [] as $field) {
                 $value = $request->query($field, $session->get("pfa.prefill.$table.$field"));
@@ -214,7 +215,7 @@ final class EditAccountItemController
 
             if ($request->input('reset_totp') === '1') {
                 abort_unless($canReset, 403);
-                abort_unless($handler instanceof Admin ? $handler->resetMfa($id) : ($handler instanceof Mailbox && $handler->resetMfa()), 403);
+                abort_unless(($handler instanceof Admin || $handler instanceof Mailbox) && $handler->resetMfa($id), 403);
 
                 return redirect($actionUrl)->with('pfa.admin_messages', [Config::lang_f('pTOTP_reset_success', $id)]);
             }
@@ -233,28 +234,21 @@ final class EditAccountItemController
                 $values[$idField] = '';
             }
 
-            if ($handler instanceof AccountWrite) {
-                $result = $new ? $handler->create($values[$idField], $values) : $handler->update($values[$idField], $values);
-                if ($result['saved']) {
-                    foreach ($form['prefill'] ?? [] as $field) {
-                        if (isset($values[$field])) {
-                            $session->put("pfa.prefill.$table.$field", $values[$field]);
-                        }
-                    }
-
-                    return $back->with(['pfa.admin_errors' => $result['errors'], 'pfa.admin_messages' => $result['messages']]);
-                }
-                $handler->errormsg = $result['errors'];
-            } elseif ($handler->init($values[$idField]) && $handler->set($values) && $handler->save()) {
+            $result = $new ? $handler->create($values[$idField], $values) : $handler->update($values[$idField], $values);
+            if ($result['saved']) {
                 foreach ($form['prefill'] ?? [] as $field) {
                     if (isset($values[$field])) {
                         $session->put("pfa.prefill.$table.$field", $values[$field]);
                     }
                 }
 
-                return $back->with(['pfa.admin_errors' => $handler->errormsg, 'pfa.admin_messages' => $handler->infomsg]);
+                return $back->with(['pfa.admin_errors' => $result['errors'], 'pfa.admin_messages' => $result['messages']]);
             }
-            $formFields = $handler->getStruct();
+            $errors = $result['errors'];
+            if ($new && $handler instanceof Mailbox && is_string($values['domain'] ?? null)) {
+                $handler->prefill('domain', $values['domain']);
+                $formFields = $handler->getStruct();
+            }
         }
 
         return view('postfixadmin.edit-item', [
@@ -262,7 +256,7 @@ final class EditAccountItemController
             'backUrl' => $back->getTargetUrl(),
             'canEdit' => $canEdit,
             'canReset' => $canReset,
-            'errors' => $handler->errormsg,
+            'errors' => $errors,
             'fields' => $formFields,
             'heading' => $labels[$form[$new ? 'formtitle_create' : 'formtitle_edit']],
             'labels' => $labels,

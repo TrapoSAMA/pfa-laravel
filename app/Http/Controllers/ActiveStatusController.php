@@ -5,13 +5,10 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Support\HandlerNavigation;
+use App\Support\Pfa\Languages;
 use App\Support\PostfixAdmin;
-use App\Support\Pfa\AccountWrite;
-use App\Support\Pfa\AccountRead;
-use App\Support\Pfa\Alias;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use App\Support\Pfa\Languages;
 
 final class ActiveStatusController
 {
@@ -54,23 +51,19 @@ final class ActiveStatusController
             $struct = $handler->getStruct();
             abort_unless(isset($struct[$field]), 400);
 
-            $domain = ($handler instanceof AccountRead && ! ($handler instanceof Alias)) ? $handler->find($id) : null;
-            if (($handler instanceof AccountRead && ! ($handler instanceof Alias)) ? $domain !== null : $handler->init($id)) {
-                abort_unless(! empty(($domain ?? $handler->result())['_can_edit']), 403);
-                if ($handler instanceof AccountWrite) {
-                    $result = $handler->update($id, [$field => (string) $active]);
-                    $handler->errormsg = $result['errors'];
-                    $handler->infomsg = $result['messages'];
-                } elseif ($handler->set([$field => (string) $active])) {
-                    $handler->save();
-                }
-            } elseif (($handler instanceof AccountRead && ! ($handler instanceof Alias))) {
-                $handler->errormsg[$handler->getId_field()] = $handler->notFoundMessage();
+            $lookup = $handler->formLookup($id);
+            $errors = $lookup['errors'];
+            $messages = [];
+            if ($lookup['record'] !== null) {
+                abort_unless(! empty($lookup['record']['_can_edit']), 403);
+                $result = $handler->update($id, [$field => (string) $active]);
+                $errors = $result['errors'];
+                $messages = $result['messages'];
             }
 
             return HandlerNavigation::back($request, $form['listview'] ?? '', $table)->with([
-                'pfa.admin_errors' => $handler->errormsg,
-                'pfa.admin_messages' => $handler->infomsg,
+                'pfa.admin_errors' => $errors,
+                'pfa.admin_messages' => $messages,
             ]);
         });
     }

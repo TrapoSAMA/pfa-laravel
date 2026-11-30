@@ -82,43 +82,38 @@ final class AdminTest extends TestCase
         $target = 'new@allowed.test';
         $values = ['password' => self::NEXT, 'password2' => self::NEXT, 'domains' => ['allowed.test'], 'superadmin' => '1'];
         $denied = new Admin(1, self::OTHER);
-        self::assertFalse($denied->init($target));
-        self::assertSame([], (new Admin(0, self::OTHER))->result());
+        self::assertFalse($denied->create($target, $values)['saved']);
+        self::assertSame([], (new Admin(0, self::OTHER))->search());
 
         $admin = new Admin(1, self::ADMIN);
-        self::assertTrue($admin->init($target));
-        self::assertFalse($admin->set(['domains' => ['ALL']] + $values));
-        self::assertArrayHasKey('domains', $admin->errormsg);
-        self::assertFalse($admin->save());
-        self::assertTrue($admin->init($target));
-        self::assertFalse($admin->set(['password2' => trim(self::NEXT)] + $values));
-        self::assertArrayHasKey('password2', $admin->errormsg);
+        $invalid = $admin->create($target, ['domains' => ['ALL']] + $values);
+        self::assertFalse($invalid['saved']);
+        self::assertArrayHasKey('domains', $invalid['errors']);
+        $invalid = $admin->create($target, ['password2' => trim(self::NEXT)] + $values);
+        self::assertFalse($invalid['saved']);
+        self::assertArrayHasKey('password2', $invalid['errors']);
 
         db_connect()->exec("CREATE TRIGGER reject_assignment BEFORE INSERT ON test_domain_admins WHEN NEW.domain = 'ALL' BEGIN SELECT RAISE(ABORT, 'fixture'); END");
-        self::assertTrue($admin->init($target));
         self::assertFalse($admin->create($target, $values)['saved']);
         self::assertSame([], db_query_all("SELECT username FROM test_administrators WHERE username = '$target'"));
         self::assertSame([], db_query_all("SELECT domain FROM test_domain_admins WHERE username = '$target'"));
         self::assertSame([], db_query_all('SELECT action FROM test_log'));
         db_connect()->exec('DROP TRIGGER reject_assignment');
 
-        self::assertTrue($admin->init($target));
         self::assertTrue($admin->create($target, $values)['saved']);
         self::assertTrue((new Login('admin'))->login($target, self::NEXT));
         self::assertSame(['ALL', 'allowed.test'], array_column(db_query_all("SELECT domain FROM test_domain_admins WHERE username = '$target' ORDER BY domain"), 'domain'));
 
         $edit = new Admin(0, self::ADMIN);
-        self::assertTrue($edit->init($target));
+        $row = $edit->find($target);
         foreach (['password', 'password2', 'token', 'totp_secret'] as $secret) {
-            self::assertArrayNotHasKey($secret, $edit->result());
+            self::assertArrayNotHasKey($secret, $row);
         }
-        self::assertSame(['allowed.test'], $edit->result()['domains']);
+        self::assertSame(['allowed.test'], $row['domains']);
         self::assertTrue($edit->update($target, ['domains' => 'other.test', 'superadmin' => 0, 'password' => '', 'password2' => ''])['saved']);
         self::assertSame(['other.test'], array_column(db_query_all("SELECT domain FROM test_domain_admins WHERE username = '$target'"), 'domain'));
         self::assertTrue((new Login('admin'))->login($target, self::NEXT));
-        self::assertTrue($edit->getList(['active' => 1], [], 1, 1));
-        self::assertArrayHasKey($target, $edit->result());
-        self::assertTrue($edit->init($target));
+        self::assertArrayHasKey($target, $edit->search(['active' => 1], [], 1, 1));
         self::assertTrue($edit->remove($target)['saved']);
         self::assertSame([], db_query_all("SELECT domain FROM test_domain_admins WHERE username = '$target'"));
         self::assertSame(['create_admin', 'edit_admin', 'delete_admin'], array_column(db_query_all("SELECT action FROM test_log WHERE data = '$target' ORDER BY rowid"), 'action'));
@@ -167,9 +162,8 @@ final class AdminTest extends TestCase
     {
         $username = 'setup-admin@allowed.test';
         $admin = new Admin(1, 'setup.php');
-        self::assertFalse($admin->init($username));
+        self::assertFalse($admin->create($username, [])['saved']);
         define('POSTFIXADMIN_SETUP', 1);
-        self::assertTrue($admin->init($username));
         self::assertTrue($admin->create($username, ['password' => self::NEXT, 'password2' => self::NEXT, 'superadmin' => 1])['saved']);
         self::assertTrue((new Login('admin'))->login($username, self::NEXT));
         self::assertSame(['ALL'], array_column(db_query_all('SELECT domain FROM test_domain_admins WHERE username = :username', compact('username')), 'domain'));

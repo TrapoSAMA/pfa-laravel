@@ -8,7 +8,7 @@ use Illuminate\Database\Query\Builder;
 use Illuminate\Database\QueryException;
 use RuntimeException;
 
-final class TotpException extends AccountRecord implements AccountRead, AccountWrite
+final class TotpException extends AccountRecord
 {
     protected const TABLE = 'totp_exception_address';
 
@@ -44,16 +44,10 @@ final class TotpException extends AccountRecord implements AccountRead, AccountW
 
     protected const WRITE_ONLY_FIELDS = ['password_current'];
 
-    private bool $dedicated = false;
-
     private bool $dedicatedList = false;
 
     /** @var array{global: bool, domains: list<string>}|null */
     private ?array $listScope = null;
-
-    private ?string $target = null;
-
-    private string $ip = '';
 
     protected function recordFields(): array
     {
@@ -155,14 +149,6 @@ final class TotpException extends AccountRecord implements AccountRead, AccountW
             || ($target !== null && in_array(self::domainOf($target), $this->listScope['domains'] ?? $this->managedDomains(), true));
     }
 
-    protected function prepareInput(array $input): void
-    {
-        $error = $this->passwordError($input['password_current'] ?? '');
-        if ($error !== null) {
-            $this->errormsg['password_current'] = $error;
-        }
-    }
-
     private function passwordError(mixed $password): ?string
     {
         $table = $this->administratorPortal ? 'admin' : 'mailbox';
@@ -172,11 +158,6 @@ final class TotpException extends AccountRecord implements AccountRead, AccountW
         }
 
         return null;
-    }
-
-    protected function validateScope(array &$values): void
-    {
-        [$this->target, $this->ip] = $this->validateException($values, $this->result(), $this->errormsg);
     }
 
     /**
@@ -218,91 +199,6 @@ final class TotpException extends AccountRecord implements AccountRead, AccountW
         unset($values['password_current']);
 
         return [$target, $address];
-    }
-
-    /**
-     * The dedicated screen replaces a matching exception, as its existing form does.
-     *
-     * @param  array<string, mixed>  $input
-     */
-    public function replace(array $input): bool
-    {
-        $this->dedicated = true;
-        try {
-            return $this->init('') && $this->set($input) && $this->save();
-        } finally {
-            $this->dedicated = false;
-        }
-    }
-
-    protected function beforeSave(array &$values): bool
-    {
-        if ($this->activeActor()->lockForUpdate()->first(['username']) === null || ! $this->mayTarget($this->target)) {
-            return false;
-        }
-        if ($this->new && $this->dedicated) {
-            $this->scope()->where('username', $this->target)->where('ip', $this->ip)->delete();
-        }
-
-        return true;
-    }
-
-    public function save(): bool
-    {
-        if (! parent::save()) {
-            return false;
-        }
-
-        return ! $this->new || $this->runScript('add', $this->dedicated ? $this->actor : ($this->target ?? ''), $this->ip);
-    }
-
-    public function delete(): bool
-    {
-        if (! parent::delete()) {
-            return false;
-        }
-
-        $row = $this->result();
-
-        $target = is_string($row['username'] ?? null) ? $row['username'] : '';
-        $ip = is_string($row['ip'] ?? null) ? $row['ip'] : '';
-
-        return $this->runScript('delete', $this->dedicated ? $this->actor : $target, $ip);
-    }
-
-    public function revoke(): bool
-    {
-        $this->dedicated = true;
-        try {
-            return $this->delete();
-        } finally {
-            $this->dedicated = false;
-        }
-    }
-
-    public function listDedicated(): void
-    {
-        $this->dedicatedList = true;
-        try {
-            $this->getList([]);
-        } finally {
-            $this->dedicatedList = false;
-        }
-    }
-
-    /**
-     * @param  array<array-key, scalar>  $search
-     * @param  array<array-key, string>  $modes
-     */
-    public function getList(array $search, array $modes = [], int $limit = -1, int $offset = -1): bool
-    {
-        $global = $this->globalAdmin();
-        $this->listScope = ['global' => $global, 'domains' => $global || ! $this->administratorPortal ? [] : $this->managedDomains()];
-        try {
-            return parent::getList($search, $modes, $limit, $offset);
-        } finally {
-            $this->listScope = null;
-        }
     }
 
     public function find(string $name): ?array
@@ -452,8 +348,8 @@ final class TotpException extends AccountRecord implements AccountRead, AccountW
         if ($row === null) {
             return $this->failure([$this->notFoundMessage()]);
         }
-        [$domain, $ip] = $this->deleteAudit($row);
-        db_log($domain, self::DELETE_ACTION, $ip, $this->actor !== '' ? $this->actor : null);
+        $ip = is_string($row['ip'] ?? null) ? $row['ip'] : '';
+        db_log($this->actor, self::DELETE_ACTION, $ip, $this->actor !== '' ? $this->actor : null);
         $target = is_string($row['username'] ?? null) ? $row['username'] : '';
         $warning = $this->scriptWarning('delete', $dedicated ? $this->actor : $target, $ip);
         if ($warning !== null) {
@@ -479,21 +375,6 @@ final class TotpException extends AccountRecord implements AccountRead, AccountW
         $row['_can_delete'] = (int) (! empty($row['_can_delete']) && ($this->localConsole() || ($this->actor !== '' && ($target === $this->actor || $this->mayTarget($target)))));
 
         return $row;
-    }
-
-    protected function deleteAudit(array $row): array
-    {
-        return [$this->actor, is_string($row['ip'] ?? null) ? $row['ip'] : ''];
-    }
-
-    private function runScript(string $action, string $target, string $ip): bool
-    {
-        $warning = $this->scriptWarning($action, $target, $ip);
-        if ($warning !== null) {
-            $this->errormsg[] = $warning;
-        }
-
-        return $warning === null;
     }
 
     private function scriptWarning(string $action, string $target, string $ip): ?string

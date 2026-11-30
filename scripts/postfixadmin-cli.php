@@ -176,7 +176,6 @@ class PostfixAdmin
         $this->shell = $this->args[0];
         $this->shiftArgs();
         $this->shellName = ucfirst($this->shell);
-        $this->shellClass = $this->shellName . 'Handler';
 
 
         if ($this->shell == 'help' || empty($this->args)) {
@@ -201,13 +200,9 @@ class PostfixAdmin
 
         $shell = new $this->shellClass($this);
 
-        $shell->handler_to_use = Backend::HANDLERS[$this->shell] ?? __NAMESPACE__ . '\\' . ucfirst($this->shell) . 'Handler';
+        $shell->handler_to_use = $this->shell === 'aliasdomain' ? DomainAliasCli::class : (Backend::HANDLERS[$this->shell] ?? '');
 
-        if ($this->shell === 'aliasdomain') {
-            $shell->handler_to_use = DomainAliasCli::class;
-        }
-
-        if (!class_exists($shell->handler_to_use)) {
+        if ($shell->handler_to_use === '') {
             $this->stderr('Unknown module ' . $this->shell);
             return 1;
         }
@@ -219,7 +214,7 @@ class PostfixAdmin
             $shell->new = 1;
         }
 
-        # TODO: add a way to Cli* to signal if the selected handler is supported (for example, not all *Handler support changing the password)
+        # TODO: add a way to Cli* to signal if the selected handler is supported (for example, some modules do not support changing the password)
 
         if (get_parent_class($shell) === Shell::class) {
             $handler = new $shell->handler_to_use();

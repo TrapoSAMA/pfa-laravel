@@ -6,7 +6,7 @@ namespace App\Support\Pfa;
 
 use Illuminate\Database\QueryException;
 
-abstract class AutoNumberedAccount extends AccountRecord implements AccountRead, AccountWrite
+abstract class AutoNumberedAccount extends AccountRecord
 {
     /**
      * @param  array<string, mixed>  $values
@@ -16,10 +16,18 @@ abstract class AutoNumberedAccount extends AccountRecord implements AccountRead,
      */
     abstract protected function validateOperation(array &$values, array &$errors): void;
 
-    protected function validateScope(array &$values): void
+    protected function afterDelete(int|string $id): void {}
+
+    /** @param array<string, mixed> $values */
+    protected function saveAuditDomain(array $values): string
     {
-        $this->validateOperation($values, $this->errormsg);
+        return '';
     }
+
+    /** @param array<string, mixed> $row
+     * @return array{string, string}
+     */
+    abstract protected function deleteAudit(array $row): array;
 
     public function find(string $name): ?array
     {

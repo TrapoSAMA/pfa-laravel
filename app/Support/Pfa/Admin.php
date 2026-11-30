@@ -10,7 +10,7 @@ use Illuminate\Database\Query\Builder;
 use Illuminate\Database\QueryException;
 use SensitiveParameter;
 
-final class Admin extends AccountRecord implements AccountRead, AccountWrite
+final class Admin extends AccountRecord
 {
     protected const TABLE = 'admin';
 
@@ -47,9 +47,6 @@ final class Admin extends AccountRecord implements AccountRead, AccountWrite
     protected const DELETE_ACTION = 'delete_admin';
 
     public array $taskNames = ['Help', 'Add', 'Update', 'Delete', 'View', 'Scheme', 'Resetmfa'];
-
-    /** @var list<string>|null */
-    private ?array $assignments = null;
 
     protected function recordFields(): array
     {
@@ -130,22 +127,6 @@ final class Admin extends AccountRecord implements AccountRead, AccountWrite
         return $id;
     }
 
-    protected function validNewId(): bool
-    {
-        if ($this->scope()->where('username', $this->id)->exists()) {
-            $this->errormsg['username'] = Config::lang(self::ALREADY_EXISTS);
-
-            return false;
-        }
-        $error = check_email((string) $this->id);
-        if ($error !== '') {
-            $this->errormsg[] = $error;
-            $this->errormsg['username'] = Config::lang('pAdminCreate_admin_username_text_error1');
-        }
-
-        return $error === '';
-    }
-
     protected function authorized(): bool
     {
         // An empty actor is reserved for the local CLI. Setup has already verified its setup password.
@@ -159,11 +140,6 @@ final class Admin extends AccountRecord implements AccountRead, AccountWrite
         $query = $this->database->table('admin');
 
         return $this->authorized() ? $query : $query->whereRaw('1 = 0');
-    }
-
-    protected function prepareInput(array $input): void
-    {
-        $this->assignments = $this->validateInput($input, $this->errormsg);
     }
 
     /**
@@ -214,26 +190,6 @@ final class Admin extends AccountRecord implements AccountRead, AccountWrite
         return $assignments;
     }
 
-    protected function validateScope(array &$values): void
-    {
-        unset($values['token'], $values['token_validity'], $values['totp_secret']);
-    }
-
-    protected function beforeSave(array &$values): bool
-    {
-        if ($this->new) {
-            $values['token'] = '';
-            $values['token_validity'] = date('Y-m-d H:i:s');
-        }
-
-        return true;
-    }
-
-    protected function afterSave(array $values): void
-    {
-        $this->saveAssignments((string) $this->id, $this->assignments, $values);
-    }
-
     /**
      * @param  list<string>|null  $selected
      * @param  array<string, mixed>  $values
@@ -278,10 +234,9 @@ final class Admin extends AccountRecord implements AccountRead, AccountWrite
         return true;
     }
 
-    public function resetMfa(?string $username = null): bool
+    public function resetMfa(string $username): bool
     {
-        $username ??= is_string($this->id) ? $this->id : null;
-        if ($username === null || ! $this->authorized()) {
+        if (! $this->authorized()) {
             return false;
         }
         $account = $this->scope()->where('username', $username);
@@ -291,11 +246,6 @@ final class Admin extends AccountRecord implements AccountRead, AccountWrite
         $account->update(['totp_secret' => null]);
 
         return true;
-    }
-
-    protected function deleteAudit(array $row): array
-    {
-        return ['admin', (string) $this->id];
     }
 
     public function find(string $name): ?array
@@ -311,6 +261,22 @@ final class Admin extends AccountRecord implements AccountRead, AccountWrite
     public function pages(array $search, array $modes): array
     {
         return $this->recordPages($search, $modes);
+    }
+
+    public function writeTargetErrors(string $id): array
+    {
+        if (! $this->new) {
+            return parent::writeTargetErrors($id);
+        }
+        if (! $this->authorized()) {
+            return [Config::lang_f('edit_not_allowed', $id)];
+        }
+        if ($this->scope()->where('username', $id)->exists()) {
+            return ['username' => Config::lang(self::ALREADY_EXISTS)];
+        }
+        $error = check_email($id);
+
+        return $error === '' ? [] : [$error, 'username' => Config::lang('pAdminCreate_admin_username_text_error1')];
     }
 
     public function create(string $name, array $input): array
@@ -332,19 +298,13 @@ final class Admin extends AccountRecord implements AccountRead, AccountWrite
         if (! $this->authorized() || $creating !== ($this->new !== 0)) {
             return $this->failure([Config::lang_f('edit_not_allowed', $name)]);
         }
-        $errors = [];
-        if ($creating) {
-            if ($this->scope()->where('username', $name)->exists()) {
-                return $this->failure(['username' => Config::lang(self::ALREADY_EXISTS)]);
-            }
-            $error = check_email($name);
-            if ($error !== '') {
-                return $this->failure([$error, 'username' => Config::lang('pAdminCreate_admin_username_text_error1')]);
-            }
+        $errors = $creating ? $this->writeTargetErrors($name) : [];
+        if ($errors !== []) {
+            return $this->failure($errors);
         }
         $assignments = $this->validateInput($input, $errors);
         $values = $this->validateFields($input, $errors);
-        $this->validateScope($values);
+        unset($values['token'], $values['token_validity'], $values['totp_secret']);
         if ($errors !== []) {
             return $this->failure($errors);
         }
@@ -357,7 +317,8 @@ final class Admin extends AccountRecord implements AccountRead, AccountWrite
                 }
                 $now = $db->raw('CURRENT_TIMESTAMP');
                 if ($creating) {
-                    $this->beforeSave($values);
+                    $values['token'] = '';
+                    $values['token_validity'] = date('Y-m-d H:i:s');
                     if (! $this->database->table(self::TABLE)->insert(array_replace($values, ['username' => $name, 'created' => $now, 'modified' => $now]))) {
                         return false;
                     }
@@ -487,17 +448,5 @@ final class Admin extends AccountRecord implements AccountRead, AccountWrite
         }
 
         return ['success' => $errors === [], 'errors' => $errors];
-    }
-
-    protected function saveMessage(bool $success): string
-    {
-        $key = match ([$this->new !== 0, $success]) {
-            [true, true] => 'pAdminCreate_admin_result_success',
-            [true, false] => 'pAdminCreate_admin_result_error',
-            [false, true] => 'pAdminEdit_admin_result_success',
-            [false, false] => 'pAdminEdit_admin_result_error',
-        };
-
-        return Config::lang_f($key, (string) $this->id);
     }
 }

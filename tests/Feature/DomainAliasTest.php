@@ -260,12 +260,10 @@ final class DomainAliasTest extends TestCase
         self::assertStringContainsString('web edit', $this->get($list.'&output=csv')->assertOk()->streamedContent());
 
         $cli = new DomainAliasCli;
-        self::assertTrue($cli->init('source.test'));
-        self::assertTrue($cli->set(['x_note' => 'CLI edit', 'x_enabled' => '1']));
-        self::assertTrue($cli->save());
-        self::assertTrue($cli->view());
-        self::assertSame('CLI edit', $cli->result()['x_note']);
-        self::assertSame(1, $cli->result()['x_enabled']);
+        self::assertTrue($cli->update('source.test', ['x_note' => 'CLI edit', 'x_enabled' => '1'])['saved']);
+        $row = $cli->find('source.test');
+        self::assertSame('CLI edit', $row['x_note']);
+        self::assertSame(1, $row['x_enabled']);
 
         $hook = $CONF['alias_domain_struct_hook'];
         $CONF['alias_domain_struct_hook'] = static function (array $fields) use ($hook): array {

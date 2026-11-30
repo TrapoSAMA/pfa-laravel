@@ -9,7 +9,7 @@ namespace App\Support\Pfa;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\QueryException;
 
-final class Alias extends AccountRecord implements AccountRead, AccountWrite
+final class Alias extends AccountRecord
 {
     protected const TABLE = 'alias';
 
@@ -48,15 +48,6 @@ final class Alias extends AccountRecord implements AccountRead, AccountWrite
     protected const PREVALIDATED_FIELDS = ['domain', 'goto'];
 
     private bool $syncMailbox = false;
-
-    private bool $inactiveOnly = false;
-
-    private ?bool $deliverLocally = null;
-
-    private bool $storeDefault = false;
-
-    /** @var list<string>|null */
-    private ?array $destinations = null;
 
     protected function recordFields(): array
     {
@@ -250,35 +241,45 @@ final class Alias extends AccountRecord implements AccountRead, AccountWrite
             && ! Config::bool('alias_control_admin');
     }
 
-    public function init(string $id): bool
+    public function formLookup(string $id): array
     {
-        if (! parent::init($id)) {
-            return false;
+        if (! $this->authorized()) {
+            return ['record' => null, 'errors' => [Config::lang_f('edit_not_allowed', $id)]];
         }
-        $mailbox = ! empty($this->result()['is_mailbox']);
-        if (isset($this->fields['goto_mailbox'])) {
-            $this->fields['goto_mailbox']['editable'] = $this->fields['goto_mailbox']['display_in_form']
-                = $this->fields['goto_mailbox']['display_in_list'] = (int) $mailbox;
-        }
-        if ($this->mailboxAliasRestricted($this->result())) {
-            $this->errormsg[] = "Domain administrators do not have the ability to edit user's aliases (check config.inc.php - alias_control_admin)";
-
-            return false;
+        $record = $this->findRecord($this->initialId($id));
+        if ($record !== null && $this->mailboxAliasRestricted($record)) {
+            return ['record' => null, 'errors' => ["Domain administrators do not have the ability to edit user's aliases (check config.inc.php - alias_control_admin)"]];
         }
 
-        return true;
+        return ['record' => $record, 'errors' => $record === null ? ['address' => $this->notFoundMessage()] : []];
     }
 
-    protected function validNewId(): bool
+    /** @param array<string, mixed> $record
+     * @return array<string, array<string, mixed>>
+     */
+    public function editFields(array $record): array
     {
-        $address = (string) $this->id;
-        $domain = self::domainOf($address);
-        $error = $this->creationError($address, $domain);
-        if ($error !== '') {
-            $this->errormsg['address'] = $error;
+        $fields = $this->getStruct();
+        if (isset($fields['goto_mailbox'])) {
+            $fields['goto_mailbox']['editable'] = $fields['goto_mailbox']['display_in_form']
+                = $fields['goto_mailbox']['display_in_list'] = (int) ! empty($record['is_mailbox']);
         }
 
-        return $error === '';
+        return $fields;
+    }
+
+    public function writeTargetErrors(string $id): array
+    {
+        if (! $this->new) {
+            return parent::writeTargetErrors($id);
+        }
+        if (! $this->authorized()) {
+            return [Config::lang_f('edit_not_allowed', $id)];
+        }
+        $address = $this->initialId($id);
+        $error = $this->creationError($address, self::domainOf($address));
+
+        return $error === '' ? [] : ['address' => $error];
     }
 
     private function creationError(string $address, string $domain): string
@@ -308,17 +309,6 @@ final class Alias extends AccountRecord implements AccountRead, AccountWrite
         $mailbox = $this->database->table('mailbox')->where('domain', $domain)->select('username');
 
         return (int) $limit > $this->database->table('alias')->where('domain', $domain)->whereNotIn('address', $mailbox)->count();
-    }
-
-    protected function prepareInput(array $input): void
-    {
-        $this->destinations = null;
-        $this->deliverLocally = null;
-        $this->storeDefault = $this->new && ! empty($this->fields['goto_default']['editable']) && ! empty($input['goto_default']);
-        if (! empty($this->fields['goto_mailbox']['editable']) && isset($input['goto_mailbox'])) {
-            $this->deliverLocally = (bool) $input['goto_mailbox'];
-        }
-        $this->destinations = $this->parseDestinations((string) $this->id, $input, $this->errormsg);
     }
 
     /**
@@ -379,60 +369,6 @@ final class Alias extends AccountRecord implements AccountRead, AccountWrite
         return $destinations;
     }
 
-    protected function validateScope(array &$values): void
-    {
-        if ($this->new) {
-            $values['domain'] = self::domainOf((string) $this->id);
-        }
-        if (! $this->administratorPortal) {
-            unset($values['active'], $values['description'], $values['domain']);
-        }
-        if ($this->destinations === [] && ($this->new || empty($this->result()['is_mailbox'])
-            || ! ($this->deliverLocally ?? ! empty($this->result()['goto_mailbox'])))) {
-            $this->errormsg['goto'] ??= Config::lang('pEdit_alias_goto_text_error1');
-        }
-    }
-
-    protected function beforeSave(array &$values): bool
-    {
-        $address = (string) $this->id;
-        if ($address === '' || ! $this->authorized()) {
-            return false;
-        }
-        if ($this->new) {
-            $domain = self::domainOf($address);
-            if (! $this->mayCreateIn($domain)
-                || $this->database->table('domain')->where('domain', $domain)->lockForUpdate()->first(['domain']) === null
-                || (! $this->syncMailbox && ! $this->hasCapacity($domain))) {
-                return false;
-            }
-            $values['goto'] = implode(',', array_unique($this->destinations ?? []));
-
-            return $values['goto'] !== '';
-        }
-
-        // Lock and read the raw targets again so a vacation change made after
-        // rendering the form survives a subsequent forwarding update.
-        $row = $this->scope()->where('address', $address)->lockForUpdate()->first(['goto']);
-        if ($row === null || ! is_string($row->goto)) {
-            return false;
-        }
-        if ($this->destinations === null && $this->deliverLocally === null) {
-            return true;
-        }
-
-        $mailbox = $this->database->table('mailbox')->where('username', $address)->exists();
-        $forward = $this->mergeDestinations($address, $row->goto, $mailbox, $this->destinations, $this->deliverLocally);
-        if ($forward === []) {
-            $this->errormsg['goto'] = Config::lang('pEdit_alias_goto_text_error1');
-
-            return false;
-        }
-        $values['goto'] = implode(',', array_unique($forward));
-
-        return true;
-    }
-
     /** @param list<string>|null $destinations
      * @return list<string>
      */
@@ -449,13 +385,6 @@ final class Alias extends AccountRecord implements AccountRead, AccountWrite
         }
 
         return $forward;
-    }
-
-    protected function afterSave(array $values): void
-    {
-        if ($this->storeDefault && $this->actor !== '' && is_string($values['goto'] ?? null)) {
-            $this->savePreference($values['goto']);
-        }
     }
 
     private function savePreference(string $goto): void
@@ -625,59 +554,6 @@ final class Alias extends AccountRecord implements AccountRead, AccountWrite
         }
 
         return $row;
-    }
-
-    public function deleteIfInactive(): bool
-    {
-        $this->inactiveOnly = true;
-        try {
-            return $this->delete();
-        } finally {
-            $this->inactiveOnly = false;
-        }
-    }
-
-    public function delete(): bool
-    {
-        if (! empty($this->result()['is_mailbox'])) {
-            $this->errormsg[] = Config::lang('mailbox_alias_cant_be_deleted');
-
-            return false;
-        }
-        if (empty($this->result()['_can_delete'])) {
-            $this->errormsg[] = Config::lang_f('protected_alias_cant_be_deleted', (string) $this->id);
-
-            return false;
-        }
-
-        return parent::delete();
-    }
-
-    protected function beforeDelete(int|string $id): bool
-    {
-        return ! $this->inactiveOnly || $this->scope()->where('address', $id)->where('active', false)->exists();
-    }
-
-    protected function deleteAudit(array $row): array
-    {
-        return [$this->saveAuditDomain([]), (string) $this->id];
-    }
-
-    protected function saveAuditDomain(array $values): string
-    {
-        return self::domainOf((string) $this->id);
-    }
-
-    protected function saveMessage(bool $success): string
-    {
-        $key = match ([$this->new !== 0, $success]) {
-            [true, true] => 'pCreate_alias_result_success',
-            [true, false] => 'pCreate_alias_result_error',
-            [false, true] => 'alias_updated',
-            [false, false] => 'pEdit_alias_result_error',
-        };
-
-        return Config::lang_f($key, (string) $this->id);
     }
 
     private static function domainOf(string $address): string

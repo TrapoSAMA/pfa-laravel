@@ -57,15 +57,6 @@ final class Mailbox extends AccountRecord
 
     public array $taskNames = ['Help', 'Add', 'Update', 'Delete', 'View', 'Scheme', 'Resetmfa'];
 
-    private string $plainPassword = '';
-
-    private bool $generated = false;
-
-    private bool $sendWelcome = false;
-
-    /** @var array<string, mixed> */
-    private array $saved = [];
-
     protected function recordFields(): array
     {
         if ($this->actor !== '' && $this->activeAdmin()->where('superadmin', true)->exists()) {
@@ -201,24 +192,18 @@ final class Mailbox extends AccountRecord
         return $this->authorized() ? $query->whereIn('domain', $this->domainScope()->select('domain')) : $query->whereRaw('1 = 0');
     }
 
-    protected function validNewId(): bool
+    private function creationError(string $username, string $domain): string
     {
-        $username = (string) $this->id;
-        $domain = self::domainOf($username);
         $message = match (true) {
             $username === '' || substr_count($username, '@') !== 1 || ! $this->domainScope()->where('domain', $domain)->exists() => Config::lang(self::DOES_NOT_EXIST),
             $this->scope()->where('username', $username)->exists() ||
                 $this->database->table('alias')->where('address', $username)->exists() => Config::lang(self::ALREADY_EXISTS),
             default => check_email($username),
         };
-        if ($message === '' && ! $this->hasCapacity($domain)) {
-            $message = Config::lang('pCreate_mailbox_username_text_error3');
-        }
-        if ($message !== '') {
-            $this->errormsg['username'] = $message;
-        }
 
-        return $message === '';
+        return $message === '' && ! $this->hasCapacity($domain)
+            ? Config::lang('pCreate_mailbox_username_text_error3')
+            : $message;
     }
 
     private function hasCapacity(string $domain): bool
@@ -228,87 +213,231 @@ final class Mailbox extends AccountRecord
         return $limit === 0 || ($limit > 0 && $this->database->table('mailbox')->where('domain', $domain)->count() < $limit);
     }
 
-    public function init(string $id): bool
+    public function find(string $name): ?array
     {
-        $this->plainPassword = '';
-        $this->saved = [];
-        if (! parent::init($id)) {
-            return false;
-        }
-
-        $this->describeQuota(self::domainOf((string) $this->id));
-
-        return true;
+        return $this->findRecord($this->initialId($name));
     }
 
-    protected function prepareInput(array $input): void
+    public function search(array $search = [], array $modes = [], int $limit = -1, int $offset = -1): array
     {
-        $this->plainPassword = '';
-        $this->generated = false;
-        $this->sendWelcome = $this->new !== 0 && ! empty($input['welcome_mail'] ?? $this->fields['welcome_mail']['default'] ?? false);
-        if (is_string($input['local_part'] ?? null) && str_contains($input['local_part'], '@')) {
-            $this->errormsg['local_part'] = Config::lang('pCreate_mailbox_local_part_error');
-        }
-        if (empty($this->fields['password']['editable'])) {
-            return;
-        }
-
-        $password = $input['password'] ?? '';
-        $confirmation = $input['password2'] ?? '';
-        if (! is_string($password) || $password !== $confirmation) {
-            $this->errormsg['password2'] = Config::lang('pEdit_mailbox_password_text_error');
-
-            return;
-        }
-        if ($password === '' && ! $this->new) {
-            return;
-        }
-        if ($password === '' && Config::bool('generate_password')) {
-            $this->generated = true;
-            $this->plainPassword = generate_password();
-
-            return;
-        }
-        $errors = $password === '' ? [Config::lang('pPassword_password_text_error')] : validate_password($password);
-        if ($errors !== []) {
-            $this->errormsg['password'] = $errors[0];
-
-            return;
-        }
-
-        $this->plainPassword = $password;
+        return $this->records($search, $modes, $limit, $offset);
     }
 
-    protected function validateScope(array &$values): void
+    public function pages(array $search, array $modes): array
     {
-        $username = (string) $this->id;
+        return $this->recordPages($search, $modes);
+    }
+
+    /** @return array<string, array<string, mixed>> */
+    public function editFields(string $name): array
+    {
+        $fields = $this->getStruct();
+        $username = $this->initialId($name);
+        if (isset($fields['quota']) && self::domainOf($username) !== '') {
+            $fields['quota']['desc'] = $this->quotaDescription(self::domainOf($username), $username);
+        }
+
+        return $fields;
+    }
+
+    public function create(string $name, #[SensitiveParameter] array $input): array
+    {
+        return $this->write($name, $input, true);
+    }
+
+    public function update(string $name, #[SensitiveParameter] array $input): array
+    {
+        return $this->write($name, $input, false);
+    }
+
+    /**
+     * @param  array<string, mixed>  $input
+     * @return array{saved: bool, errors: array<array-key, string>, messages: array<array-key, string>}
+     */
+    private function write(string $name, #[SensitiveParameter] array $input, bool $creating): array
+    {
+        $username = $this->initialId($name);
         $domain = self::domainOf($username);
-        if ($this->new) {
+        if ($creating !== ($this->new !== 0)) {
+            return $this->failure([Config::lang_f('edit_not_allowed', $name)]);
+        }
+        $errors = $this->writeTargetErrors($name);
+        if ($errors !== []) {
+            return $this->failure($errors);
+        }
+        [$values, $errors, $password, $generated] = $this->prepareWriteInput($username, $input);
+        if ($errors !== []) {
+            return $this->failure($errors);
+        }
+        if ($generated) {
+            $password = generate_password();
+        }
+        if ($creating) {
             $values['domain'] = $domain;
             $values['local_part'] = explode('@', $username, 2)[0];
             $values['maildir'] = $this->maildir($username, $domain);
             $values['token'] = '';
             $values['token_validity'] = date('Y-m-d H:i:s');
         }
-        if (array_key_exists('name', $values) && ! MailboxName::valid($values['name'])) {
-            $this->errormsg['name'] = Config::lang('pUsers_name_invalid');
-        }
-        if (array_key_exists('quota', $values)) {
-            $quota = $values['quota'];
-            $error = $this->quotaError($domain, $quota === '' ? 0 : $quota);
-            if ($error !== null) {
-                $this->errormsg['quota'] = Config::lang($error);
-            }
-        }
-        if ($this->errormsg !== []) {
-            $this->plainPassword = '';
-
-            return;
-        }
-        if ($this->plainPassword !== '') {
-            $values['password'] = pacrypt($this->plainPassword, '', $username);
+        if ($password !== '') {
+            $values['password'] = pacrypt($password, '', $username);
             $values['password_expiry'] = get_mailbox_password_expiry($domain);
         }
+        $welcome = $creating && ! empty($input['welcome_mail'] ?? $this->fields['welcome_mail']['default'] ?? false);
+        $db = $this->database->connection();
+        $failure = Config::lang_f($creating ? 'pCreate_mailbox_result_error' : 'mailbox_update_failed', $username);
+        try {
+            $saved = $db->transaction(function () use ($creating, $username, $domain, $values, $db, &$errors): ?array {
+                $errors = [];
+                $account = $this->scope()->where('username', $username);
+                if (! $creating && ((clone $account)->lockForUpdate()->first(['username']) === null || empty($this->find($username)['_can_edit']))) {
+                    return null;
+                }
+                if (! $this->authorized() || $this->domainScope()->where('domain', $domain)->lockForUpdate()->first(['domain']) === null) {
+                    return null;
+                }
+                if ($creating && ! $this->hasCapacity($domain)) {
+                    $errors[] = Config::lang('pCreate_mailbox_username_text_error3');
+
+                    return null;
+                }
+                if (array_key_exists('quota', $values)) {
+                    $quota = $values['quota'];
+                    $error = $this->quotaError($domain, $username, $quota);
+                    if ($error !== null) {
+                        $errors['quota'] = Config::lang($error);
+
+                        return null;
+                    }
+                    $values['quota'] = self::integer($quota) < 0 ? -1 : (int) round(self::integer($quota) * $this->quotaMultiplier());
+                }
+
+                $alias = (new Alias((int) $creating, $this->actor, database: $this->database))->forMailbox();
+                $aliasValues = isset($values['active']) ? ['active' => $values['active']] : [];
+                $result = $creating ? $alias->create($username, $aliasValues + ['goto' => [$username]]) : $alias->update($username, $aliasValues);
+                if (! $result['saved']) {
+                    $errors = $result['errors'];
+
+                    return null;
+                }
+
+                $now = $db->raw('CURRENT_TIMESTAMP');
+                if ($creating) {
+                    $values['username'] = $username;
+                    $this->database->table(self::TABLE)->insert(array_replace($values, ['created' => $now, 'modified' => $now]));
+                } else {
+                    $account->update(array_replace($values, ['modified' => $now]));
+                }
+
+                return $values;
+            }, 3);
+        } catch (QueryException $error) {
+            error_log('Mailbox write failed. SQLSTATE: '.$error->getCode());
+            $saved = null;
+        }
+        if ($saved === null) {
+            return $this->failure([...$errors, $failure]);
+        }
+
+        db_log($domain, $creating ? self::CREATE_ACTION : self::EDIT_ACTION, $username, $this->actor !== '' ? $this->actor : null);
+        $messages = ['success' => Config::lang_f($creating ? 'pCreate_mailbox_result_success' : 'mailbox_updated', $username)];
+        $this->afterCommit($username, $domain, $creating, $saved, $password, $generated, $welcome, $errors, $messages);
+
+        return ['saved' => true, 'errors' => $errors, 'messages' => $messages];
+    }
+
+    /** @return array<array-key, string> */
+    public function writeTargetErrors(string $id): array
+    {
+        $username = $this->initialId($id);
+        if (! $this->authorized()) {
+            return [Config::lang_f('edit_not_allowed', $id)];
+        }
+        if ($this->new) {
+            $error = $this->creationError($username, self::domainOf($username));
+
+            return $error === '' ? [] : ['username' => $error];
+        }
+        $record = $this->find($username);
+        if ($record === null) {
+            return ['username' => $this->notFoundMessage()];
+        }
+
+        return empty($record['_can_edit']) ? [Config::lang_f('edit_not_allowed', $username)] : [];
+    }
+
+    /**
+     * @param  array<string, mixed>  $input
+     * @return array<array-key, string>
+     */
+    public function writeInputErrors(string $id, #[SensitiveParameter] array $input): array
+    {
+        [, $errors] = $this->prepareWriteInput($this->initialId($id), $input);
+
+        return $errors;
+    }
+
+    /**
+     * @param  array<string, mixed>  $input
+     * @return array{array<string, mixed>, array<array-key, string>, string, bool}
+     */
+    private function prepareWriteInput(string $username, #[SensitiveParameter] array $input): array
+    {
+        $creating = $this->new !== 0;
+        $domain = self::domainOf($username);
+        $errors = [];
+        if (is_string($input['local_part'] ?? null) && str_contains($input['local_part'], '@')) {
+            $errors['local_part'] = Config::lang('pCreate_mailbox_local_part_error');
+        }
+        $generated = false;
+        $password = $this->inputPassword($input, $creating, $errors, $generated);
+        $values = $this->validateFields($input, $errors);
+        if (array_key_exists('name', $values) && ! MailboxName::valid($values['name'])) {
+            $errors['name'] = Config::lang('pUsers_name_invalid');
+        }
+        if (array_key_exists('quota', $values)) {
+            $values['quota'] = $values['quota'] === '' ? 0 : $values['quota'];
+            $error = $this->quotaError($domain, $username, $values['quota']);
+            if ($error !== null) {
+                $errors['quota'] = Config::lang($error);
+            }
+        }
+
+        return [$values, $errors, $password, $generated];
+    }
+
+    /**
+     * @param  array<string, mixed>  $input
+     * @param  array<array-key, string>  $errors
+     */
+    private function inputPassword(#[SensitiveParameter] array $input, bool $creating, array &$errors, bool &$generated): string
+    {
+        if (empty($this->fields['password']['editable'])) {
+            return '';
+        }
+        $password = $input['password'] ?? '';
+        if (! is_string($password) || $password !== ($input['password2'] ?? '')) {
+            $errors['password2'] = Config::lang('pEdit_mailbox_password_text_error');
+
+            return '';
+        }
+        if ($password === '' && ! $creating) {
+            return '';
+        }
+        if ($password === '' && Config::bool('generate_password')) {
+            $generated = true;
+
+            return '';
+        }
+        /** @var list<string> $passwordErrors */
+        $passwordErrors = $password === '' ? [Config::lang('pPassword_password_text_error')] : validate_password($password);
+        if ($passwordErrors !== []) {
+            $errors['password'] = $passwordErrors[0];
+
+            return '';
+        }
+
+        return $password;
     }
 
     private function maildir(string $username, string $domain): string
@@ -328,170 +457,135 @@ final class Mailbox extends AccountRecord
         return $domain.'/'.(Config::bool('domain_in_mailbox') ? $username : explode('@', $username, 2)[0]).'/';
     }
 
-    protected function beforeSave(array &$values): bool
-    {
-        $username = (string) $this->id;
-        $domain = self::domainOf($username);
-        if ($username === '' || ! $this->authorized()
-            || $this->domainScope()->where('domain', $domain)->lockForUpdate()->first(['domain']) === null) {
-            return false;
-        }
-        if ($this->new && ! $this->hasCapacity($domain)) {
-            $this->errormsg[] = Config::lang('pCreate_mailbox_username_text_error3');
-
-            return false;
-        }
-        if (array_key_exists('quota', $values)) {
-            $quota = $values['quota'] === '' ? 0 : $values['quota'];
-            $error = $this->quotaError($domain, $quota);
-            if ($error !== null) {
-                $this->errormsg['quota'] = Config::lang($error);
-
-                return false;
-            }
-            $values['quota'] = self::integer($quota) < 0 ? -1 : (int) round(self::integer($quota) * $this->quotaMultiplier());
+    /**
+     * @param  array<string, mixed>  $saved
+     * @param  array<array-key, string>  $errors
+     * @param  array<array-key, string>  $messages
+     */
+    private function afterCommit(
+        string $username,
+        string $domain,
+        bool $creating,
+        #[SensitiveParameter] array $saved,
+        #[SensitiveParameter] string $password,
+        bool $generated,
+        bool $welcome,
+        array &$errors,
+        array &$messages,
+    ): void {
+        $warning = $this->runChangeScript($username, $creating);
+        if ($warning !== null) {
+            $errors[] = $warning;
         }
 
-        $alias = (new Alias($this->new, $this->actor, database: $this->database))->forMailbox();
-        $aliasValues = isset($values['active']) ? ['active' => $values['active']] : [];
-        if ($this->new) {
-            $aliasValues['goto'] = [$username];
-        }
-        $result = $this->new ? $alias->create($username, $aliasValues) : $alias->update($username, $aliasValues);
-        if (! $result['saved']) {
-            $this->errormsg = array_merge($this->errormsg, $result['errors']);
-
-            return false;
-        }
-
-        return true;
-    }
-
-    protected function afterSave(array $values): void
-    {
-        $this->saved = $values;
-    }
-
-    public function save(): bool
-    {
-        try {
-            if (! parent::save()) {
-                return false;
-            }
-            $this->afterCommit();
-
-            return true;
-        } finally {
-            $this->plainPassword = '';
-        }
-    }
-
-    private function afterCommit(): void
-    {
-        $username = (string) $this->id;
-        $domain = self::domainOf($username);
-        $record = $this->database->table('mailbox')->where('username', $username)->first(['maildir', 'quota']);
-        if ($record !== null) {
-            $this->runChangeScript($username, $record->maildir, self::integer($record->quota));
-        }
-
-        if (! $this->new) {
+        if (! $creating) {
             return;
         }
-        if ($this->plainPassword !== '' && ($this->generated || Config::bool('show_password'))) {
-            $this->infomsg[] = Config::lang('password').': '.$this->plainPassword;
+        if ($password !== '' && ($generated || Config::bool('show_password'))) {
+            $messages[] = Config::lang('password').': '.$password;
         }
-        $this->runScript('mailbox_postpassword_script', 'mailbox_postpassword_failed', "\0".$this->plainPassword."\0");
-        if ($this->sendWelcome) {
+        $warning = $this->runScript($username, 'mailbox_postpassword_script', 'mailbox_postpassword_failed', "\0".$password."\0");
+        if ($warning !== null) {
+            $errors[] = $warning;
+        }
+        if ($welcome) {
             $email = Config::read_string('admin_email');
             $actor = $this->actor !== '' ? $this->actor : $username;
             $sent = smtp_mail(to: $username, from: $email !== '' ? $email : $actor,
                 subject_or_data: Config::lang('pSendmail_subject_text'), body: Config::read_string('welcome_text'));
             if (! $sent) {
-                $this->errormsg[] = Config::lang_f('pSendmail_result_error', $username);
+                $errors[] = Config::lang_f('pSendmail_result_error', $username);
             }
         }
         if (Config::read('create_mailbox_subdirs')) {
             error_log('PostfixAdmin no longer supports IMAP folder creation through create_mailbox_subdirs.');
         }
         if (Config::has('mailbox_postcreation_hook') && is_callable($hook = Config::read('mailbox_postcreation_hook'))) {
-            $hook($username, array_replace($this->saved, [
-                'username' => $username, 'domain' => $domain, 'password' => $this->plainPassword, 'welcome_mail' => $this->sendWelcome,
+            $hook($username, array_replace($saved, [
+                'username' => $username, 'domain' => $domain, 'password' => $password, 'welcome_mail' => $welcome,
             ]));
         }
     }
 
-    private function runChangeScript(string $username, mixed $maildir, int $quota): void
+    private function runChangeScript(string $username, bool $creating): ?string
     {
-        $setting = $this->new ? 'mailbox_postcreation_script' : 'mailbox_postedit_script';
-        $warning = $this->new ? 'mailbox_postcreate_failed' : 'mailbox_postedit_failed';
-        $script = Config::read_string($setting);
-        if ($script !== '' && (! is_string($maildir) || ! MailboxScripts::runChange($script, $username, $maildir, $quota))) {
-            $this->errormsg[] = Config::lang($warning);
+        $script = Config::read_string($creating ? 'mailbox_postcreation_script' : 'mailbox_postedit_script');
+        if ($script === '') {
+            return null;
         }
+        $record = $this->database->table(self::TABLE)->where('username', $username)->first(['maildir', 'quota']);
+        if ($record !== null && (! is_string($record->maildir) || ! MailboxScripts::runChange($script, $username, $record->maildir, self::integer($record->quota)))) {
+            return Config::lang($creating ? 'mailbox_postcreate_failed' : 'mailbox_postedit_failed');
+        }
+
+        return null;
     }
 
-    private function runScript(string $setting, string $warning, ?string $stdin = null): void
+    private function runScript(string $username, string $setting, string $warning, #[SensitiveParameter] ?string $stdin = null): ?string
     {
         $script = Config::read_string($setting);
         if ($script === '') {
-            return;
+            return null;
         }
-        $username = (string) $this->id;
         try {
             if (Exec::run($script.' '.escapeshellarg($username).' '.escapeshellarg(self::domainOf($username)).' 2>&1', $stdin)->retval === 0) {
-                return;
+                return null;
             }
         } catch (RuntimeException) {
             // The database operation already committed.
         }
-        $this->errormsg[] = Config::lang($warning);
+
+        return Config::lang($warning);
     }
 
-    protected function beforeDelete(int|string $id): bool
+    public function remove(string $name): array
     {
-        foreach ([
-            'fetchmail' => 'mailbox', 'vacation_notification' => 'on_vacation', 'vacation' => 'email',
-            'quota' => 'username', 'quota2' => 'username', 'alias' => 'address',
-            'mailbox_app_password' => 'username', 'totp_exception_address' => 'username',
-        ] as $table => $column) {
-            $this->database->table($table)->where($column, $id)->delete();
+        $username = $this->initialId($name);
+        try {
+            $deleted = $this->database->connection()->transaction(function () use ($username): bool {
+                $account = $this->scope()->where('username', $username);
+                if ((clone $account)->lockForUpdate()->first(['username']) === null || empty($this->find($username)['_can_delete'])) {
+                    return false;
+                }
+                foreach ([
+                    'fetchmail' => 'mailbox', 'vacation_notification' => 'on_vacation', 'vacation' => 'email',
+                    'quota' => 'username', 'quota2' => 'username', 'alias' => 'address',
+                    'mailbox_app_password' => 'username', 'totp_exception_address' => 'username',
+                ] as $table => $column) {
+                    $this->database->table($table)->where($column, $username)->delete();
+                }
+                if ($account->delete() !== 1) {
+                    throw new RuntimeException('Unable to delete the locked mailbox.');
+                }
+
+                return true;
+            }, 3);
+        } catch (QueryException $error) {
+            error_log('Mailbox removal failed. SQLSTATE: '.$error->getCode());
+
+            return $this->failure([Config::lang_f('mailbox_update_failed', $username)]);
+        }
+        if (! $deleted) {
+            return $this->failure([$this->notFoundMessage()]);
         }
 
-        return true;
+        db_log(self::domainOf($username), self::DELETE_ACTION, $username, $this->actor !== '' ? $this->actor : null);
+        $warning = $this->runScript($username, 'mailbox_postdeletion_script', 'mailbox_postdel_failed');
+
+        return [
+            'saved' => true,
+            'errors' => $warning === null ? [] : [$warning],
+            'messages' => [Config::lang_f('pDelete_delete_success', $username)],
+        ];
     }
 
-    public function delete(): bool
+    /**
+     * @param  array<array-key, string>  $errors
+     * @return array{saved: false, errors: array<array-key, string>, messages: array{}}
+     */
+    private function failure(array $errors): array
     {
-        if (! parent::delete()) {
-            return false;
-        }
-
-        $this->runScript('mailbox_postdeletion_script', 'mailbox_postdel_failed');
-
-        return true;
-    }
-
-    protected function deleteAudit(array $row): array
-    {
-        return [$this->saveAuditDomain([]), (string) $this->id];
-    }
-
-    protected function saveAuditDomain(array $values): string
-    {
-        return self::domainOf((string) $this->id);
-    }
-
-    protected function saveMessage(bool $success): string
-    {
-        $key = match ([$this->new !== 0, $success]) {
-            [true, true] => 'pCreate_mailbox_result_success',
-            [true, false] => 'pCreate_mailbox_result_error',
-            [false, true] => 'mailbox_updated',
-            [false, false] => 'mailbox_update_failed',
-        };
-
-        return Config::lang_f($key, (string) $this->id);
+        return ['saved' => false, 'errors' => $errors, 'messages' => []];
     }
 
     protected function displayRow(array $row, array $dates): array
@@ -517,24 +611,30 @@ final class Mailbox extends AccountRecord
         if (! isset($this->fields['quota']) || $domain === '') {
             return;
         }
+        $this->fields['quota']['desc'] = $this->quotaDescription($domain, '');
+    }
+
+    private function quotaDescription(string $domain, string $username): string
+    {
         $max = 0;
         if (Config::bool('quota')) {
             $row = $this->domainScope()->where('domain', $domain)->first(['maxquota', 'quota']);
             $max = self::integer($row->maxquota ?? 0);
             $total = self::integer($row->quota ?? 0);
             if (Config::bool('domain_quota') && $total > 0) {
-                $remaining = $total - $this->otherQuota($domain, (string) $this->id);
+                $remaining = $total - $this->otherQuota($domain, $username);
                 $max = $max === 0 ? $remaining : min($remaining, $max);
             }
         }
-        $this->fields['quota']['desc'] = match (true) {
+
+        return match (true) {
             $max === 0 => Config::lang('mb_max_unlimited'),
             $max < 0 => Config::lang('mb_max_disabled'),
             default => Config::lang_f('mb_max', (string) $max),
         };
     }
 
-    private function quotaError(string $domain, mixed $requested): ?string
+    private function quotaError(string $domain, string $username, mixed $requested): ?string
     {
         if (! is_numeric($requested) || (float) $requested < -1 || (float) $requested >= PHP_INT_MAX / $this->quotaMultiplier() || floor((float) $requested) !== (float) $requested) {
             return 'pEdit_mailbox_quota_text_error';
@@ -549,7 +649,7 @@ final class Mailbox extends AccountRecord
             return 'pEdit_mailbox_quota_text_error';
         }
         $total = self::integer($row->quota ?? 0);
-        if (Config::bool('domain_quota') && $total > 0 && ($quota === 0 || $quota + $this->otherQuota($domain, (string) $this->id) > $total)) {
+        if (Config::bool('domain_quota') && $total > 0 && ($quota === 0 || $quota + $this->otherQuota($domain, $username) > $total)) {
             return 'pEdit_mailbox_domain_quota_text_error';
         }
 
@@ -580,12 +680,13 @@ final class Mailbox extends AccountRecord
         return explode('@', $username, 2)[1] ?? '';
     }
 
-    public function resetMfa(): bool
+    public function resetMfa(string $username): bool
     {
-        if ($this->id === null || ! $this->scope()->where('username', $this->id)->exists()) {
+        $username = $this->initialId($username);
+        if (! $this->scope()->where('username', $username)->exists()) {
             return false;
         }
-        $this->scope()->where('username', $this->id)->update(['totp_secret' => null]);
+        $this->scope()->where('username', $username)->update(['totp_secret' => null]);
 
         return true;
     }
@@ -639,10 +740,7 @@ final class Mailbox extends AccountRecord
         }
         if ($errors === []) {
             db_log(self::domainOf($username), 'edit_mailbox', $username);
-            $row = $this->database->table('mailbox')->where('username', $username)->first(['maildir', 'quota']);
-            if ($row !== null) {
-                $this->runChangeScript($username, $row->maildir, self::integer($row->quota));
-            }
+            $this->runChangeScript($username, false);
         }
 
         return ['success' => $errors === [], 'errors' => $errors];

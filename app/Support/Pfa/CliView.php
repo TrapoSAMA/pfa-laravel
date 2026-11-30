@@ -47,20 +47,11 @@ class CliView extends Shell
     {
         $handler =  new $this->handler_to_use($this->new);
 
-        if ($handler instanceof AccountRead) {
-            $result = $handler->find($address);
-            if ($result === null) {
-                $this->err($handler->notFoundMessage());
+        $result = $handler->find($address);
+        if ($result === null) {
+            $this->err($handler->notFoundMessage());
 
-                return 1;
-            }
-        } else {
-            if (!$handler->init($address) || !$handler->view()) {
-                $this->err($handler->errormsg);
-
-                return 1;
-            }
-            $result = $handler->result();
+            return 1;
         }
         /**
          * @var array $struct

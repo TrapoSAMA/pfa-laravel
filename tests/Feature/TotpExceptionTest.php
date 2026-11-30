@@ -84,46 +84,39 @@ final class TotpExceptionTest extends TestCase
     {
         $input = ['username' => 'allowed.test', 'password_current' => 'Fixture password', 'ip' => '192.0.2.11', 'description' => 'Managed domain'];
         $scoped = new TotpException(1, 'scoped-admin');
-        self::assertTrue($scoped->init(''));
-        self::assertFalse($scoped->set(['password_current' => 'wrong'] + $input));
-        self::assertArrayHasKey('password_current', $scoped->errormsg);
-        self::assertFalse($scoped->save());
-        self::assertTrue($scoped->init(''));
-        self::assertFalse($scoped->set(['username' => self::OTHER] + $input));
-        self::assertArrayHasKey('username', $scoped->errormsg);
-        self::assertTrue($scoped->init(''));
-        self::assertFalse($scoped->set(['ip' => 'not-an-ip'] + $input));
-        self::assertArrayHasKey('ip', $scoped->errormsg);
-        self::assertTrue($scoped->replace($input));
-        self::assertTrue($scoped->replace(['description' => 'Updated domain'] + $input));
+        foreach (['password_current' => 'wrong', 'username' => self::OTHER, 'ip' => 'not-an-ip'] as $field => $bad) {
+            $result = $scoped->create('', [$field => $bad] + $input);
+            self::assertFalse($result['saved']);
+            self::assertArrayHasKey($field, $result['errors']);
+        }
+        self::assertTrue($scoped->replaceException($input)['saved']);
+        self::assertTrue($scoped->replaceException(['description' => 'Updated domain'] + $input)['saved']);
         self::assertCount(1, db_query_all('SELECT id FROM test_exception_rules'));
 
         $global = new TotpException(1, 'global-admin');
-        self::assertTrue($global->replace(['username' => '', 'ip' => '2001:db8::1', 'description' => 'Global fixture'] + $input));
+        self::assertTrue($global->replaceException(['username' => '', 'ip' => '2001:db8::1', 'description' => 'Global fixture'] + $input)['saved']);
         $globalRow = db_query_one('SELECT id, username FROM test_exception_rules WHERE ip = ?', ['2001:db8::1']);
         self::assertNull($globalRow['username']);
 
         $mailbox = new TotpException(1, self::OWNER, 0);
-        self::assertTrue($mailbox->replace(['username' => self::OTHER, 'ip' => '192.0.2.12', 'description' => 'Mailbox fixture'] + $input));
+        self::assertTrue($mailbox->replaceException(['username' => self::OTHER, 'ip' => '192.0.2.12', 'description' => 'Mailbox fixture'] + $input)['saved']);
         self::assertSame(self::OWNER, db_query_one('SELECT username FROM test_exception_rules WHERE ip = ?', ['192.0.2.12'])['username']);
 
         $read = new TotpException(0, self::OWNER, 0);
-        self::assertTrue($read->getList([], [], 1, 0));
-        self::assertCount(1, $read->result());
-        self::assertTrue($read->init((string) $globalRow['id']));
-        self::assertArrayNotHasKey('password_current', $read->result());
-        self::assertSame(0, $read->result()['_can_edit']);
-        self::assertFalse($read->delete());
+        self::assertCount(1, $read->search([], [], 1, 0));
+        $found = $read->find((string) $globalRow['id']);
+        self::assertArrayNotHasKey('password_current', $found);
+        self::assertSame(0, $found['_can_edit']);
+        self::assertFalse($read->remove((string) $globalRow['id'])['saved']);
         $admin = new TotpException(0, 'scoped-admin');
-        self::assertFalse($admin->init((string) $globalRow['id']));
+        self::assertNull($admin->find((string) $globalRow['id']));
         $row = db_query_one('SELECT id FROM test_exception_rules WHERE ip = ?', ['192.0.2.11']);
-        self::assertTrue($admin->init((string) $row['id']));
-        self::assertFalse($admin->set(['description' => 'missing password']));
-        self::assertArrayHasKey('password_current', $admin->errormsg);
-        self::assertTrue($admin->init((string) $row['id']));
-        self::assertTrue($admin->set(['description' => 'Partial edit', 'password_current' => 'Fixture password']));
-        self::assertTrue($admin->save());
-        self::assertTrue($admin->delete());
+        $id = (string) $row['id'];
+        $invalid = $admin->update($id, ['description' => 'missing password']);
+        self::assertFalse($invalid['saved']);
+        self::assertArrayHasKey('password_current', $invalid['errors']);
+        self::assertTrue($admin->update($id, ['description' => 'Partial edit', 'password_current' => 'Fixture password'])['saved']);
+        self::assertTrue($admin->remove($id)['saved']);
         self::assertNull(db_query_one('SELECT id FROM test_exception_rules WHERE id = ?', [$row['id']]));
     }
 

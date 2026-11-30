@@ -46,9 +46,7 @@ final class Dkimsigning extends AutoNumberedAccount
             $this->domains = array_values(array_intersect($this->domains, array_keys($domainRows)));
 
             $mailboxes = new Mailbox(0, $this->actor);
-            $mailboxes->getList([]);
-            /** @var array<string, mixed> $mailboxRows */
-            $mailboxRows = $mailboxes->result();
+            $mailboxRows = $mailboxes->search();
             $this->authors = array_merge($this->domains, array_keys($mailboxRows));
             $this->keys = (new Dkim(0, $this->actor, database: $this->database))->signingOptions();
         }

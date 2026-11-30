@@ -119,9 +119,7 @@ final class DomainTest extends TestCase
 
         try {
             $domain = new Domain(1, 'global-admin');
-            self::assertTrue($domain->init('hook.example.test'));
-            self::assertTrue($domain->set(['x_backend' => 'fixture', 'default_aliases' => '0']));
-            self::assertTrue($domain->save());
+            self::assertTrue($domain->create('hook.example.test', ['x_backend' => 'fixture', 'default_aliases' => '0'])['saved']);
             self::assertSame('hook.example.test', file_get_contents($path));
             self::assertSame('fixture', db_query_one('SELECT x_backend FROM test_managed_domains WHERE domain = ?', ['hook.example.test'])['x_backend']);
         } finally {
@@ -178,14 +176,13 @@ final class DomainTest extends TestCase
     public function test_shared_domain_operations_preserve_limits_scope_and_atomic_deletion(): void
     {
         $global = new Domain(1, 'global-admin');
-        self::assertFalse((new Domain(1, 'scoped-admin'))->init('unauthorized.test'));
-        self::assertFalse($global->init('ALL'));
-        self::assertTrue($global->init('New.Example.Test'));
-        self::assertFalse($global->set(['password_expiry' => '-1']));
-        self::assertArrayHasKey('password_expiry', $global->errormsg);
-        self::assertTrue($global->init('New.Example.Test'));
-        self::assertTrue($global->set(['password_expiry' => '30', 'aliases' => '6', 'mailboxes' => '5', 'default_aliases' => '1']), implode(' ', $global->errormsg));
-        self::assertTrue($global->save(), implode(' ', $global->errormsg));
+        self::assertFalse((new Domain(1, 'scoped-admin'))->create('unauthorized.test', [])['saved']);
+        self::assertFalse($global->create('ALL', [])['saved']);
+        $invalid = $global->create('New.Example.Test', ['password_expiry' => '-1']);
+        self::assertFalse($invalid['saved']);
+        self::assertArrayHasKey('password_expiry', $invalid['errors']);
+        $created = $global->create('New.Example.Test', ['password_expiry' => '30', 'aliases' => '6', 'mailboxes' => '5', 'default_aliases' => '1']);
+        self::assertTrue($created['saved'], implode(' ', $created['errors']));
         $domain = 'new.example.test';
         $rows = db_query_all('SELECT goto FROM test_alias WHERE domain = ? ORDER BY address', [$domain]);
         self::assertSame(['other@outside.test', 'local-admin@new.example.test'], array_column($rows, 'goto'));
@@ -197,10 +194,8 @@ final class DomainTest extends TestCase
         self::assertEquals(1, $rows['allowed.test']['total_quota_used']);
         self::assertNull($scoped->find('outside.test'));
         self::assertSame('allowed.test', $scoped->find('ALLOWED.TEST')['domain']);
-        self::assertSame([], $scoped->result());
-        self::assertTrue($scoped->init('allowed.test'));
-        self::assertFalse($scoped->set(['description' => 'no access']));
-        self::assertFalse($scoped->delete());
+        self::assertFalse($scoped->update('allowed.test', ['description' => 'no access'])['saved']);
+        self::assertFalse($scoped->remove('allowed.test')['saved']);
         $scoped->updateDnsStatus('allowed.test', false);
         self::assertSame(0, $scoped->dnsStatus('allowed.test')['dns_active']);
         self::assertSame(1, $scoped->countInactiveDns());
@@ -209,24 +204,20 @@ final class DomainTest extends TestCase
         self::assertSame(0, $scoped->updateMailboxSmtp('allowed.test', false));
 
         $edit = new Domain(0, 'global-admin');
-        self::assertTrue($edit->init($domain));
         self::assertTrue($edit->update($domain, ['description' => 'Edited domain'])['saved']);
         db_insert('alias_domain', ['alias_domain' => 'outside.test', 'target_domain' => $domain], throw_exceptions: true);
-        self::assertTrue($edit->init($domain));
         self::assertFalse($edit->remove($domain)['saved']);
         self::assertNotEmpty($edit->remove($domain)['errors']);
         self::assertCount(2, db_query_all('SELECT address FROM test_alias WHERE domain = ?', [$domain]));
         db_delete('alias_domain', 'alias_domain', 'outside.test');
 
         db_connect()->exec("CREATE TRIGGER reject_domain_delete BEFORE DELETE ON test_managed_domains BEGIN SELECT RAISE(ABORT, 'fixture'); END");
-        self::assertTrue($edit->init($domain));
         self::assertFalse($edit->remove($domain)['saved']);
         self::assertCount(2, db_query_all('SELECT address FROM test_alias WHERE domain = ?', [$domain]));
         db_connect()->exec('DROP TRIGGER reject_domain_delete');
 
-        self::assertTrue($edit->init($domain));
         self::assertTrue($edit->remove($domain)['saved']);
-        self::assertFalse($edit->init($domain));
+        self::assertNull($edit->find($domain));
         self::assertSame([], db_query_all('SELECT address FROM test_alias WHERE domain = ?', [$domain]));
     }
 

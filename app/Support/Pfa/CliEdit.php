@@ -83,7 +83,7 @@ class CliEdit extends Shell
 
 
         $values = array($id_field => '');
-        $askForId = $form_fields[$id_field]['editable'] || $handler instanceof \App\Support\DomainAliasCli;
+        $askForId = ! $this->new || $form_fields[$id_field]['editable'];
         while ($askForId) { # an existing domain alias still needs an ID for lookup
             $question = $form_fields[$id_field]['label'] . ":";
             if ($form_fields[$id_field]['desc'] != '') {
@@ -94,19 +94,18 @@ class CliEdit extends Shell
 
             $values[$id_field] = $this->in($form_fields[$id_field]['label'] . ':');
 
-            if ($handler->init($values[$id_field])) {
+            $errors = $handler->writeTargetErrors($values[$id_field]);
+            if ($errors === []) {
                 break;
-            } else {
-                $this->err($handler->errormsg);
-                # always use a fresh handler to avoid problems with previous error messages
-                $handler = new $this->handler_to_use($this->new);
             }
+            $this->err($errors);
         }
 
-        # update $form_fields (needed for example to display the correct allowed quota)
-        # TODO: doesn't (always?) work - wrong time for the refresh?
-        #        $handler->set(array());
-        $form_fields = $handler->getStruct();
+        $form_fields = match (true) {
+            $handler instanceof Mailbox => $handler->editFields($values[$id_field]),
+            $handler instanceof Alias && ! $this->new => $handler->editFields($handler->find($values[$id_field]) ?? []),
+            default => $form_fields,
+        };
 
         foreach ($form_fields as $key => $field) {
             if ($field['editable'] && $field['display_in_form'] && $key != $id_field) {
@@ -162,14 +161,9 @@ class CliEdit extends Shell
                         unset($values[$key]); # empty input - don't change
                     }
 
-                    # always use a fresh handler to avoid problems with previous error messages
-                    $handler = new $this->handler_to_use($this->new);
-                    $handler->init($values[$id_field]);
-
-                    $handler->set($values);
-
-                    if (isset($handler->errormsg[$key])) { # only check the errormessage for this field
-                        $this->err($handler->errormsg[$key]);
+                    $errors = $handler->writeInputErrors($values[$id_field], $values);
+                    if (isset($errors[$key])) {
+                        $this->err($errors[$key]);
                         return 1;
                     } else {
                         break;
@@ -187,38 +181,17 @@ class CliEdit extends Shell
     private function __handle($id, $values)
     {
         $handler = new $this->handler_to_use($this->new);
-        if ($handler instanceof AccountWrite) {
-            $result = $this->new ? $handler->create($id, $values) : $handler->update($id, $values);
-            if ($result['errors'] !== []) {
-                $this->err($result['errors']);
-            }
-            if (!$result['saved']) {
-                return 1;
-            }
-            $this->out("");
-            $this->out($result['messages']);
-            $this->hr();
-
-            return 0;
+        $result = $this->new ? $handler->create($id, $values) : $handler->update($id, $values);
+        if ($result['errors'] !== []) {
+            $this->err($result['errors']);
         }
-        if (!$handler->init($id)) {
-            $this->err($handler->errormsg);
+        if (!$result['saved']) {
             return 1;
         }
-
-        if (!$handler->set($values)) {
-            $this->err($handler->errormsg);
-            return 1;
-        }
-
-        if (!$handler->save()) {
-            $this->err($handler->errormsg);
-            return 1;
-        }
-
         $this->out("");
-        $this->out($handler->infomsg);
+        $this->out($result['messages']);
         $this->hr();
+
         return 0;
     }
 
