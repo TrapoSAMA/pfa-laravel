@@ -86,38 +86,38 @@ final class Mailbox extends AccountRecord
 
         $fields = [
 
-            'username' => PFAHandler::pacol($this->new, 1, 1, 'mail', 'pEdit_mailbox_username', '', ''),
-            'local_part' => PFAHandler::pacol($this->new, 0, 0, 'text', 'pEdit_mailbox_username', '', '',
+            'username' => AccountField::define($this->new, 1, 1, 'mail', 'pEdit_mailbox_username', '', ''),
+            'local_part' => AccountField::define($this->new, 0, 0, 'text', 'pEdit_mailbox_username', '', '',
                 /* options */ ['legal_chars' => Config::read('username_legal_chars'), 'legal_char_warning' => Config::lang('pLegal_char_warning')]
             ),
-            'domain' => PFAHandler::pacol($this->new, 0, 1, 'enum', 'domain', '', '',
+            'domain' => AccountField::define($this->new, 0, 1, 'enum', 'domain', '', '',
                 /* options */ $this->domains),
-            'maildir' => PFAHandler::pacol($this->new, 0, 1, 'text', '', '', ''),
-            'password' => PFAHandler::pacol($editPw, $editPw, 0, 'pass', 'password', 'pCreate_mailbox_password_text', ''),
-            'password2' => PFAHandler::pacol($editPw, $editPw, 0, 'pass', 'password_again', '', '',
+            'maildir' => AccountField::define($this->new, 0, 1, 'text', '', '', ''),
+            'password' => AccountField::define($editPw, $editPw, 0, 'pass', 'password', 'pCreate_mailbox_password_text', ''),
+            'password2' => AccountField::define($editPw, $editPw, 0, 'pass', 'password_again', '', '',
                 /* options */ [],
                 /* not_in_db */ 0,
                 /* dont_write_to_db */ 1,
                 /* select */ 'password as password2'
             ),
-            'name' => PFAHandler::pacol(1, 1, 1, 'text', 'name', 'pCreate_mailbox_name_text', ''),
-            'quota' => PFAHandler::pacol(1, 1, 1, 'int', 'pEdit_mailbox_quota', 'pEdit_mailbox_quota_text', ''), // in MB
-            'active' => PFAHandler::pacol(1, 1, 1, 'bool', 'active', '', 1),
-            'smtp_active' => PFAHandler::pacol($smtpActiveFlag, $smtpActiveFlag, 0, 'bool', 'smtp_active', '', 1),
-            'welcome_mail' => PFAHandler::pacol($this->new, $this->new, 0, 'bool', 'pCreate_mailbox_mail', '', 1,
+            'name' => AccountField::define(1, 1, 1, 'text', 'name', 'pCreate_mailbox_name_text', ''),
+            'quota' => AccountField::define(1, 1, 1, 'int', 'pEdit_mailbox_quota', 'pEdit_mailbox_quota_text', ''), // in MB
+            'active' => AccountField::define(1, 1, 1, 'bool', 'active', '', 1),
+            'smtp_active' => AccountField::define($smtpActiveFlag, $smtpActiveFlag, 0, 'bool', 'smtp_active', '', 1),
+            'welcome_mail' => AccountField::define($this->new, $this->new, 0, 'bool', 'pCreate_mailbox_mail', '', 1,
                 /* options */ [],
                 /* not_in_db */ 1),
-            'phone' => PFAHandler::pacol(1, $reset_by_sms, 0, 'text', 'pCreate_mailbox_phone', 'pCreate_mailbox_phone_desc', ''),
-            'email_other' => PFAHandler::pacol(1, $passwordReset, 0, 'mail', 'pCreate_mailbox_email', 'pCreate_mailbox_email_desc', ''),
-            'token' => PFAHandler::pacol(1, 0, 0, 'text', '', ''),
-            'token_validity' => PFAHandler::pacol(1, 0, 0, 'ts', '', '', date('Y-m-d H:i:s', time())),
-            'created' => PFAHandler::pacol(0, 0, 1, 'ts', 'created', ''),
-            'modified' => PFAHandler::pacol(0, 0, 1, 'ts', 'last_modified', ''),
-            'password_expiry' => PFAHandler::pacol(0, 0, (int) Config::bool('password_expiration'), 'ts', 'password_expiration', ''),
+            'phone' => AccountField::define(1, $reset_by_sms, 0, 'text', 'pCreate_mailbox_phone', 'pCreate_mailbox_phone_desc', ''),
+            'email_other' => AccountField::define(1, $passwordReset, 0, 'mail', 'pCreate_mailbox_email', 'pCreate_mailbox_email_desc', ''),
+            'token' => AccountField::define(1, 0, 0, 'text', '', ''),
+            'token_validity' => AccountField::define(1, 0, 0, 'ts', '', '', date('Y-m-d H:i:s', time())),
+            'created' => AccountField::define(0, 0, 1, 'ts', 'created', ''),
+            'modified' => AccountField::define(0, 0, 1, 'ts', 'last_modified', ''),
+            'password_expiry' => AccountField::define(0, 0, (int) Config::bool('password_expiration'), 'ts', 'password_expiration', ''),
         ];
 
         if (Config::bool('totp') && ! $this->new) {
-            $fields['totp_action'] = PFAHandler::pacol(
+            $fields['totp_action'] = AccountField::define(
                 0, 1, 0, 'totp', 'pUsersMenu_totp', '', false,
                 [],
                 /* not_in_db */ 0,
@@ -357,8 +357,9 @@ final class Mailbox extends AccountRecord
         if ($this->new) {
             $aliasValues['goto'] = [$username];
         }
-        if (! ($alias->init($username) && $alias->set($aliasValues) && $alias->save())) {
-            $this->errormsg = array_merge($this->errormsg, $alias->errormsg);
+        $result = $this->new ? $alias->create($username, $aliasValues) : $alias->update($username, $aliasValues);
+        if (! $result['saved']) {
+            $this->errormsg = array_merge($this->errormsg, $result['errors']);
 
             return false;
         }

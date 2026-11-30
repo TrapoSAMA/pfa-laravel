@@ -96,16 +96,14 @@ final class AdminTest extends TestCase
 
         db_connect()->exec("CREATE TRIGGER reject_assignment BEFORE INSERT ON test_domain_admins WHEN NEW.domain = 'ALL' BEGIN SELECT RAISE(ABORT, 'fixture'); END");
         self::assertTrue($admin->init($target));
-        self::assertTrue($admin->set($values));
-        self::assertFalse($admin->save());
+        self::assertFalse($admin->create($target, $values)['saved']);
         self::assertSame([], db_query_all("SELECT username FROM test_administrators WHERE username = '$target'"));
         self::assertSame([], db_query_all("SELECT domain FROM test_domain_admins WHERE username = '$target'"));
         self::assertSame([], db_query_all('SELECT action FROM test_log'));
         db_connect()->exec('DROP TRIGGER reject_assignment');
 
         self::assertTrue($admin->init($target));
-        self::assertTrue($admin->set($values));
-        self::assertTrue($admin->save());
+        self::assertTrue($admin->create($target, $values)['saved']);
         self::assertTrue((new Login('admin'))->login($target, self::NEXT));
         self::assertSame(['ALL', 'allowed.test'], array_column(db_query_all("SELECT domain FROM test_domain_admins WHERE username = '$target' ORDER BY domain"), 'domain'));
 
@@ -115,14 +113,13 @@ final class AdminTest extends TestCase
             self::assertArrayNotHasKey($secret, $edit->result());
         }
         self::assertSame(['allowed.test'], $edit->result()['domains']);
-        self::assertTrue($edit->set(['domains' => 'other.test', 'superadmin' => 0, 'password' => '', 'password2' => '']));
-        self::assertTrue($edit->save());
+        self::assertTrue($edit->update($target, ['domains' => 'other.test', 'superadmin' => 0, 'password' => '', 'password2' => ''])['saved']);
         self::assertSame(['other.test'], array_column(db_query_all("SELECT domain FROM test_domain_admins WHERE username = '$target'"), 'domain'));
         self::assertTrue((new Login('admin'))->login($target, self::NEXT));
         self::assertTrue($edit->getList(['active' => 1], [], 1, 1));
         self::assertArrayHasKey($target, $edit->result());
         self::assertTrue($edit->init($target));
-        self::assertTrue($edit->delete());
+        self::assertTrue($edit->remove($target)['saved']);
         self::assertSame([], db_query_all("SELECT domain FROM test_domain_admins WHERE username = '$target'"));
         self::assertSame(['create_admin', 'edit_admin', 'delete_admin'], array_column(db_query_all("SELECT action FROM test_log WHERE data = '$target' ORDER BY rowid"), 'action'));
     }
@@ -173,8 +170,7 @@ final class AdminTest extends TestCase
         self::assertFalse($admin->init($username));
         define('POSTFIXADMIN_SETUP', 1);
         self::assertTrue($admin->init($username));
-        self::assertTrue($admin->set(['password' => self::NEXT, 'password2' => self::NEXT, 'superadmin' => 1]));
-        self::assertTrue($admin->save());
+        self::assertTrue($admin->create($username, ['password' => self::NEXT, 'password2' => self::NEXT, 'superadmin' => 1])['saved']);
         self::assertTrue((new Login('admin'))->login($username, self::NEXT));
         self::assertSame(['ALL'], array_column(db_query_all('SELECT domain FROM test_domain_admins WHERE username = :username', compact('username')), 'domain'));
     }

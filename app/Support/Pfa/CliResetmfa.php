@@ -20,14 +20,22 @@ class CliResetmfa extends Shell
         }
 
         $handler = new $this->handler_to_use();
-        if (!$handler->init($this->args[0])) {
-            $this->err($handler->errormsg);
-            return 1;
+        if ($handler instanceof Admin) {
+            $row = $handler->find($this->args[0]);
+            if ($row === null) {
+                $this->err($handler->notFoundMessage());
+                return 1;
+            }
+        } else {
+            if (!$handler->init($this->args[0])) {
+                $this->err($handler->errormsg);
+                return 1;
+            }
+            $row = $handler->result();
         }
-
-        $username = $handler->result()[$handler->getId_field()];
+        $username = $row[$handler->getId_field()];
         try {
-            if (!$handler->resetMfa()) {
+            if (!($handler instanceof Admin ? $handler->resetMfa($username) : $handler->resetMfa())) {
                 $this->err(Config::lang_f('pTOTP_reset_failed', $username));
                 return 1;
             }

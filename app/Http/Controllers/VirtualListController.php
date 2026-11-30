@@ -97,9 +97,7 @@ final class VirtualListController
                 $aliasFilter['active'] = $active === 'active';
             }
             if ($export === 'alias') {
-                $aliasHandler->getList($aliasFilter);
-
-                return $this->csv('alias', $aliasHandler->result(), $labels);
+                return $this->csv('alias', $aliasHandler->search($aliasFilter), $labels);
             }
             if ($export === 'mailbox') {
                 [$mailboxes] = $mailboxStore->overview($domains, $domain, $filters, null, 0, $mailboxStatus);
@@ -107,10 +105,9 @@ final class VirtualListController
                 return $this->csv('mailbox', $mailboxes, $labels);
             }
 
-            $aliasPages = $aliasHandler->getPagebrowser($aliasFilter, []);
+            $aliasPages = $aliasHandler->pages($aliasFilter, []);
             $aliasOffset = $this->offset($requested, $size, count($aliasPages));
-            $aliasHandler->getList($aliasFilter, [], $size, $aliasOffset);
-            $aliases = $aliasHandler->result();
+            $aliases = $aliasHandler->search($aliasFilter, [], $size, $aliasOffset);
 
             $domainAliases = Config::bool('alias_domain')
                 ? $domainAliasStore->rows($domains, $allDomains ? null : $domain)

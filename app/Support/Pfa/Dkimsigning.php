@@ -7,7 +7,7 @@ namespace App\Support\Pfa;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\Query\Expression;
 
-final class Dkimsigning extends AccountRecord
+final class Dkimsigning extends AutoNumberedAccount
 {
     protected const TABLE = 'dkim_signing';
 
@@ -42,9 +42,7 @@ final class Dkimsigning extends AccountRecord
         if ($this->domains !== []) {
             // Continue to use the account selectors, including installation field hooks.
             $domains = new Domain(0, $this->actor);
-            $domains->getList([]);
-            /** @var array<string, mixed> $domainRows */
-            $domainRows = $domains->result();
+            $domainRows = $domains->search();
             $this->domains = array_values(array_intersect($this->domains, array_keys($domainRows)));
 
             $mailboxes = new Mailbox(0, $this->actor);
@@ -59,12 +57,12 @@ final class Dkimsigning extends AccountRecord
         $selector = db_mysql() ? "CONCAT(domain_name, ':', selector)" : "(domain_name || ':' || selector)";
 
         return [
-            'id' => PFAHandler::pacol(0, 0, 1, 'num', 'pFetchmail_field_id', '', dont_write_to_db: 1),
-            'dkim_id' => PFAHandler::pacol(1, 1, 1, 'enma', 'pDkim_field_dkim_id', 'pDkim_field_dkim_id_desc', options: $this->keys),
-            '__dkim_domain_selector' => PFAHandler::pacol(0, 0, 1, 'text', 'pDkim_field_domain_and_selector', '', dont_write_to_db: 1,
+            'id' => AccountField::define(0, 0, 1, 'num', 'pFetchmail_field_id', '', dont_write_to_db: 1),
+            'dkim_id' => AccountField::define(1, 1, 1, 'enma', 'pDkim_field_dkim_id', 'pDkim_field_dkim_id_desc', options: $this->keys),
+            '__dkim_domain_selector' => AccountField::define(0, 0, 1, 'text', 'pDkim_field_domain_and_selector', '', dont_write_to_db: 1,
                 extrafrom: "LEFT JOIN (SELECT id AS __dkim_id, $selector AS __dkim_domain_selector, description AS __dkim_description FROM $keyTable) AS __dkim ON __dkim_id = dkim_id"),
-            '__dkim_description' => PFAHandler::pacol(0, 0, 1, 'text', 'pDkim_field_description', '', dont_write_to_db: 1),
-            'author' => PFAHandler::pacol(1, 1, 1, 'enum', 'pDkim_field_author', 'pDkim_field_author_desc', options: $this->authors),
+            '__dkim_description' => AccountField::define(0, 0, 1, 'text', 'pDkim_field_description', '', dont_write_to_db: 1),
+            'author' => AccountField::define(1, 1, 1, 'enum', 'pDkim_field_author', 'pDkim_field_author_desc', options: $this->authors),
         ];
     }
 
@@ -81,16 +79,16 @@ final class Dkimsigning extends AccountRecord
         return $this->database->table('dkim_signing')->whereIn(new Expression($domain), $this->domains);
     }
 
-    protected function validateScope(array &$values): void
+    protected function validateOperation(array &$values, array &$errors): void
     {
         if (($this->new || array_key_exists('author', $values))
             && ! in_array($values['author'] ?? null, $this->authors, true)) {
-            $this->errormsg['author'] = Config::lang_f('invalid_value_given', 'author');
+            $errors['author'] = Config::lang_f('invalid_value_given', 'author');
         }
         if ($this->new || array_key_exists('dkim_id', $values)) {
             $id = $values['dkim_id'] ?? null;
             if ((! is_string($id) && ! is_int($id)) || ! array_key_exists($id, $this->keys)) {
-                $this->errormsg['dkim_id'] = Config::lang_f('invalid_value_given', 'dkim_id');
+                $errors['dkim_id'] = Config::lang_f('invalid_value_given', 'dkim_id');
             }
         }
     }

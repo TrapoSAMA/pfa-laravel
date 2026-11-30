@@ -94,10 +94,16 @@ final class MailboxTest extends TestCase
         global $CONF;
         $username = 'new@allowed.test';
         $password = 'Synthetic fixture password123!';
-        $input = ['password' => $password, 'password2' => $password, 'name' => 'New mailbox', 'quota' => 24, 'welcome_mail' => 0];
+        $input = ['password' => $password, 'password2' => $password, 'name' => 'New mailbox', 'quota' => 24, 'welcome_mail' => 0, 'x_backend' => 'fixture'];
+        db_connect()->exec("ALTER TABLE test_managed_mailboxes ADD COLUMN x_backend VARCHAR(255) NOT NULL DEFAULT ''");
+        $CONF['mailbox_struct_hook'] = static function (array $fields): array {
+            $fields['x_backend'] = \PFAHandler::pacol(1, 1, 1, 'text', 'mailbox', '');
+
+            return $fields;
+        };
         $called = [];
         $CONF['mailbox_postcreation_hook'] = static function (string $name, array $values) use (&$called): void {
-            $called = [$name, $values['quota'], $values['maildir']];
+            $called = [$name, $values['quota'], $values['maildir'], $values['x_backend']];
         };
         app(PostfixAdmin::class)->labels('en');
         $create = new Mailbox(1, 'scoped-admin');
@@ -120,7 +126,7 @@ final class MailboxTest extends TestCase
         $read = new Mailbox(0, 'scoped-admin');
         self::assertTrue($read->init($username));
         self::assertEquals(24, $read->result()['quota']);
-        self::assertSame([$username, 24 * 1048576, $read->result()['maildir']], $called);
+        self::assertSame([$username, 24 * 1048576, $read->result()['maildir'], 'fixture'], $called);
         self::assertTrue((new Login('mailbox'))->login($username, $password));
         self::assertArrayNotHasKey('password', $read->result());
 

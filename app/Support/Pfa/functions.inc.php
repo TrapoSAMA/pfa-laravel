@@ -556,16 +556,11 @@ function safesession($param, $default = "")
  */
 function get_domain_properties($domain)
 {
-    $handler = new \App\Support\Pfa\Domain();
-    if (!$handler->init($domain)) {
-        throw new Exception("Error: " . join("\n", $handler->errormsg));
+    $result = (new \App\Support\Pfa\Domain)->find($domain);
+    if ($result === null) {
+        throw new Exception('Error: ' . Config::lang('domain_does_not_exist'));
     }
 
-    if (!$handler->view()) {
-        throw new Exception("Error: " . join("\n", $handler->errormsg));
-    }
-
-    $result = $handler->result();
     return $result;
 }
 
@@ -769,11 +764,7 @@ function list_domains()
 //
 function list_admins()
 {
-    $handler = new \App\Support\Pfa\Admin();
-
-    $handler->getList([]);
-
-    return $handler->result();
+    return (new \App\Support\Pfa\Admin)->search();
 }
 
 

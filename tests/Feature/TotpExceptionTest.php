@@ -135,15 +135,17 @@ final class TotpExceptionTest extends TestCase
         $CONF['mailbox_post_totp_exception_delete_script'] = $fail;
         app(PostfixAdmin::class)->labels('en');
         $create = new TotpException(1, self::OWNER, 0);
-        self::assertFalse($create->replace([
+        $result = $create->replaceException([
             'password_current' => 'Fixture password', 'ip' => '192.0.2.18', 'description' => 'Hook fixture',
-        ]));
-        self::assertNotEmpty($create->errormsg);
+        ]);
+        self::assertFalse($result['saved']);
+        self::assertNotEmpty($result['errors']);
         $row = db_query_one('SELECT id FROM test_exception_rules WHERE ip = ?', ['192.0.2.18']);
         $remove = new TotpException(0, self::OWNER, 0);
-        self::assertTrue($remove->init((string) $row['id']));
-        self::assertFalse($remove->revoke());
-        self::assertNotEmpty($remove->errormsg);
+        self::assertNotNull($remove->find((string) $row['id']));
+        $result = $remove->remove((string) $row['id'], dedicated: true);
+        self::assertFalse($result['saved']);
+        self::assertNotEmpty($result['errors']);
         self::assertNull(db_query_one('SELECT id FROM test_exception_rules WHERE id = ?', [$row['id']]));
     }
 

@@ -187,6 +187,20 @@ class CliEdit extends Shell
     private function __handle($id, $values)
     {
         $handler = new $this->handler_to_use($this->new);
+        if ($handler instanceof AccountWrite) {
+            $result = $this->new ? $handler->create($id, $values) : $handler->update($id, $values);
+            if ($result['errors'] !== []) {
+                $this->err($result['errors']);
+            }
+            if (!$result['saved']) {
+                return 1;
+            }
+            $this->out("");
+            $this->out($result['messages']);
+            $this->hr();
+
+            return 0;
+        }
         if (!$handler->init($id)) {
             $this->err($handler->errormsg);
             return 1;

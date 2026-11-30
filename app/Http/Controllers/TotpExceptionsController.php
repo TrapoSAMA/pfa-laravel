@@ -56,15 +56,16 @@ final class TotpExceptionsController
             if ($action === 'revoke') {
                 $id = filter_var($request->input('fId'), FILTER_VALIDATE_INT);
                 abort_unless(is_int($id) && $id > 0, 400);
-                abort_unless($operation->init((string) $id), 404);
-                abort_unless(! empty($operation->result()['_can_delete']), 403);
-                $saved = $operation->revoke();
+                $row = $operation->find((string) $id);
+                abort_if($row === null, 404);
+                abort_unless(! empty($row['_can_delete']), 403);
+                $result = $operation->remove((string) $id, dedicated: true);
                 $success = 'pTotp_exceptions_revoked';
             } else {
                 $target = $mailbox ? $username : ($request->input('fUser') ?? '');
                 abort_unless(is_string($target), 400);
                 abort_unless($operation->mayTarget($target === '' ? null : $target), 403);
-                $saved = $operation->replace([
+                $result = $operation->replaceException([
                     'username' => $target,
                     'password_current' => $request->input('fPassword_current'),
                     'ip' => $request->input('fIp'),
@@ -73,15 +74,14 @@ final class TotpExceptionsController
                 $success = 'pTotp_exception_result_success';
             }
 
-            if ($saved) {
+            if ($result['saved']) {
                 return redirect()->route($route)->with('pfa.admin_messages', [$labels[$success]]);
             }
-            $errors = $operation->errormsg ?: [$labels['pTotp_exception_result_error']];
+            $errors = $result['errors'] ?: [$labels['pTotp_exception_result_error']];
         }
 
         $list = new TotpException(0, $username, (int) ! $mailbox);
-        $list->listDedicated();
-        $exceptions = array_map(static fn (array $row): array => $row + ['can_revoke' => ! empty($row['_can_delete'])], $list->result());
+        $exceptions = array_map(static fn (array $row): array => $row + ['can_revoke' => ! empty($row['_can_delete'])], $list->dedicatedRows());
 
         return view('postfixadmin.totp-exceptions', compact('errors', 'exceptions', 'labels', 'language', 'portal', 'route'));
     }

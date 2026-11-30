@@ -6,6 +6,10 @@ namespace App\Http\Controllers;
 
 use App\Support\HandlerNavigation;
 use App\Support\PostfixAdmin;
+use Config;
+use App\Support\Pfa\AccountWrite;
+use App\Support\Pfa\AccountRead;
+use App\Support\Pfa\Alias;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use App\Support\Pfa\Languages;
@@ -52,9 +56,18 @@ final class DeleteAccountItemController
             $handler = new $class(0, $username, $mailboxPortal ? 0 : 1);
             $form = $handler->webformConfig();
             abort_unless($mailboxPortal ? ! empty($form['user_hardcoded_field']) : authentication_has_role($form['required_role']), 403);
-            if ($handler->init($id)) {
-                abort_unless(! empty($handler->result()['_can_delete']), 403);
-                $handler->delete();
+            $domain = ($handler instanceof AccountRead && ! ($handler instanceof Alias)) ? $handler->find($id) : null;
+            if (($handler instanceof AccountRead && ! ($handler instanceof Alias)) ? $domain !== null : $handler->init($id)) {
+                abort_unless(! empty(($domain ?? $handler->result())['_can_delete']), 403);
+                if ($handler instanceof AccountWrite) {
+                    $result = $handler->remove($id);
+                    $handler->errormsg = $result['errors'];
+                    $handler->infomsg = $result['messages'];
+                } else {
+                    $handler->delete();
+                }
+            } elseif (($handler instanceof AccountRead && ! ($handler instanceof Alias))) {
+                $handler->errormsg[$handler->getId_field()] = $handler->notFoundMessage();
             }
 
             return HandlerNavigation::back($request, $form['listview'] ?? '', $table, ! $mailboxPortal)->with([

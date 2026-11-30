@@ -10,7 +10,7 @@ use Illuminate\Database\Query\Builder;
 use Illuminate\Database\QueryException;
 use SensitiveParameter;
 
-final class Admin extends AccountRecord
+final class Admin extends AccountRecord implements AccountRead, AccountWrite
 {
     protected const TABLE = 'admin';
 
@@ -67,25 +67,25 @@ final class Admin extends AccountRecord
         }
 
         $fields = [
-            'username' => PFAHandler::pacol($this->new, 1, 1, 'text', 'admin', 'email_address', '', [], 0, 0, '', '', 'list.php?table=domain&username=%s'),
-            'password' => PFAHandler::pacol(1, 1, 0, 'pass', 'password', ''),
-            'password2' => PFAHandler::pacol(1, 1, 0, 'pass', 'password_again', '', '', [],
+            'username' => AccountField::define($this->new, 1, 1, 'text', 'admin', 'email_address', '', [], 0, 0, '', '', 'list.php?table=domain&username=%s'),
+            'password' => AccountField::define(1, 1, 0, 'pass', 'password', ''),
+            'password2' => AccountField::define(1, 1, 0, 'pass', 'password_again', '', '', [],
                 /* not_in_db */ 0,
                 /* dont_write_to_db */ 1,
                 /* select */ 'password as password2'
             ),
 
-            'superadmin' => PFAHandler::pacol(1, 1, 0, 'bool', 'super_admin', 'super_admin_desc', 0
+            'superadmin' => AccountField::define(1, 1, 0, 'bool', 'super_admin', 'super_admin_desc', 0
             ),
 
-            'domains' => PFAHandler::pacol(1, 1, 0, 'list', 'domain', '', [], list_domains(),
+            'domains' => AccountField::define(1, 1, 0, 'list', 'domain', '', [], list_domains(),
                 /* not_in_db */ 0,
                 /* dont_write_to_db */ 1,
                 /* select */ "coalesce(domains,'') as domains"
                 /* extrafrom set in domain_count */
             ),
 
-            'domain_count' => PFAHandler::pacol(0, 0, 1, 'vnum', 'pAdminList_admin_count', '', '', [],
+            'domain_count' => AccountField::define(0, 0, 1, 'vnum', 'pAdminList_admin_count', '', '', [],
                 /* not_in_db */ 0,
                 /* dont_write_to_db */ 1,
                 /* select */ 'coalesce(__domain_count,0) as domain_count',
@@ -95,18 +95,18 @@ final class Admin extends AccountRecord
                                  " WHERE domain != 'ALL' GROUP BY username ".
                               ' ) AS __domain on username = __domain_username'),
 
-            'active' => PFAHandler::pacol(1, 1, 1, 'bool', 'active', '', 1),
-            'mfa' => PFAHandler::pacol(0, 0, 1, 'vnum', 'mfa', '', 0, [], 0, 1,
+            'active' => AccountField::define(1, 1, 1, 'bool', 'active', '', 1),
+            'mfa' => AccountField::define(0, 0, 1, 'vnum', 'mfa', '', 0, [], 0, 1,
                 "CASE WHEN totp_secret IS NOT NULL AND totp_secret <> '' THEN 1 ELSE 0 END AS mfa"),
-            'phone' => PFAHandler::pacol(1, $reset_by_sms, 0, 'text', 'pCreate_mailbox_phone', 'pCreate_mailbox_phone_desc', ''),
-            'email_other' => PFAHandler::pacol(1, $passwordReset, 0, 'mail', 'pCreate_mailbox_email', 'pCreate_mailbox_email_desc', ''),
-            'token' => PFAHandler::pacol(0, 0, 0, 'text', '', ''),
-            'token_validity' => PFAHandler::pacol(0, 0, 0, 'ts', '', '', date('Y-m-d H:i:s', time())),
-            'created' => PFAHandler::pacol(0, 0, 0, 'ts', 'created', ''),
-            'modified' => PFAHandler::pacol(0, 0, 1, 'ts', 'last_modified', ''),
+            'phone' => AccountField::define(1, $reset_by_sms, 0, 'text', 'pCreate_mailbox_phone', 'pCreate_mailbox_phone_desc', ''),
+            'email_other' => AccountField::define(1, $passwordReset, 0, 'mail', 'pCreate_mailbox_email', 'pCreate_mailbox_email_desc', ''),
+            'token' => AccountField::define(0, 0, 0, 'text', '', ''),
+            'token_validity' => AccountField::define(0, 0, 0, 'ts', '', '', date('Y-m-d H:i:s', time())),
+            'created' => AccountField::define(0, 0, 0, 'ts', 'created', ''),
+            'modified' => AccountField::define(0, 0, 1, 'ts', 'last_modified', ''),
         ];
         if (Config::bool('totp') && ! $this->new) {
-            $fields['totp_action'] = PFAHandler::pacol(
+            $fields['totp_action'] = AccountField::define(
                 0, 1, 0, 'totp', 'pUsersMenu_totp', '', false,
                 [],
                 /* not_in_db */ 0,
@@ -163,27 +163,40 @@ final class Admin extends AccountRecord
 
     protected function prepareInput(array $input): void
     {
-        $this->assignments = null;
+        $this->assignments = $this->validateInput($input, $this->errormsg);
+    }
+
+    /**
+     * @param  array<string, mixed>  $input
+     * @param  array<array-key, string>  $errors
+     *
+     * @param-out array<array-key, string> $errors
+     *
+     * @return list<string>|null
+     */
+    private function validateInput(array $input, array &$errors): ?array
+    {
+        $assignments = null;
         $definition = $this->getStruct()['domains'] ?? [];
         if (! empty($definition['editable']) && ($this->new || isset($input['domains']))) {
             $domains = $input['domains'] ?? $definition['default'];
             $domains = is_string($domains) ? explode(',', $domains) : $domains;
             if (! is_array($domains)) {
-                $this->errormsg['domains'] = Config::lang_f('invalid_value_given', 'domains');
+                $errors['domains'] = Config::lang_f('invalid_value_given', 'domains');
             } else {
                 $allowed = is_array($definition['options']) ? $definition['options'] : [];
-                $this->assignments = [];
+                $assignments = [];
                 foreach ($domains as $domain) {
                     if ($domain === '') {
                         continue;
                     }
                     if (! is_string($domain) || $domain === 'ALL' || ! in_array($domain, $allowed, true)) {
-                        $this->errormsg['domains'] = Config::lang_f('invalid_value_given', 'domains');
+                        $errors['domains'] = Config::lang_f('invalid_value_given', 'domains');
                         break;
                     }
-                    $this->assignments[] = $domain;
+                    $assignments[] = $domain;
                 }
-                $this->assignments = array_values(array_unique($this->assignments));
+                $assignments = array_values(array_unique($assignments));
             }
         }
 
@@ -191,12 +204,14 @@ final class Admin extends AccountRecord
         $confirmation = $input['password2'] ?? '';
         if ($this->new || $password !== '' || $confirmation !== '') {
             if ($password === '' || ! is_string($password)) {
-                $this->errormsg['password'] = Config::lang('pPassword_password_text_error');
+                $errors['password'] = Config::lang('pPassword_password_text_error');
             }
             if ($password !== $confirmation) {
-                $this->errormsg['password2'] = Config::lang('pEdit_mailbox_password_text_error');
+                $errors['password2'] = Config::lang('pEdit_mailbox_password_text_error');
             }
         }
+
+        return $assignments;
     }
 
     protected function validateScope(array &$values): void
@@ -216,11 +231,20 @@ final class Admin extends AccountRecord
 
     protected function afterSave(array $values): void
     {
-        $assignments = $this->database->table('domain_admins')->where('username', $this->id);
-        if ($this->assignments !== null) {
+        $this->saveAssignments((string) $this->id, $this->assignments, $values);
+    }
+
+    /**
+     * @param  list<string>|null  $selected
+     * @param  array<string, mixed>  $values
+     */
+    private function saveAssignments(string $username, ?array $selected, array $values): void
+    {
+        $assignments = $this->database->table('domain_admins')->where('username', $username);
+        if ($selected !== null) {
             (clone $assignments)->where('domain', '<>', 'ALL')->delete();
-            foreach ($this->assignments as $domain) {
-                $this->addAssignment($domain);
+            foreach ($selected as $domain) {
+                $this->addAssignment($username, $domain);
             }
         }
 
@@ -231,17 +255,17 @@ final class Admin extends AccountRecord
                 if (! (clone $domains)->where('domain', 'ALL')->exists()) {
                     $domains->upsert([['domain' => 'ALL', 'description' => '', 'transport' => '']], ['domain'], ['domain']);
                 }
-                $this->addAssignment('ALL');
+                $this->addAssignment($username, 'ALL');
             } elseif (! $values['superadmin']) {
                 $all->delete();
             }
         }
     }
 
-    private function addAssignment(string $domain): void
+    private function addAssignment(string $username, string $domain): void
     {
         $this->database->table('domain_admins')->insert([
-            'username' => $this->id,
+            'username' => $username,
             'domain' => $domain,
             'created' => $this->database->connection()->raw('CURRENT_TIMESTAMP'),
         ]);
@@ -254,12 +278,13 @@ final class Admin extends AccountRecord
         return true;
     }
 
-    public function resetMfa(): bool
+    public function resetMfa(?string $username = null): bool
     {
-        if ($this->id === null || ! $this->authorized()) {
+        $username ??= is_string($this->id) ? $this->id : null;
+        if ($username === null || ! $this->authorized()) {
             return false;
         }
-        $account = $this->scope()->where('username', $this->id);
+        $account = $this->scope()->where('username', $username);
         if (! $account->exists()) {
             return false;
         }
@@ -271,6 +296,128 @@ final class Admin extends AccountRecord
     protected function deleteAudit(array $row): array
     {
         return ['admin', (string) $this->id];
+    }
+
+    public function find(string $name): ?array
+    {
+        return $this->findRecord($name);
+    }
+
+    public function search(array $search = [], array $modes = [], int $limit = -1, int $offset = -1): array
+    {
+        return $this->records($search, $modes, $limit, $offset);
+    }
+
+    public function pages(array $search, array $modes): array
+    {
+        return $this->recordPages($search, $modes);
+    }
+
+    public function create(string $name, array $input): array
+    {
+        return $this->write($name, $input, true);
+    }
+
+    public function update(string $name, array $input): array
+    {
+        return $this->write($name, $input, false);
+    }
+
+    /**
+     * @param  array<string, mixed>  $input
+     * @return array{saved: bool, errors: array<array-key, string>, messages: array<array-key, string>}
+     */
+    private function write(string $name, array $input, bool $creating): array
+    {
+        if (! $this->authorized() || $creating !== ($this->new !== 0)) {
+            return $this->failure([Config::lang_f('edit_not_allowed', $name)]);
+        }
+        $errors = [];
+        if ($creating) {
+            if ($this->scope()->where('username', $name)->exists()) {
+                return $this->failure(['username' => Config::lang(self::ALREADY_EXISTS)]);
+            }
+            $error = check_email($name);
+            if ($error !== '') {
+                return $this->failure([$error, 'username' => Config::lang('pAdminCreate_admin_username_text_error1')]);
+            }
+        }
+        $assignments = $this->validateInput($input, $errors);
+        $values = $this->validateFields($input, $errors);
+        $this->validateScope($values);
+        if ($errors !== []) {
+            return $this->failure($errors);
+        }
+
+        $db = $this->database->connection();
+        try {
+            $saved = $db->transaction(function () use ($name, $creating, $values, $assignments, $db): bool {
+                if (! $this->authorized()) {
+                    return false;
+                }
+                $now = $db->raw('CURRENT_TIMESTAMP');
+                if ($creating) {
+                    $this->beforeSave($values);
+                    if (! $this->database->table(self::TABLE)->insert(array_replace($values, ['username' => $name, 'created' => $now, 'modified' => $now]))) {
+                        return false;
+                    }
+                } else {
+                    $account = $this->scope()->where('username', $name);
+                    if ((clone $account)->lockForUpdate()->first(['username']) === null || empty($this->find($name)['_can_edit'])) {
+                        return false;
+                    }
+                    $account->update(array_replace($values, ['modified' => $now]));
+                }
+                $this->saveAssignments($name, $assignments, $values);
+
+                return true;
+            }, 3);
+        } catch (QueryException $error) {
+            error_log('Administrator write failed. SQLSTATE: '.$error->getCode());
+            $saved = false;
+        }
+        if (! $saved) {
+            return $this->failure([Config::lang_f($creating ? 'pAdminCreate_admin_result_error' : 'pAdminEdit_admin_result_error', $name)]);
+        }
+        db_log('', $creating ? self::CREATE_ACTION : self::EDIT_ACTION, $name, $this->actor !== '' ? $this->actor : null);
+
+        return ['saved' => true, 'errors' => [], 'messages' => [
+            'success' => Config::lang_f($creating ? 'pAdminCreate_admin_result_success' : 'pAdminEdit_admin_result_success', $name),
+        ]];
+    }
+
+    public function remove(string $name): array
+    {
+        try {
+            $saved = $this->database->connection()->transaction(function () use ($name): bool {
+                $account = $this->scope()->where('username', $name);
+                if ((clone $account)->lockForUpdate()->first(['username']) === null || empty($this->find($name)['_can_delete'])) {
+                    return false;
+                }
+                $this->beforeDelete($name);
+                $this->database->table(self::TABLE)->where('username', $name)->delete();
+
+                return true;
+            }, 3);
+        } catch (QueryException $error) {
+            error_log('Administrator removal failed. SQLSTATE: '.$error->getCode());
+
+            return $this->failure([Config::lang_f('pAdminEdit_admin_result_error', $name)]);
+        }
+        if (! $saved) {
+            return $this->failure([$this->notFoundMessage()]);
+        }
+        db_log('admin', self::DELETE_ACTION, $name, $this->actor !== '' ? $this->actor : null);
+
+        return ['saved' => true, 'errors' => [], 'messages' => [Config::lang_f('pDelete_delete_success', $name)]];
+    }
+
+    /** @param array<array-key, string> $errors
+     * @return array{saved: false, errors: array<array-key, string>, messages: array{}}
+     */
+    private function failure(array $errors): array
+    {
+        return ['saved' => false, 'errors' => $errors, 'messages' => []];
     }
 
     protected function displayRow(array $row, array $dates): array

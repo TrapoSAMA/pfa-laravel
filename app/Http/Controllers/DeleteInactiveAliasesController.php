@@ -36,11 +36,10 @@ final class DeleteInactiveAliasesController
 
         return $backend->asActor($username, $roles, function () use ($domain, $username): RedirectResponse {
             $handler = new Alias(0, $username);
-            $handler->getList(['domain' => $domain, 'active' => 0]);
             $deleted = 0;
             $skipped = 0;
-            foreach ($handler->result() as $address => $row) {
-                if (empty($row['_can_delete']) || ! ($handler->init((string) $address) && $handler->deleteIfInactive())) {
+            foreach ($handler->search(['domain' => $domain, 'active' => 0]) as $address => $row) {
+                if (empty($row['_can_delete']) || ! $handler->remove((string) $address, inactiveOnly: true)['saved']) {
                     $skipped++;
                     continue;
                 }

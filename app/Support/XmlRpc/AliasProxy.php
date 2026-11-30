@@ -17,14 +17,9 @@ final class AliasProxy
      */
     public function get()
     {
-        $ah = new Alias(0, $this->username, 0);
-        if (! $ah->init($this->username)) {
-            return false;
-        }
-        /* I see no point in returning special addresses to the user. */
-        $ah->view();
-        $result = $ah->result();
-        return $result['goto'] ?? [];
+        $row = (new Alias(0, $this->username, 0))->find($this->username);
+
+        return $row === null ? false : ($row['goto'] ?? []);
     }
 
     /**
@@ -35,10 +30,6 @@ final class AliasProxy
     public function update($addresses, $flags)
     {
         $ah = new Alias(0, $this->username, 0);
-        if (! $ah->init($this->username)) {
-            return false;
-        }
-
         $values = ['goto' => $addresses];
 
         if ($flags == 'forward_and_store') {
@@ -49,12 +40,7 @@ final class AliasProxy
             return false; # invalid parameter
         }
 
-        if (!$ah->set($values)) {
-            //error_log('ah->set failed' . print_r($values, true));
-            return false;
-        }
-        $store = $ah->save();
-        return $store;
+        return $ah->update($this->username, $values)['saved'];
     }
 
     /**
@@ -63,12 +49,8 @@ final class AliasProxy
      */
     public function hasStoreAndForward()
     {
-        $ah = new Alias(0, $this->username, 0);
-        if (! $ah->init($this->username)) {
-            return false;
-        }
-        $ah->view();
-        $result = $ah->result();
-        return ($result['goto_mailbox'] ?? 0) == 1;
+        $row = (new Alias(0, $this->username, 0))->find($this->username);
+
+        return ($row['goto_mailbox'] ?? 0) == 1;
     }
 }

@@ -97,8 +97,8 @@ abstract class AccountRecord
         $domains = $actor === '' ? list_domains() : list_domains_for_admin($actor);
         $this->domains = $administratorPortal ? $domains : [];
         $this->fields = $this->recordFields() + [
-            '_can_edit' => PFAHandler::pacol(0, 0, 1, 'vnum', '', '', dont_write_to_db: 1, select: '1 as _can_edit'),
-            '_can_delete' => PFAHandler::pacol(0, 0, 1, 'vnum', '', '', dont_write_to_db: 1, select: '1 as _can_delete'),
+            '_can_edit' => AccountField::define(0, 0, 1, 'vnum', '', '', dont_write_to_db: 1, select: '1 as _can_edit'),
+            '_can_delete' => AccountField::define(0, 0, 1, 'vnum', '', '', dont_write_to_db: 1, select: '1 as _can_delete'),
         ];
 
         $hook = Config::read(static::TABLE.'_struct_hook');
@@ -254,21 +254,28 @@ abstract class AccountRecord
         return false;
     }
 
+    final public function notFoundMessage(): string
+    {
+        return Config::lang(static::DOES_NOT_EXIST);
+    }
+
     public function view(): bool
     {
-        if ($this->id === null) {
-            $this->result = [];
-
-            return false;
-        }
-
-        $query = $this->database->connection()->query()
-            ->fromSub($this->projection(true)->where(static::ID_FIELD, $this->id), 'account_record');
-        $dates = $this->selectDisplayDates($query);
-        $record = $query->first();
-        $this->result = $record === null ? [] : $this->displayRow((array) $record, $dates);
+        $record = $this->id === null ? null : $this->findRecord($this->id);
+        $this->result = $record ?? [];
 
         return $record !== null;
+    }
+
+    /** @return array<string, mixed>|null */
+    protected function findRecord(int|string $id): ?array
+    {
+        $query = $this->database->connection()->query()
+            ->fromSub($this->projection(true)->where(static::ID_FIELD, $id), 'account_record');
+        $dates = $this->selectDisplayDates($query);
+        $record = $query->first();
+
+        return $record === null ? null : $this->displayRow((array) $record, $dates);
     }
 
     /** @param array<string, mixed> $values */
@@ -283,6 +290,20 @@ abstract class AccountRecord
         }
 
         $this->prepareInput($values);
+        $this->values = $this->validateFields($values, $this->errormsg);
+        $this->validateScope($this->values);
+
+        return $this->validated = $this->errormsg === [];
+    }
+
+    /**
+     * @param  array<string, mixed>  $values
+     * @param  array<array-key, string>  $errors
+     * @return array<string, mixed>
+     */
+    protected function validateFields(array $values, array &$errors): array
+    {
+        $validated = [];
         foreach ($this->fields as $key => $field) {
             if ($key === static::ID_FIELD || in_array($key, static::PREVALIDATED_FIELDS, true) || str_starts_with($key, '_can_')) {
                 continue;
@@ -297,7 +318,7 @@ abstract class AccountRecord
             }
             $options = $field['options'];
             if (! is_scalar($value) && $value !== null) {
-                $this->errormsg[$key] = Config::lang_f('invalid_value_given', $key);
+                $errors[$key] = Config::lang_f('invalid_value_given', $key);
 
                 continue;
             }
@@ -314,14 +335,15 @@ abstract class AccountRecord
                     'num' => 'must_be_numeric',
                     default => 'invalid_value_given',
                 };
-                $this->errormsg[$key] = Config::lang_f($message, $key);
+                $errors[$key] = Config::lang_f($message, $key);
 
                 continue;
             }
             if ($field['type'] === 'pass') {
-                $errors = validate_password((string) $value);
-                if ($errors !== []) {
-                    $this->errormsg[$key] = $errors[0];
+                /** @var list<string> $passwordErrors */
+                $passwordErrors = validate_password((string) $value);
+                if ($passwordErrors !== []) {
+                    $errors[$key] = $passwordErrors[0];
 
                     continue;
                 }
@@ -330,16 +352,15 @@ abstract class AccountRecord
                 continue;
             }
 
-            $this->values[$key] = match ($field['type']) {
+            $validated[$key] = match ($field['type']) {
                 'bool' => (int) $value,
                 'b64p' => base64_encode((string) $value),
                 'pass' => pacrypt((string) $value),
                 default => $value,
             };
         }
-        $this->validateScope($this->values);
 
-        return $this->validated = $this->errormsg === [];
+        return $validated;
     }
 
     public function save(): bool
@@ -444,17 +465,29 @@ abstract class AccountRecord
      */
     public function getList(array $search, array $modes = [], int $limit = -1, int $offset = -1): bool
     {
+        $this->result = $this->records($search, $modes, $limit, $offset);
+
+        return true;
+    }
+
+    /**
+     * @param  array<array-key, scalar>  $search
+     * @param  array<array-key, string>  $modes
+     * @return array<array-key, array<string, mixed>>
+     */
+    protected function records(array $search, array $modes, int $limit = -1, int $offset = -1): array
+    {
         $query = $this->filtered($search, $modes);
         if ($limit >= 0 && $offset >= 0) {
             $query->limit($limit)->offset($offset);
         }
-        $this->result = [];
+        $rows = [];
         $dates = $this->selectDisplayDates($query);
         foreach ($query->get() as $row) {
-            $this->result[$row->{static::ID_FIELD}] = $this->displayRow((array) $row, $dates);
+            $rows[$row->{static::ID_FIELD}] = $this->displayRow((array) $row, $dates);
         }
 
-        return true;
+        return $rows;
     }
 
     /** @return list<string> */
@@ -511,6 +544,16 @@ abstract class AccountRecord
      * @return list<string>
      */
     public function getPagebrowser(array $search, array $modes): array
+    {
+        return $this->recordPages($search, $modes);
+    }
+
+    /**
+     * @param  array<array-key, scalar>  $search
+     * @param  array<array-key, string>  $modes
+     * @return list<string>
+     */
+    protected function recordPages(array $search, array $modes): array
     {
         $query = $this->filtered($search, $modes)->reorder();
         $sql = $query->toSql();

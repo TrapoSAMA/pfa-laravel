@@ -4,6 +4,16 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ## Unreleased
 
+- Use explicit administrator and TOTP exception operations across web and CLI. Keep administrator domain assignments transactional and preserve the existing TOTP script arguments and failure messages.
+
+- Use explicit shared lookup and write operations for DKIM keys, DKIM signing rules and Fetchmail. Keep private keys out of lists and exports and Fetchmail credentials write-only.
+
+- Use explicit address alias operations for lookup, listing, creation, updates, and deletion across web, CLI, and XML-RPC. Preserve filters, access rules, and existing mailbox forwarding behavior.
+
+- Use shared explicit operations for domain lookup, listing, creation, updates, and removal. Run configured scripts after the related database changes commit.
+
+- Share field definitions across Laravel account operations and remove the old stateful base class. Existing field hooks retain transitional PFAHandler::pacol() compatibility.
+
 ## 0.1.0-beta.7 (2026-11-29)
 
 - Add an installation check option to install only production Composer dependencies and show dependency funding links when Composer is available.

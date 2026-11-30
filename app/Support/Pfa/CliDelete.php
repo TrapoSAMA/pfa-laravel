@@ -52,6 +52,18 @@ class CliDelete extends Shell
     {
         $handler =  new $this->handler_to_use($this->new);
 
+        if ($handler instanceof AccountWrite) {
+            $result = $handler->remove($address);
+            if ($result['errors'] !== []) {
+                $this->err($result['errors']);
+            }
+            if (!$result['saved']) {
+                return 1;
+            }
+            $this->out($result['messages']);
+            return 0;
+        }
+
         if (!$handler->init($address)) {
             $this->err($handler->errormsg);
             return 1;

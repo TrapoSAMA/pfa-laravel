@@ -47,21 +47,29 @@ class CliView extends Shell
     {
         $handler =  new $this->handler_to_use($this->new);
 
-        if (!$handler->init($address)) {
-            $this->err($handler->errormsg);
-            return 1;
-        }
+        if ($handler instanceof AccountRead) {
+            $result = $handler->find($address);
+            if ($result === null) {
+                $this->err($handler->notFoundMessage());
 
-        if (!$handler->view()) {
-            $this->err($handler->errormsg);
-            return 1;
-        }
+                return 1;
+            }
+        } else {
+            if (!$handler->init($address) || !$handler->view()) {
+                $this->err($handler->errormsg);
 
-        $result = $handler->result();
+                return 1;
+            }
+            $result = $handler->result();
+        }
         /**
          * @var array $struct
          */
         $struct = $handler->getStruct();
+
+        if ($handler instanceof Alias && empty($result['is_mailbox']) && isset($struct['goto_mailbox'])) {
+            $struct['goto_mailbox']['display_in_list'] = 0;
+        }
 
         foreach (array_keys($struct) as $field) {
             if (isset($struct[$field]) && empty($struct[$field]['label'])) {

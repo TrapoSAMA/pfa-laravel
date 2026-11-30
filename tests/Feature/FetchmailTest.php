@@ -125,6 +125,22 @@ final class FetchmailTest extends TestCase
         self::assertStringNotContainsString('fixture secret', (string) json_encode($audit));
     }
 
+    public function test_explicit_operations_keep_credentials_write_only_and_preserve_empty_updates(): void
+    {
+        $create = new Fetchmail(1, 'scoped-admin');
+        self::assertFalse($create->create('', ['mailbox' => self::OTHER] + $this->formValues())['saved']);
+        self::assertTrue($create->create('', $this->formValues())['saved']);
+        $stored = db_query_one('SELECT id, src_password FROM test_fetch_rules');
+        $id = (string) $stored['id'];
+        $edit = new Fetchmail(0, 'scoped-admin');
+        self::assertArrayNotHasKey('src_password', $edit->find($id));
+        self::assertArrayNotHasKey('src_password', $edit->search()[(int) $id]);
+        self::assertTrue($edit->update($id, ['src_password' => '', 'src_folder' => 'INBOX'])['saved']);
+        self::assertSame($stored['src_password'], db_query_one('SELECT src_password FROM test_fetch_rules')['src_password']);
+        self::assertTrue($edit->remove($id)['saved']);
+        self::assertNull($edit->find($id));
+    }
+
     public function test_shared_web_form_and_csv_preserve_settings_custom_fields_and_access(): void
     {
         global $CONF;

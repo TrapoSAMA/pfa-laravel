@@ -20,19 +20,9 @@ field, so if you only care about the UI part, jump to
 
 ## How the hook works
 
-When a Handler is constructed it reads a config key named after its primary
-database table plus `_struct_hook`. If that key names a real function, the
-Handler runs `$struct` through it (see `model/PFAHandler.php`):
-
-```php
-$struct_hook = Config::read($this->db_table . '_struct_hook');
-if (!empty($struct_hook) && is_string($struct_hook) && $struct_hook != 'NO' && function_exists($struct_hook)) {
-    $this->struct = $struct_hook($this->struct);
-}
-```
-
-There's one hook per Handler. The config keys all live (empty by default) in
-`pfa-config/config.inc.php`:
+The operation builds its field definitions, then passes them to the configured
+callable for the table's *_struct_hook key. The callable returns the updated
+definitions. The keys are configured in pfa-config/config.inc.php.
 
 | Config key | Entity / table |
 |------------|----------------|
@@ -78,15 +68,13 @@ ALTER TABLE domain ADD COLUMN x_backend_host VARCHAR(255) NULL DEFAULT 'backend1
 
 Put this in `pfa-config/config.local.php` rather than `pfa-config/config.inc.php`, so an upgrade
 won't wipe it out. Point the config key at a function and define that function.
-The tidiest way to build the column definition is `PFAHandler::pacol()`, since
-that's how the core defines its own fields. Using PHP 8's named arguments keeps
-it readable, so you're not left counting positional parameters:
+Use the shared AccountField API with named arguments:
 
 ```php
 $CONF['domain_struct_hook'] = 'domain_struct_hook';
 
 function domain_struct_hook($struct) {
-    $struct['x_backend_host'] = PFAHandler::pacol(
+    $struct['x_backend_host'] = \App\Support\Pfa\AccountField::define(
         allow_editing:   1,
         display_in_form: 1,
         display_in_list: 1,
@@ -122,7 +110,7 @@ language hook is the clean, translatable way and keeps you consistent with core.
 
 The full `pacol()` parameter list (allow_editing, display_in_form,
 display_in_list, type, PALANG_label, PALANG_desc, default, options, and the
-rest) is over in [HANDLER_CLASSES.md](HANDLER_CLASSES.md#pacol-parameters).
+rest) is over in [HANDLER_CLASSES.md](HANDLER_CLASSES.md#field-definition-parameters).
 
 The same trick works for tweaking or hiding existing fields, for example
 `$struct['transport']['display_in_form'] = 0;`.
@@ -216,7 +204,7 @@ so it lives in the repo.
 
 ## The short version
 
-- `*_struct_hook` lets you add, change, or drop Handler fields from config
+- `*_struct_hook` lets you add, change, or drop account fields from config
   alone. No core edits, no fork.
 - Add the DB column yourself. The hook only handles it, it doesn't create it.
 - Prefix your custom columns (and any custom `$PALANG` keys) with `x_`, per

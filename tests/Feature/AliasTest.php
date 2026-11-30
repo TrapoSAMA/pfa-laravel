@@ -90,37 +90,49 @@ final class AliasTest extends TestCase
     {
         db_update('domain', 'domain', 'allowed.test', ['aliases' => 1]);
         $create = new Alias(1, 'scoped-admin');
-        self::assertFalse($create->init('outside@outside.test'));
-        self::assertTrue($create->init('*@ALLOWED.TEST'));
-        self::assertFalse($create->set(['goto' => ['@allowed.test']]));
-        self::assertArrayHasKey('goto', $create->errormsg);
-        self::assertTrue($create->init('*@ALLOWED.TEST'));
-        self::assertTrue($create->set(['goto' => ['@outside.test'], 'goto_default' => '1']));
-        self::assertTrue($create->save(), implode(' ', $create->errormsg));
+        self::assertFalse($create->create('outside@outside.test', ['goto' => ['@allowed.test']])['saved']);
+        $invalid = $create->create('*@ALLOWED.TEST', ['goto' => ['@allowed.test']]);
+        self::assertFalse($invalid['saved']);
+        self::assertArrayHasKey('goto', $invalid['errors']);
+        self::assertTrue($create->create('*@ALLOWED.TEST', ['goto' => ['@outside.test'], 'goto_default' => '1'])['saved']);
         self::assertSame('@outside.test', get_admin_pref('scoped-admin', 'alias_goto_default'));
-        self::assertFalse($create->init('over-quota@allowed.test'));
+        self::assertFalse($create->create('over-quota@allowed.test', ['goto' => [self::OWNER]])['saved']);
         self::assertTrue((new Alias(1))->forMailbox()->init('mailbox-over-quota@allowed.test'));
 
         $admin = new Alias(0, 'scoped-admin');
         self::assertTrue($admin->getList(['_' => 'outside']));
         self::assertSame(['@allowed.test'], array_keys($admin->result()));
-        self::assertTrue($admin->init(self::OWNER));
-        self::assertFalse($admin->delete());
-        self::assertTrue($admin->init('@allowed.test'));
-        self::assertFalse($admin->deleteIfInactive());
-        self::assertTrue($admin->init('@allowed.test'));
-        self::assertTrue($admin->set(['active' => false]));
-        self::assertTrue($admin->save());
-        self::assertTrue($admin->init('@allowed.test'));
-        self::assertTrue($admin->deleteIfInactive());
+        self::assertFalse($admin->remove(self::OWNER)['saved']);
+        self::assertFalse($admin->remove('@allowed.test', inactiveOnly: true)['saved']);
+        self::assertTrue($admin->update('@allowed.test', ['active' => false])['saved']);
+        self::assertTrue($admin->remove('@allowed.test', inactiveOnly: true)['saved']);
 
         db_insert('alias', ['address' => 'postmaster@allowed.test', 'domain' => 'allowed.test', 'goto' => self::OWNER], throw_exceptions: true);
-        self::assertTrue($admin->init('postmaster@allowed.test'));
-        self::assertFalse($admin->set(['goto' => [self::OTHER]]));
-        self::assertFalse($admin->delete());
+        self::assertFalse($admin->update('postmaster@allowed.test', ['goto' => [self::OTHER]])['saved']);
+        self::assertFalse($admin->remove('postmaster@allowed.test')['saved']);
         $global = new Alias(0, 'global-admin');
-        self::assertTrue($global->init('postmaster@allowed.test'));
-        self::assertTrue($global->delete());
+        self::assertTrue($global->remove('postmaster@allowed.test')['saved']);
+    }
+
+    public function test_explicit_alias_reads_share_scope_and_filtered_exports(): void
+    {
+        foreach ([['news@allowed.test', 'allowed.test', true], ['old@allowed.test', 'allowed.test', false],
+            ['news@outside.test', 'outside.test', true]] as [$address, $domain, $active]) {
+            db_insert('alias', ['address' => $address, 'domain' => $domain, 'goto' => self::OWNER, 'active' => $active], throw_exceptions: true);
+        }
+        $aliases = new Alias(0, 'scoped-admin');
+        self::assertSame('news@allowed.test', $aliases->find('NEWS@ALLOWED.TEST')['address']);
+        self::assertNull($aliases->find('news@outside.test'));
+        self::assertSame(['news@allowed.test'], array_keys($aliases->search(['active' => 1], [], 1, 0)));
+        self::assertSame([], $aliases->result());
+
+        $this->withSession(['pfa.admin.username' => 'scoped-admin', 'pfa.virtual.domain' => 'allowed.test', 'pfa.language' => 'en']);
+        $url = '/list.php?table=alias&search%5Bactive%5D=1';
+        $this->get($url)->assertOk()->assertSee('news@allowed.test')->assertDontSee('old@allowed.test')->assertDontSee('news@outside.test');
+        $csv = $this->get($url.'&output=csv')->assertOk()->streamedContent();
+        self::assertStringContainsString('news@allowed.test', $csv);
+        self::assertStringNotContainsString('old@allowed.test', $csv);
+        self::assertStringNotContainsString('news@outside.test', $csv);
     }
 
     public function test_mailbox_forwarding_rechecks_vacation_and_reuses_xmlrpc_and_web_operations(): void
@@ -131,9 +143,8 @@ final class AliasTest extends TestCase
         $update = new Alias(0, $owner, 0);
         self::assertFalse($update->init(self::OTHER));
         self::assertTrue($update->init($owner));
-        self::assertTrue($update->set(['goto' => ['first@outside.test', $vacation], 'goto_mailbox' => true, 'active' => false]));
         db_update('alias', 'address', $owner, ['goto' => "$owner,$vacation"]);
-        self::assertTrue($update->save());
+        self::assertTrue($update->update($owner, ['goto' => ['first@outside.test', $vacation], 'goto_mailbox' => true, 'active' => false])['saved']);
         $row = db_query_one('SELECT goto, active FROM test_address_aliases WHERE address = ?', [$owner]);
         self::assertSame("first@outside.test,$vacation,$owner", $row['goto']);
         self::assertContains($row['active'], [true, 1, '1', 't']);

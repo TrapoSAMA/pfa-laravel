@@ -6,7 +6,7 @@ namespace App\Support\Pfa;
 
 use Illuminate\Database\Query\Builder;
 
-final class Dkim extends AccountRecord
+final class Dkim extends AutoNumberedAccount
 {
     protected const TABLE = 'dkim';
 
@@ -37,12 +37,12 @@ final class Dkim extends AccountRecord
         [$private, $public] = $this->new && $this->domains !== [] ? self::generateKeyPair() : ['', ''];
 
         return [
-            'id' => PFAHandler::pacol(0, 0, 1, 'num', 'pFetchmail_field_id', '', dont_write_to_db: 1),
-            'description' => PFAHandler::pacol(1, 1, 1, 'text', 'description', ''),
-            'selector' => PFAHandler::pacol(1, 1, 1, 'text', 'pDkim_field_selector', 'pDkim_field_selector_desc'),
-            'domain_name' => PFAHandler::pacol(1, 1, 1, 'enum', 'domain', 'pDkim_field_domain_desc', options: $this->domains),
-            'private_key' => PFAHandler::pacol(1, 1, 0, 'txta', 'pDkim_field_pkey', 'pDkim_field_pkey_desc', $private),
-            'public_key' => PFAHandler::pacol(1, 1, 0, 'txta', 'pDkim_field_pub', 'pDkim_field_pub_desc', $public),
+            'id' => AccountField::define(0, 0, 1, 'num', 'pFetchmail_field_id', '', dont_write_to_db: 1),
+            'description' => AccountField::define(1, 1, 1, 'text', 'description', ''),
+            'selector' => AccountField::define(1, 1, 1, 'text', 'pDkim_field_selector', 'pDkim_field_selector_desc'),
+            'domain_name' => AccountField::define(1, 1, 1, 'enum', 'domain', 'pDkim_field_domain_desc', options: $this->domains),
+            'private_key' => AccountField::define(1, 1, 0, 'txta', 'pDkim_field_pkey', 'pDkim_field_pkey_desc', $private),
+            'public_key' => AccountField::define(1, 1, 0, 'txta', 'pDkim_field_pub', 'pDkim_field_pub_desc', $public),
         ];
     }
 
@@ -79,11 +79,11 @@ final class Dkim extends AccountRecord
         return $this->database->table('dkim')->whereIn('domain_name', $this->domains);
     }
 
-    protected function validateScope(array &$values): void
+    protected function validateOperation(array &$values, array &$errors): void
     {
         if (($this->new || array_key_exists('domain_name', $values))
             && ! in_array($values['domain_name'] ?? null, $this->domains, true)) {
-            $this->errormsg['domain_name'] = Config::lang_f('invalid_value_given', 'domain_name');
+            $errors['domain_name'] = Config::lang_f('invalid_value_given', 'domain_name');
         }
     }
 

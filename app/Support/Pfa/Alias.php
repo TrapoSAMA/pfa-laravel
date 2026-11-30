@@ -7,8 +7,9 @@ namespace App\Support\Pfa;
 // Form definitions derived from Postfix Admin model/AliasHandler.php. See licenses/postfixadmin.
 
 use Illuminate\Database\Query\Builder;
+use Illuminate\Database\QueryException;
 
-final class Alias extends AccountRecord
+final class Alias extends AccountRecord implements AccountRead, AccountWrite
 {
     protected const TABLE = 'alias';
 
@@ -67,35 +68,35 @@ final class Alias extends AccountRecord
         $mbgoto = 1 - $this->new;
 
         $fields = [
-            'status' => PFAHandler::pacol(0, 0, 0, 'html', '', '', '', [], 1),
-            'address' => PFAHandler::pacol($this->new, 1, 1, 'mail', 'alias', 'pCreate_alias_catchall_text'),
-            'localpart' => PFAHandler::pacol($this->new, 0, 0, 'text', 'alias', 'pCreate_alias_catchall_text', '',
+            'status' => AccountField::define(0, 0, 0, 'html', '', '', '', [], 1),
+            'address' => AccountField::define($this->new, 1, 1, 'mail', 'alias', 'pCreate_alias_catchall_text'),
+            'localpart' => AccountField::define($this->new, 0, 0, 'text', 'alias', 'pCreate_alias_catchall_text', '',
                 /* options */ [],
                 /* not_in_db */ 1),
-            'domain' => PFAHandler::pacol($this->new, 0, 1, 'enum', 'domain', '', '',
+            'domain' => AccountField::define($this->new, 0, 1, 'enum', 'domain', '', '',
                 /* options */ $this->domains),
-            'description' => PFAHandler::pacol(1, 1, 1, 'text', 'description', ''),
-            'goto' => PFAHandler::pacol(1, 1, 1, 'txtl', 'to', 'pEdit_alias_help', []),
-            'goto_default' => PFAHandler::pacol($this->new, $this->new, 0, 'bool', 'alias_goto_default', '', 0,
+            'description' => AccountField::define(1, 1, 1, 'text', 'description', ''),
+            'goto' => AccountField::define(1, 1, 1, 'txtl', 'to', 'pEdit_alias_help', []),
+            'goto_default' => AccountField::define($this->new, $this->new, 0, 'bool', 'alias_goto_default', '', 0,
                 /* options */ ['stored' => ''],
                 /* not_in_db */ 1),
-            'is_mailbox' => PFAHandler::pacol(0, 0, 1, 'int', '', '', 0,
+            'is_mailbox' => AccountField::define(0, 0, 1, 'int', '', '', 0,
                 /* options */ [],
                 /* not_in_db */ 0,
                 /* dont_write_to_db */ 1,
                 /* select */ 'coalesce(__is_mailbox,0) as is_mailbox', 'LEFT JOIN (SELECT username AS __mailbox_username, 1 AS __is_mailbox FROM '.table_by_key('mailbox').') AS alias_mailbox ON __mailbox_username = address'),
-            '__mailbox_username' => PFAHandler::pacol(0, 0, 1, 'vtxt', '', '', 0),  // filled via is_mailbox
-            'goto_mailbox' => PFAHandler::pacol($mbgoto, $mbgoto, $mbgoto, 'bool', 'pEdit_alias_forward_and_store', '', 0,
+            '__mailbox_username' => AccountField::define(0, 0, 1, 'vtxt', '', '', 0),  // filled via is_mailbox
+            'goto_mailbox' => AccountField::define($mbgoto, $mbgoto, $mbgoto, 'bool', 'pEdit_alias_forward_and_store', '', 0,
                 /* options */ [],
                 /* not_in_db */ 1), // read_from_db_postprocess() sets the value
-            'on_vacation' => PFAHandler::pacol(1, 0, 1, 'bool', 'pUsersMenu_vacation', '', 0,
+            'on_vacation' => AccountField::define(1, 0, 1, 'bool', 'pUsersMenu_vacation', '', 0,
                 /* options */ [],
                 /* not_in_db */ 1), // read_from_db_postprocess() sets the value - TODO: read active flag from vacation table instead?
-            'created' => PFAHandler::pacol(0, 0, 0, 'ts', 'created', ''),
-            'modified' => PFAHandler::pacol(0, 0, 1, 'ts', 'last_modified', ''),
-            'active' => PFAHandler::pacol(1, 1, 1, 'bool', 'active', '', 1),
-            '_can_edit' => PFAHandler::pacol(0, 0, 1, 'vnum', '', '', 0, [], 0, 0, '1 as _can_edit'),
-            '_can_delete' => PFAHandler::pacol(0, 0, 1, 'vnum', '', '', 0, [], 0, 0, ($this->administratorPortal ? '1' : '0').' as _can_delete'), // read_from_db_postprocess() updates the value
+            'created' => AccountField::define(0, 0, 0, 'ts', 'created', ''),
+            'modified' => AccountField::define(0, 0, 1, 'ts', 'last_modified', ''),
+            'active' => AccountField::define(1, 1, 1, 'bool', 'active', '', 1),
+            '_can_edit' => AccountField::define(0, 0, 1, 'vnum', '', '', 0, [], 0, 0, '1 as _can_edit'),
+            '_can_delete' => AccountField::define(0, 0, 1, 'vnum', '', '', 0, [], 0, 0, ($this->administratorPortal ? '1' : '0').' as _can_delete'), // read_from_db_postprocess() updates the value
         ];
 
         if (! $this->administratorPortal) {
@@ -224,6 +225,31 @@ final class Alias extends AccountRecord
         return str_starts_with($id, '*@') ? substr($id, 1) : $id;
     }
 
+    /** @return array<string, mixed>|null */
+    public function find(string $name): ?array
+    {
+        $row = $this->findRecord($this->initialId($name));
+
+        return $row === null || $this->mailboxAliasRestricted($row) ? null : $row;
+    }
+
+    public function search(array $search = [], array $modes = [], int $limit = -1, int $offset = -1): array
+    {
+        return $this->records($search, $modes, $limit, $offset);
+    }
+
+    public function pages(array $search, array $modes): array
+    {
+        return $this->recordPages($search, $modes);
+    }
+
+    /** @param array<string, mixed> $row */
+    private function mailboxAliasRestricted(array $row): bool
+    {
+        return ! empty($row['is_mailbox']) && $this->administratorPortal && ! $this->globalAdmin()
+            && ! Config::bool('alias_control_admin');
+    }
+
     public function init(string $id): bool
     {
         if (! parent::init($id)) {
@@ -234,7 +260,7 @@ final class Alias extends AccountRecord
             $this->fields['goto_mailbox']['editable'] = $this->fields['goto_mailbox']['display_in_form']
                 = $this->fields['goto_mailbox']['display_in_list'] = (int) $mailbox;
         }
-        if ($mailbox && $this->administratorPortal && ! $this->globalAdmin() && ! Config::bool('alias_control_admin')) {
+        if ($this->mailboxAliasRestricted($this->result())) {
             $this->errormsg[] = "Domain administrators do not have the ability to edit user's aliases (check config.inc.php - alias_control_admin)";
 
             return false;
@@ -247,6 +273,16 @@ final class Alias extends AccountRecord
     {
         $address = (string) $this->id;
         $domain = self::domainOf($address);
+        $error = $this->creationError($address, $domain);
+        if ($error !== '') {
+            $this->errormsg['address'] = $error;
+        }
+
+        return $error === '';
+    }
+
+    private function creationError(string $address, string $domain): string
+    {
         $error = match (true) {
             $this->scope()->where('address', $address)->exists() => Config::lang(self::ALREADY_EXISTS),
             substr_count($address, '@') !== 1 || ! $this->mayCreateIn($domain) => Config::lang('pCreate_alias_address_text_error1'),
@@ -255,11 +291,8 @@ final class Alias extends AccountRecord
         if ($error === '' && ! $this->syncMailbox && ! $this->hasCapacity($domain)) {
             $error = Config::lang('pCreate_alias_address_text_error3');
         }
-        if ($error !== '') {
-            $this->errormsg['address'] = $error;
-        }
 
-        return $error === '';
+        return $error;
     }
 
     private function hasCapacity(string $domain): bool
@@ -285,23 +318,35 @@ final class Alias extends AccountRecord
         if (! empty($this->fields['goto_mailbox']['editable']) && isset($input['goto_mailbox'])) {
             $this->deliverLocally = (bool) $input['goto_mailbox'];
         }
+        $this->destinations = $this->parseDestinations((string) $this->id, $input, $this->errormsg);
+    }
+
+    /**
+     * @param  array<string, mixed>  $input
+     * @param  array<array-key, string>  $messages
+     *
+     * @param-out array<array-key, string> $messages
+     *
+     * @return list<string>|null
+     */
+    private function parseDestinations(string $address, array $input, array &$messages): ?array
+    {
         $defined = $this->fields['goto'] ?? [];
         if (! $this->new && (empty($defined['editable']) || ! array_key_exists('goto', $input))) {
-            return;
+            return null;
         }
         $raw = ! empty($defined['editable']) ? ($input['goto'] ?? $defined['default'] ?? []) : ($defined['default'] ?? []);
         if (is_string($raw)) {
             $raw = preg_split('/[\r\n,]+/', $raw) ?: [];
         }
         if (! is_array($raw)) {
-            $this->errormsg['goto'] = Config::lang_f('invalid_value_given', 'goto');
+            $messages['goto'] = Config::lang_f('invalid_value_given', 'goto');
 
-            return;
+            return null;
         }
 
-        $this->destinations = [];
+        $destinations = [];
         $errors = [];
-        $address = (string) $this->id;
         foreach ($raw as $destination) {
             if (! is_string($destination)) {
                 $errors[] = Config::lang_f('invalid_value_given', 'goto');
@@ -325,11 +370,13 @@ final class Alias extends AccountRecord
             if (! $this->syncMailbox && strcasecmp($address, $destination) === 0) {
                 $errors[] = "$destination: ".Config::lang('alias_points_to_itself');
             }
-            $this->destinations[] = $destination;
+            $destinations[] = $destination;
         }
         if ($errors !== []) {
-            $this->errormsg['goto'] = implode('   ', $errors);
+            $messages['goto'] = implode('   ', $errors);
         }
+
+        return $destinations;
     }
 
     protected function validateScope(array &$values): void
@@ -375,15 +422,7 @@ final class Alias extends AccountRecord
         }
 
         $mailbox = $this->database->table('mailbox')->where('username', $address)->exists();
-        $vacationTarget = Vacation::aliasTarget($address);
-        $old = explode(',', $row->goto);
-        $forward = $this->destinations ?? array_values(array_diff($old, $mailbox ? [$vacationTarget, $address, ''] : [$vacationTarget, '']));
-        if (in_array($vacationTarget, $old, true)) {
-            $forward[] = $vacationTarget;
-        }
-        if ($mailbox && ($this->deliverLocally ?? in_array($address, $old, true))) {
-            $forward[] = $address;
-        }
+        $forward = $this->mergeDestinations($address, $row->goto, $mailbox, $this->destinations, $this->deliverLocally);
         if ($forward === []) {
             $this->errormsg['goto'] = Config::lang('pEdit_alias_goto_text_error1');
 
@@ -394,13 +433,175 @@ final class Alias extends AccountRecord
         return true;
     }
 
+    /** @param list<string>|null $destinations
+     * @return list<string>
+     */
+    private function mergeDestinations(string $address, string $goto, bool $mailbox, ?array $destinations, ?bool $deliverLocally): array
+    {
+        $vacationTarget = Vacation::aliasTarget($address);
+        $old = explode(',', $goto);
+        $forward = $destinations ?? array_values(array_diff($old, $mailbox ? [$vacationTarget, $address, ''] : [$vacationTarget, '']));
+        if (in_array($vacationTarget, $old, true)) {
+            $forward[] = $vacationTarget;
+        }
+        if ($mailbox && ($deliverLocally ?? in_array($address, $old, true))) {
+            $forward[] = $address;
+        }
+
+        return $forward;
+    }
+
     protected function afterSave(array $values): void
     {
         if ($this->storeDefault && $this->actor !== '' && is_string($values['goto'] ?? null)) {
-            $this->database->table('admin_preferences')->upsert([
-                ['username' => $this->actor, 'pref_key' => 'alias_goto_default', 'pref_value' => $values['goto']],
-            ], ['username', 'pref_key'], ['pref_value']);
+            $this->savePreference($values['goto']);
         }
+    }
+
+    private function savePreference(string $goto): void
+    {
+        $this->database->table('admin_preferences')->upsert([
+            ['username' => $this->actor, 'pref_key' => 'alias_goto_default', 'pref_value' => $goto],
+        ], ['username', 'pref_key'], ['pref_value']);
+    }
+
+    public function create(string $name, array $input): array
+    {
+        return $this->write($name, $input, true);
+    }
+
+    public function update(string $name, array $input): array
+    {
+        return $this->write($name, $input, false);
+    }
+
+    /**
+     * @param  array<string, mixed>  $input
+     * @return array{saved: bool, errors: array<array-key, string>, messages: array<array-key, string>}
+     */
+    private function write(string $name, array $input, bool $creating): array
+    {
+        $address = $this->initialId($name);
+        $domain = self::domainOf($address);
+        $failure = Config::lang_f($creating ? 'pCreate_alias_result_error' : 'pEdit_alias_result_error', $address);
+        if (! $this->authorized() || $creating !== ($this->new !== 0)) {
+            return $this->writeFailure([$failure]);
+        }
+        if ($creating && ($error = $this->creationError($address, $domain)) !== '') {
+            return $this->writeFailure(['address' => $error]);
+        }
+        $errors = [];
+        $destinations = $this->parseDestinations($address, $input, $errors);
+        if ($creating && $destinations === []) {
+            $errors['goto'] ??= Config::lang('pEdit_alias_goto_text_error1');
+        }
+        $values = $this->validateFields($input, $errors);
+        if ($errors !== []) {
+            return $this->writeFailure($errors);
+        }
+
+        $db = $this->database->connection();
+        try {
+            $error = $db->transaction(function () use ($creating, $address, $domain, $input, $values, $destinations, $db, $failure): ?string {
+                $now = $db->raw('CURRENT_TIMESTAMP');
+                if ($creating) {
+                    if (! $this->mayCreateIn($domain)
+                        || $this->database->table('domain')->where('domain', $domain)->lockForUpdate()->first(['domain']) === null
+                        || (! $this->syncMailbox && ! $this->hasCapacity($domain))) {
+                        return $failure;
+                    }
+                    $goto = implode(',', array_unique($destinations ?? []));
+                    if (! $this->database->table(self::TABLE)->insert(array_replace($values, [
+                        'address' => $address, 'domain' => $domain, 'goto' => $goto, 'created' => $now, 'modified' => $now,
+                    ]))) {
+                        return $failure;
+                    }
+                    if ($this->actor !== '' && ! empty($this->fields['goto_default']['editable']) && ! empty($input['goto_default'])) {
+                        $this->savePreference($goto);
+                    }
+
+                    return null;
+                }
+
+                $query = $this->scope()->where('address', $address);
+                $locked = (clone $query)->lockForUpdate()->value('goto');
+                $row = $this->find($address);
+                if (! is_string($locked) || $row === null || empty($row['_can_edit'])) {
+                    return Config::lang_f('edit_not_allowed', $address);
+                }
+                if (! $this->administratorPortal) {
+                    unset($values['active'], $values['description'], $values['domain']);
+                }
+                $mailbox = ! empty($row['is_mailbox']);
+                $local = $mailbox && ! empty($this->fields['goto_mailbox']['editable']) && isset($input['goto_mailbox'])
+                    ? (bool) $input['goto_mailbox'] : null;
+                if ($destinations !== null || $local !== null) {
+                    if ($destinations === [] && (! $mailbox || ! ($local ?? ! empty($row['goto_mailbox'])))) {
+                        return Config::lang('pEdit_alias_goto_text_error1');
+                    }
+                    $targets = $this->mergeDestinations($address, $locked, $mailbox, $destinations, $local);
+                    if ($targets === []) {
+                        return Config::lang('pEdit_alias_goto_text_error1');
+                    }
+                    $values['goto'] = implode(',', array_unique($targets));
+                }
+                $query->update(array_replace($values, ['modified' => $now]));
+
+                return null;
+            }, 3);
+        } catch (QueryException $exception) {
+            error_log('Alias write failed. SQLSTATE: '.$exception->getCode());
+            $error = $failure;
+        }
+        if ($error !== null) {
+            return $this->writeFailure([$error]);
+        }
+
+        db_log($domain, $creating ? self::CREATE_ACTION : self::EDIT_ACTION, $address, $this->actor !== '' ? $this->actor : null);
+
+        return ['saved' => true, 'errors' => [], 'messages' => ['success' => Config::lang_f($creating ? 'pCreate_alias_result_success' : 'alias_updated', $address)]];
+    }
+
+    public function remove(string $name, bool $inactiveOnly = false): array
+    {
+        $address = $this->initialId($name);
+        try {
+            $error = $this->database->connection()->transaction(function () use ($address, $inactiveOnly): ?string {
+                $query = $this->scope()->where('address', $address);
+                if ((clone $query)->lockForUpdate()->first(['address']) === null) {
+                    return Config::lang(self::DOES_NOT_EXIST);
+                }
+                $row = $this->findRecord($address);
+                if (! empty($row['is_mailbox'])) {
+                    return Config::lang('mailbox_alias_cant_be_deleted');
+                }
+                if (empty($row['_can_delete'])) {
+                    return Config::lang_f('protected_alias_cant_be_deleted', $address);
+                }
+                if ($inactiveOnly) {
+                    $query->where('active', false);
+                }
+
+                return $query->delete() === 1 ? null : Config::lang(self::DOES_NOT_EXIST);
+            }, 3);
+        } catch (QueryException $exception) {
+            error_log('Alias removal failed. SQLSTATE: '.$exception->getCode());
+            $error = Config::lang(self::DOES_NOT_EXIST);
+        }
+        if ($error !== null) {
+            return $this->writeFailure([$error]);
+        }
+        db_log(self::domainOf($address), self::DELETE_ACTION, $address, $this->actor !== '' ? $this->actor : null);
+
+        return ['saved' => true, 'errors' => [], 'messages' => [Config::lang_f('pDelete_delete_success', $address)]];
+    }
+
+    /** @param array<array-key, string> $errors
+     * @return array{saved: false, errors: array<array-key, string>, messages: array{}}
+     */
+    private function writeFailure(array $errors): array
+    {
+        return ['saved' => false, 'errors' => $errors, 'messages' => []];
     }
 
     protected function displayRow(array $row, array $dates): array

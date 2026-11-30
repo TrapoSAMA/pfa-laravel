@@ -89,10 +89,8 @@ final class SetupController
 
         $handler = new Admin(1, 'setup.php');
         $values = ['username' => $username, 'password' => $password, 'password2' => $confirmation, 'superadmin' => 1, 'domains' => [], 'active' => 1];
-        if (! $handler->init($username) || ! $handler->set($values)) {
-            return [false, $handler->errormsg];
-        }
+        $result = $handler->create($username, $values);
 
-        return [$handler->save(), $handler->errormsg];
+        return [$result['saved'], $result['errors']];
     }
 }

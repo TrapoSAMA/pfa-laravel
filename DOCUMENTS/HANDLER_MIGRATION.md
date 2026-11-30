@@ -81,7 +81,10 @@ also complete on main. Domains, address aliases, and mailboxes are complete
 on main. All concrete handlers have been migrated. The review of PFAHandler.php
 and shared compatibility helpers is a separate follow-up.
 
-Review PFAHandler.php after its concrete consumers have migrated. Its public
-pacol() field definition helper also has a documented configuration contract.
-Inventory hook users and preserve a supported compatibility path before
-removing the base class or that helper.
+AccountField::define() is the public field definition API. The old stateful
+base class has been removed. A compatibility adapter still accepts
+PFAHandler::pacol() calls from existing configuration hooks.
+
+The pilot is complete. The web form and CLI call Domain::create() directly.
+The domain and its default aliases commit together before the configured script runs.
+Domain edits, status changes and removal also use explicit operations from their web and CLI entry points. Domain lookup, listing, CSV, and pagination now return results directly. Address alias lookups, list, CSV, and pagination now return results directly as well. Address alias writes now use create(), update(), and remove() from web, CLI, XML-RPC and mailbox synchronization. DKIM keys, signing rules, and Fetchmail now share explicit read and write operations. Administrator and TOTP exception reads and writes are explicit in the web and CLI. The next block is mailbox reads.

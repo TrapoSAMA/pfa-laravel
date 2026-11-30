@@ -6,7 +6,7 @@ namespace App\Support;
 
 use App\Support\Pfa\Config;
 use App\Support\Pfa\Login;
-use App\Support\Pfa\PFAHandler;
+use App\Support\Pfa\AccountField;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\QueryException;
 use SensitiveParameter;
@@ -25,12 +25,12 @@ final readonly class AdminPassword
     public function fields(): array
     {
         $fields = [
-            'username' => PFAHandler::pacol(0, 1, 1, 'text', 'admin', ''),
-            'oldpass' => PFAHandler::pacol(1, 1, 0, 'pass', 'pPassword_password_current', '', not_in_db: 1),
-            'password' => PFAHandler::pacol(1, 1, 0, 'pass', 'pPassword_password', ''),
-            'password2' => PFAHandler::pacol(1, 1, 0, 'pass', 'pPassword_password2', '', dont_write_to_db: 1, select: 'password as password2'),
-            '_can_delete' => PFAHandler::pacol(0, 0, 1, 'vnum', '', '', dont_write_to_db: 1, select: '0 as _can_delete'),
-            '_can_edit' => PFAHandler::pacol(0, 0, 1, 'vnum', '', '', dont_write_to_db: 1, select: '1 as _can_edit'),
+            'username' => AccountField::define(0, 1, 1, 'text', 'admin', ''),
+            'oldpass' => AccountField::define(1, 1, 0, 'pass', 'pPassword_password_current', '', not_in_db: 1),
+            'password' => AccountField::define(1, 1, 0, 'pass', 'pPassword_password', ''),
+            'password2' => AccountField::define(1, 1, 0, 'pass', 'pPassword_password2', '', dont_write_to_db: 1, select: 'password as password2'),
+            '_can_delete' => AccountField::define(0, 0, 1, 'vnum', '', '', dont_write_to_db: 1, select: '0 as _can_delete'),
+            '_can_edit' => AccountField::define(0, 0, 1, 'vnum', '', '', dont_write_to_db: 1, select: '1 as _can_edit'),
         ];
         $hook = Config::read('admin_struct_hook');
 

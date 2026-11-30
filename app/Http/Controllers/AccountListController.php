@@ -6,6 +6,7 @@ namespace App\Http\Controllers;
 
 use App\Support\DomainAliases;
 use App\Support\ListCsv;
+use App\Support\Pfa\AccountRead;
 use App\Support\Pfa\Domain;
 use App\Support\PostfixAdmin;
 use Config;
@@ -87,18 +88,23 @@ final class AccountListController
                 }
 
                 try {
-                    $handler->getList($search, $modes);
+                    if ($handler instanceof AccountRead) {
+                        $rows = $handler->search($search, $modes);
+                    } else {
+                        $handler->getList($search, $modes);
+                        $rows = $handler->result();
+                    }
                 } catch (InvalidArgumentException) {
                     abort(400);
                 }
                 $domain = in_array($table, ['dkim', 'dkimsigning', 'domain'], true) ? null : $request->input('fDomain', $request->query('domain', $request->session()->get('pfa.virtual.domain')));
 
-                return ListCsv::download($table, $fields, $handler->result(), $domain);
+                return ListCsv::download($table, $fields, $rows, $domain);
             }
 
             $size = max(1, (int) Config::read('page_size'));
             try {
-                $pages = $query !== null ? $domainAliases->listPages($query) : $handler->getPagebrowser($search, $modes);
+                $pages = $query !== null ? $domainAliases->listPages($query) : ($handler instanceof AccountRead ? $handler->pages($search, $modes) : $handler->getPagebrowser($search, $modes));
             } catch (InvalidArgumentException) {
                 abort(400);
             }
@@ -106,6 +112,8 @@ final class AccountListController
             $offset = min(max(0, count($pages) - 1), intdiv(max(0, $requestedOffset ?: 0), $size)) * $size;
             if ($query !== null) {
                 $rows = $domainAliases->listRows($query->limit($size)->offset($offset), $fields);
+            } elseif ($handler instanceof AccountRead) {
+                $rows = $handler->search($search, $modes, $size, $offset);
             } else {
                 $handler->getList($search, $modes, $size, $offset);
                 $rows = $handler->result();

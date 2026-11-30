@@ -8,11 +8,12 @@ namespace App\Support\Pfa;
 
 use App\Support\DomainAliases;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Database\QueryException;
 use InvalidArgumentException;
 use LogicException;
 use RuntimeException;
 
-final class Domain extends AccountRecord
+final class Domain extends AccountRecord implements AccountRead, AccountWrite
 {
     protected const TABLE = 'domain';
 
@@ -107,57 +108,57 @@ final class Domain extends AccountRecord
         }
 
         return [
-            'domain' => PFAHandler::pacol($this->new, 1, 1, 'text', 'domain', '', '', [], 0, 0, '', '', 'list-virtual.php?domain=%s'),
-            'full_mailbox_count' => PFAHandler::pacol(0, 0, 1, 'vnum', '', '', '', [], 0, 0, 'coalesce(__full_mailbox_count,0) as full_mailbox_count'),
-            'mfa' => PFAHandler::pacol(0, 0, 1, 'vnum', '', '', 0, [], 0, 1,
+            'domain' => AccountField::define($this->new, 1, 1, 'text', 'domain', '', '', [], 0, 0, '', '', 'list-virtual.php?domain=%s'),
+            'full_mailbox_count' => AccountField::define(0, 0, 1, 'vnum', '', '', '', [], 0, 0, 'coalesce(__full_mailbox_count,0) as full_mailbox_count'),
+            'mfa' => AccountField::define(0, 0, 1, 'vnum', '', '', 0, [], 0, 1,
                 'CASE WHEN EXISTS (SELECT 1 FROM '.table_by_key('mailbox').' AS mfa_mailbox'
                 .' WHERE mfa_mailbox.domain = '.table_by_key('domain').".domain AND mfa_mailbox.totp_secret IS NOT NULL AND mfa_mailbox.totp_secret <> '') THEN 1 ELSE 0 END AS mfa"),
-            'dns_active' => PFAHandler::pacol(0, 0, 1, 'bool', '', ''),
-            'dns_checked' => PFAHandler::pacol(0, 0, 1, 'ts', '', '', null),
-            'description' => PFAHandler::pacol($super, $super, $super, 'text', 'description', ''),
+            'dns_active' => AccountField::define(0, 0, 1, 'bool', '', ''),
+            'dns_checked' => AccountField::define(0, 0, 1, 'ts', '', '', null),
+            'description' => AccountField::define($super, $super, $super, 'text', 'description', ''),
 
-            'aliases' => PFAHandler::pacol($super, $super, 0, 'num', 'aliases', 'pAdminEdit_domain_aliases_text', Config::read('aliases')),
-            'alias_count' => PFAHandler::pacol(0, 0, 1, 'vnum', '', '', '', [],
+            'aliases' => AccountField::define($super, $super, 0, 'num', 'aliases', 'pAdminEdit_domain_aliases_text', Config::read('aliases')),
+            'alias_count' => AccountField::define(0, 0, 1, 'vnum', '', '', '', [],
                 /* not_in_db */ 0,
                 /* dont_write_to_db */ 1,
                 /* select */ 'coalesce(__alias_count,0) - coalesce(__mailbox_count,0)  as alias_count',
                 /* extrafrom */ 'left join ( select count(*) as __alias_count, domain as __alias_domain from '.table_by_key('alias').
                               ' group by domain) as __alias on domain = __alias_domain'),
-            'aliases_quot' => PFAHandler::pacol(0, 0, 1, 'quot', 'aliases', '', 0, [], 0, 0, db_quota_text('__alias_count - coalesce(__mailbox_count,0)', 'aliases', 'aliases_quot')),
-            '_aliases_quot_percent' => PFAHandler::pacol(0, 0, 1, 'vnum', '', '', 0, [], 0, 0, db_quota_percent('__alias_count - coalesce(__mailbox_count,0)', 'aliases', '_aliases_quot_percent')),
+            'aliases_quot' => AccountField::define(0, 0, 1, 'quot', 'aliases', '', 0, [], 0, 0, db_quota_text('__alias_count - coalesce(__mailbox_count,0)', 'aliases', 'aliases_quot')),
+            '_aliases_quot_percent' => AccountField::define(0, 0, 1, 'vnum', '', '', 0, [], 0, 0, db_quota_percent('__alias_count - coalesce(__mailbox_count,0)', 'aliases', '_aliases_quot_percent')),
 
-            'mailboxes' => PFAHandler::pacol($super, $super, 0, 'num', 'mailboxes', 'pAdminEdit_domain_aliases_text', Config::read('mailboxes')),
-            'mailbox_count' => PFAHandler::pacol(0, 0, 1, 'vnum', '', '', '', [], 0, 1,
+            'mailboxes' => AccountField::define($super, $super, 0, 'num', 'mailboxes', 'pAdminEdit_domain_aliases_text', Config::read('mailboxes')),
+            'mailbox_count' => AccountField::define(0, 0, 1, 'vnum', '', '', '', [], 0, 1,
                 /* select */ 'coalesce(__mailbox_count,0) as mailbox_count',
                 /* extrafrom */ 'left join ( select count(*) as __mailbox_count, sum(quota) as __total_quota'.$mailbox_quota_select.$mailbox_full_select.$smtpCount.', domain as __mailbox_domain from '.table_by_key('mailbox').$mailbox_quota_join.
                               ' group by domain) as __mailbox on domain = __mailbox_domain'),
-            'mailboxes_quot' => PFAHandler::pacol(0, 0, 1, 'quot', 'mailboxes', '', 0, [], 0, 0, db_quota_text('__mailbox_count', 'mailboxes', 'mailboxes_quot')),
-            '_mailboxes_quot_percent' => PFAHandler::pacol(0, 0, 1, 'vnum', '', '', 0, [], 0, 0, db_quota_percent('__mailbox_count', 'mailboxes', '_mailboxes_quot_percent')),
+            'mailboxes_quot' => AccountField::define(0, 0, 1, 'quot', 'mailboxes', '', 0, [], 0, 0, db_quota_text('__mailbox_count', 'mailboxes', 'mailboxes_quot')),
+            '_mailboxes_quot_percent' => AccountField::define(0, 0, 1, 'vnum', '', '', 0, [], 0, 0, db_quota_percent('__mailbox_count', 'mailboxes', '_mailboxes_quot_percent')),
 
-            'maxquota' => PFAHandler::pacol($editquota, $editquota, $show_maxquota, 'num', 'pAdminEdit_domain_maxquota', 'pAdminEdit_domain_maxquota_text', Config::read('maxquota')),
+            'maxquota' => AccountField::define($editquota, $editquota, $show_maxquota, 'num', 'pAdminEdit_domain_maxquota', 'pAdminEdit_domain_maxquota_text', Config::read('maxquota')),
 
-            'quota' => PFAHandler::pacol($edit_dom_q, $edit_dom_q, 0, 'num', 'pAdminEdit_domain_quota', 'pAdminEdit_domain_maxquota_text', $domain_quota_default),
-            'total_quota' => PFAHandler::pacol(0, 0, 1, 'vnum', '', '', '', [], 0, 0, "$query_used_domainquota AS total_quota" /* extrafrom */ /* already in mailbox_count */),
-            'total_quota_used' => PFAHandler::pacol(0, 0, 1, 'vnum', '', '', '', [], 0, 0, "$query_display_domainquota AS total_quota_used" /* extrafrom */ /* already in mailbox_count */),
-            'total_quot' => PFAHandler::pacol(0, 0, $dom_q, 'quot', 'pAdminList_domain_quota', '', 0, [], 0, 0, db_quota_text($query_used_domainquota, 'quota', 'total_quot')),
-            '_total_quot_percent' => PFAHandler::pacol(0, 0, $dom_q, 'vnum', '', '', 0, [], 0, 0, db_quota_percent($query_display_domainquota, 'quota', '_total_quot_percent')),
+            'quota' => AccountField::define($edit_dom_q, $edit_dom_q, 0, 'num', 'pAdminEdit_domain_quota', 'pAdminEdit_domain_maxquota_text', $domain_quota_default),
+            'total_quota' => AccountField::define(0, 0, 1, 'vnum', '', '', '', [], 0, 0, "$query_used_domainquota AS total_quota" /* extrafrom */ /* already in mailbox_count */),
+            'total_quota_used' => AccountField::define(0, 0, 1, 'vnum', '', '', '', [], 0, 0, "$query_display_domainquota AS total_quota_used" /* extrafrom */ /* already in mailbox_count */),
+            'total_quot' => AccountField::define(0, 0, $dom_q, 'quot', 'pAdminList_domain_quota', '', 0, [], 0, 0, db_quota_text($query_used_domainquota, 'quota', 'total_quot')),
+            '_total_quot_percent' => AccountField::define(0, 0, $dom_q, 'vnum', '', '', 0, [], 0, 0, db_quota_percent($query_display_domainquota, 'quota', '_total_quot_percent')),
 
-            'transport' => PFAHandler::pacol($transp, $transp, $transp, 'enum', 'transport', 'pAdminEdit_domain_transport_text', Config::read('transport_default'),
+            'transport' => AccountField::define($transp, $transp, $transp, 'enum', 'transport', 'pAdminEdit_domain_transport_text', Config::read('transport_default'),
                 /* options */ Config::read_array('transport_options')),
-            'backupmx' => PFAHandler::pacol($super, $super, 1, 'bool', 'pAdminEdit_domain_backupmx', '', 0),
-            'active' => PFAHandler::pacol($super, $super, 1, 'bool', 'active', '', 1),
-            'smtp_status' => PFAHandler::pacol(0, 0, (int) $smtpStatus, 'vnum', '', '', 0, [], 0, 0,
+            'backupmx' => AccountField::define($super, $super, 1, 'bool', 'pAdminEdit_domain_backupmx', '', 0),
+            'active' => AccountField::define($super, $super, 1, 'bool', 'active', '', 1),
+            'smtp_status' => AccountField::define(0, 0, (int) $smtpStatus, 'vnum', '', '', 0, [], 0, 0,
                 $smtpStatus ? 'coalesce(__smtp_enabled_count,0) as smtp_status' : '0 as smtp_status'),
-            'default_aliases' => PFAHandler::pacol($this->new, $this->new, 0, 'bool', 'pAdminCreate_domain_defaultaliases', '', 1, [], /* not in db */ 1),
-            'created' => PFAHandler::pacol(0, 0, 0, 'ts', 'created', ''),
-            'modified' => PFAHandler::pacol(0, 0, $super, 'ts', 'last_modified', ''),
-            'password_expiry' => PFAHandler::pacol($super, $pwexp, $show_pwexp, 'num', $pwexp_label, 'password_expiration_desc', 365),
-            '_can_edit' => PFAHandler::pacol(0, 0, 1, 'int', '', '', 0,
+            'default_aliases' => AccountField::define($this->new, $this->new, 0, 'bool', 'pAdminCreate_domain_defaultaliases', '', 1, [], /* not in db */ 1),
+            'created' => AccountField::define(0, 0, 0, 'ts', 'created', ''),
+            'modified' => AccountField::define(0, 0, $super, 'ts', 'last_modified', ''),
+            'password_expiry' => AccountField::define($super, $pwexp, $show_pwexp, 'num', $pwexp_label, 'password_expiration_desc', 365),
+            '_can_edit' => AccountField::define(0, 0, 1, 'int', '', '', 0,
                 /* options */ [],
                 /* not_in_db */ 0,
                 /* dont_write_to_db */ 1,
                 /* select */ (int) $this->canManage().' as _can_edit'),
-            '_can_delete' => PFAHandler::pacol(0, 0, 1, 'int', '', '', 0,
+            '_can_delete' => AccountField::define(0, 0, 1, 'int', '', '', 0,
                 /* options */ [],
                 /* not_in_db */ 0,
                 /* dont_write_to_db */ 1,
@@ -202,6 +203,32 @@ final class Domain extends AccountRecord
         return $query->where('active', true)->where('backupmx', false)->whereIn('domain', $assigned);
     }
 
+    /** @return array<string, mixed>|null */
+    public function find(string $name): ?array
+    {
+        return $this->findRecord($this->initialId($name));
+    }
+
+    /**
+     * @param  array<array-key, scalar>  $search
+     * @param  array<array-key, string>  $modes
+     * @return array<array-key, array<string, mixed>>
+     */
+    public function search(array $search = [], array $modes = [], int $limit = -1, int $offset = -1): array
+    {
+        return $this->records($search, $modes, $limit, $offset);
+    }
+
+    /**
+     * @param  array<array-key, scalar>  $search
+     * @param  array<array-key, string>  $modes
+     * @return list<string>
+     */
+    public function pages(array $search, array $modes): array
+    {
+        return $this->recordPages($search, $modes);
+    }
+
     protected function initialId(string $id): string
     {
         return strtolower($id);
@@ -216,16 +243,72 @@ final class Domain extends AccountRecord
         }
 
         $id = (string) $this->id;
-        $error = match (true) {
-            $id === 'all' || $this->scope()->where('domain', $id)->exists() => Config::lang(self::ALREADY_EXISTS),
-            $id === strtolower(Config::read_string('vacation_domain')) => Config::lang('domain_conflict_vacation_domain'),
-            default => check_domain($id),
-        };
+        $error = $this->newIdError($id);
         if ($error !== '') {
             $this->errormsg['domain'] = $error;
         }
 
         return $error === '';
+    }
+
+    private function newIdError(string $id): string
+    {
+        return match (true) {
+            $id === 'all' || $this->scope()->where('domain', $id)->exists() => Config::lang(self::ALREADY_EXISTS),
+            $id === strtolower(Config::read_string('vacation_domain')) => Config::lang('domain_conflict_vacation_domain'),
+            default => check_domain($id),
+        };
+    }
+
+    /**
+     * Create a domain using the actor and field definitions supplied at construction.
+     *
+     * @param  array<string, mixed>  $input
+     * @return array{saved: bool, errors: array<array-key, string>, messages: array<string, string>}
+     */
+    public function create(string $name, array $input): array
+    {
+        $domain = $this->initialId($name);
+        if (! $this->new || ! $this->canManage()) {
+            return ['saved' => false, 'errors' => [Config::lang_f('edit_not_allowed', $domain)], 'messages' => []];
+        }
+        $error = $this->newIdError($domain);
+        if ($error !== '') {
+            return ['saved' => false, 'errors' => ['domain' => $error], 'messages' => []];
+        }
+
+        $errors = [];
+        $values = $this->validateFields($input, $errors);
+        $this->validateExpiry($values, $errors);
+        if ($errors !== []) {
+            return ['saved' => false, 'errors' => $errors, 'messages' => []];
+        }
+
+        $connection = $this->database->connection();
+        try {
+            $saved = $connection->transaction(function () use ($domain, $values, $input, $connection): bool {
+                if (! $this->canManage()) {
+                    return false;
+                }
+                $now = $connection->raw('CURRENT_TIMESTAMP');
+                if (! $this->database->table(self::TABLE)->insert(array_replace($values, ['domain' => $domain, 'created' => $now, 'modified' => $now]))) {
+                    return false;
+                }
+                if ($this->wantsDefaultAliases($input)) {
+                    $this->insertDefaultAliases($domain);
+                }
+
+                return true;
+            }, 3);
+        } catch (QueryException $error) {
+            error_log('Domain creation failed. SQLSTATE: '.$error->getCode());
+            $saved = false;
+        }
+        if (! $saved) {
+            return ['saved' => false, 'errors' => [Config::lang_f('pAdminCreate_domain_result_error', $domain)], 'messages' => []];
+        }
+
+        return $this->afterWrite($domain, self::CREATE_ACTION, 'domain_postcreation_script', 'domain_postcreate_failed', 'pAdminCreate_domain_result_success');
     }
 
     protected function prepareInput(array $input): void
@@ -236,19 +319,35 @@ final class Domain extends AccountRecord
 
             return;
         }
+        $this->defaultAliases = $this->new !== 0 && $this->wantsDefaultAliases($input);
+    }
+
+    /** @param array<string, mixed> $input */
+    private function wantsDefaultAliases(array $input): bool
+    {
         $field = $this->getStruct()['default_aliases'] ?? [];
-        if ($this->new && $field !== []) {
-            $this->defaultAliases = ! empty($field['editable']) ? ! empty($input['default_aliases'] ?? $field['default']) : ! empty($field['default']);
+        if ($field === []) {
+            return false;
         }
+
+        return ! empty($field['editable']) ? ! empty($input['default_aliases'] ?? $field['default']) : ! empty($field['default']);
     }
 
     protected function validateScope(array &$values): void
+    {
+        $this->validateExpiry($values, $this->errormsg);
+    }
+
+    /** @param array<string, mixed> $values
+     * @param  array<array-key, string>  $errors
+     */
+    private function validateExpiry(array &$values, array &$errors): void
     {
         if (array_key_exists('password_expiry', $values)) {
             $value = $values['password_expiry'];
             if ((! is_int($value) && ! is_string($value)) || preg_match('/^(0|[1-9][0-9]*)$/D', (string) $value) !== 1
                 || (int) $value > PASSWORD_EXPIRATION_MAX_DAYS) {
-                $this->errormsg['password_expiry'] = Config::lang_f('invalid_value_given', 'password_expiry');
+                $errors['password_expiry'] = Config::lang_f('invalid_value_given', 'password_expiry');
             } else {
                 $values['password_expiry'] = (int) $value;
             }
@@ -266,7 +365,11 @@ final class Domain extends AccountRecord
             return;
         }
 
-        $domain = (string) $this->id;
+        $this->insertDefaultAliases((string) $this->id);
+    }
+
+    private function insertDefaultAliases(string $domain): void
+    {
         $timestamp = $this->database->connection()->raw('CURRENT_TIMESTAMP');
         foreach (Config::read_array('default_aliases') as $address => $goto) {
             $this->database->table('alias')->insert([
@@ -315,12 +418,19 @@ final class Domain extends AccountRecord
 
             return false;
         }
-        if (Config::bool('alias_domain') && (new DomainAliases($this->database))->hasTarget($this->allDomainNames(), $domain)) {
+        if ($this->isAliasTarget($domain)) {
             $this->errormsg[] = Config::lang_f('delete_domain_aliasdomain_target', $domain);
 
             return false;
         }
 
+        $this->deleteRelatedRows($domain);
+
+        return true;
+    }
+
+    private function deleteRelatedRows(string $domain): void
+    {
         $escaped = strtr($domain, ['!' => '!!', '%' => '!%', '_' => '!_']);
         foreach (['vacation_notification' => 'on_vacation', 'quota' => 'username', 'quota2' => 'username', 'fetchmail' => 'mailbox'] as $table => $field) {
             $this->database->table($table)->where($field, $domain)->orWhereRaw("$field LIKE ? ESCAPE '!'", ['%@'.$escaped])->delete();
@@ -329,7 +439,109 @@ final class Domain extends AccountRecord
             $this->database->table($table)->where($field, $domain)->delete();
         }
 
-        return true;
+    }
+
+    /**
+     * @param  array<string, mixed>  $input
+     * @return array{saved: bool, errors: array<array-key, string>, messages: array<string, string>}
+     */
+    public function update(string $name, array $input): array
+    {
+        $domain = $this->initialId($name);
+        if ($this->new || ! $this->canManage()) {
+            return $this->failedUpdate(Config::lang_f('edit_not_allowed', $domain));
+        }
+        $errors = [];
+        $values = $this->validateFields($input, $errors);
+        $this->validateExpiry($values, $errors);
+        if ($errors !== []) {
+            return ['saved' => false, 'errors' => $errors, 'messages' => []];
+        }
+
+        $connection = $this->database->connection();
+        try {
+            $error = $connection->transaction(function () use ($domain, $values, $connection): ?string {
+                $error = $this->lockWriteTarget($domain, '_can_edit', 'edit_not_allowed');
+                if ($error !== null) {
+                    return $error;
+                }
+                $this->database->table(self::TABLE)->where('domain', $domain)->update(array_replace($values, ['modified' => $connection->raw('CURRENT_TIMESTAMP')]));
+
+                return null;
+            }, 3);
+        } catch (QueryException $exception) {
+            error_log('Domain update failed. SQLSTATE: '.$exception->getCode());
+            $error = Config::lang_f('pAdminEdit_domain_result_error', $domain);
+        }
+
+        return $error !== null
+            ? $this->failedUpdate($error)
+            : $this->afterWrite($domain, self::EDIT_ACTION, 'domain_postedit_script', 'domain_postedit_failed', 'domain_updated');
+    }
+
+    /** @return array{saved: bool, errors: array<array-key, string>, messages: array<string, string>} */
+    public function remove(string $name): array
+    {
+        $domain = $this->initialId($name);
+        if (! $this->canManage()) {
+            return $this->failedUpdate(Config::lang_f('no_delete_permissions', $domain));
+        }
+
+        try {
+            $error = $this->database->connection()->transaction(function () use ($domain): ?string {
+                $error = $this->lockWriteTarget($domain, '_can_delete', 'no_delete_permissions');
+                if ($error !== null) {
+                    return $error;
+                }
+                if ($this->isAliasTarget($domain)) {
+                    return Config::lang_f('delete_domain_aliasdomain_target', $domain);
+                }
+                $this->deleteRelatedRows($domain);
+                $this->database->table(self::TABLE)->where('domain', $domain)->delete();
+
+                return null;
+            }, 3);
+        } catch (QueryException $exception) {
+            error_log('Domain removal failed. SQLSTATE: '.$exception->getCode());
+            $error = Config::lang_f('pAdminEdit_domain_result_error', $domain);
+        }
+
+        return $error !== null
+            ? $this->failedUpdate($error)
+            : $this->afterWrite($domain, self::DELETE_ACTION, 'domain_postdeletion_script', 'domain_postdel_failed', 'pDelete_delete_success');
+    }
+
+    private function lockWriteTarget(string $domain, string $flag, string $denied): ?string
+    {
+        if (! $this->canManage()) {
+            return Config::lang_f($denied, $domain);
+        }
+        if ($this->scope()->where('domain', $domain)->lockForUpdate()->first(['domain']) === null) {
+            return Config::lang(self::DOES_NOT_EXIST);
+        }
+        $row = $this->projection(true)->where('domain', $domain)->first();
+
+        return empty($row->{$flag}) ? Config::lang_f($denied, $domain) : null;
+    }
+
+    private function isAliasTarget(string $domain): bool
+    {
+        return Config::bool('alias_domain') && (new DomainAliases($this->database))->hasTarget($this->allDomainNames(), $domain);
+    }
+
+    /** @return array{saved: bool, errors: list<string>, messages: array<string, string>} */
+    private function afterWrite(string $domain, string $action, string $script, string $warning, string $success): array
+    {
+        db_log($domain, $action, $domain, $this->actor !== '' ? $this->actor : null);
+        $message = $this->hookWarning($script, $warning, $domain);
+
+        return ['saved' => true, 'errors' => $message === null ? [] : [$message], 'messages' => ['success' => Config::lang_f($success, $domain)]];
+    }
+
+    /** @return array{saved: bool, errors: list<string>, messages: array<string, string>} */
+    private function failedUpdate(string $error): array
+    {
+        return ['saved' => false, 'errors' => [$error], 'messages' => []];
     }
 
     /** @return list<string> */
@@ -371,19 +583,27 @@ final class Domain extends AccountRecord
 
     private function runHook(string $setting, string $warning): void
     {
+        $message = $this->hookWarning($setting, $warning, (string) $this->id);
+        if ($message !== null) {
+            $this->errormsg[] = $message;
+        }
+    }
+
+    private function hookWarning(string $setting, string $warning, string $domain): ?string
+    {
         $script = Config::read_string($setting);
         if ($script === '') {
-            return;
+            return null;
         }
         try {
-            if (Exec::run($script.' '.escapeshellarg((string) $this->id).' 2>&1')->retval === 0) {
-                return;
+            if (Exec::run($script.' '.escapeshellarg($domain).' 2>&1')->retval === 0) {
+                return null;
             }
         } catch (RuntimeException) {
             // The database operation already committed.
         }
 
-        $this->errormsg[] = Config::lang($warning);
+        return Config::lang($warning);
     }
 
     public static function canUpdateMailboxSmtp(): bool

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Support\Pfa\AccountField;
 use App\Support\Pfa\Domain;
 use App\Support\PostfixAdmin;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
@@ -86,6 +87,94 @@ final class DomainTest extends TestCase
         parent::tearDown();
     }
 
+    public function test_legacy_field_builder_and_domain_creation_script_remain_compatible(): void
+    {
+        global $CONF;
+        $path = $this->database.'.hook';
+        db_connect()->exec("ALTER TABLE test_managed_domains ADD COLUMN x_backend VARCHAR(255) NOT NULL DEFAULT ''");
+        $CONF['domain_struct_hook'] = static function (array $fields): array {
+            $fields['x_backend'] = \PFAHandler::pacol(1, 1, 1, 'text', 'domain', '');
+
+            return $fields;
+        };
+        $CONF['domain_postcreation_script'] = 'printf %s > '.escapeshellarg($path);
+        app(PostfixAdmin::class)->labels('en');
+
+        $modern = AccountField::define(1, 1, 0, 'text', 'domain', '', not_in_db: 1, dont_write_to_db: 1);
+        self::assertSame($modern, \PFAHandler::pacol(1, 1, 0, 'text', 'domain', '', not_in_db: 1, dont_write_to_db: 1));
+        self::assertSame($modern, \App\Support\Pfa\PFAHandler::pacol(1, 1, 0, 'text', 'domain', '', not_in_db: 1, dont_write_to_db: 1));
+        self::assertFalse(method_exists(\PFAHandler::class, 'save'));
+        $warnings = [];
+        set_error_handler(static function (int $level, string $message) use (&$warnings): bool {
+            $warnings[] = [$level, $message];
+
+            return true;
+        }, E_USER_DEPRECATED);
+        try {
+            self::assertSame($modern, \PFAHandler::pacol(1, 1, 0, 'text', 'domain', '', '', [], ['not_in_db' => 1, 'dont_write_to_db' => 1]));
+        } finally {
+            restore_error_handler();
+        }
+        self::assertSame([[E_USER_DEPRECATED, 'PFAHandler::pacol() - passing mutiopt as an array is deprecated, please use the remaining parameters']], $warnings);
+
+        try {
+            $domain = new Domain(1, 'global-admin');
+            self::assertTrue($domain->init('hook.example.test'));
+            self::assertTrue($domain->set(['x_backend' => 'fixture', 'default_aliases' => '0']));
+            self::assertTrue($domain->save());
+            self::assertSame('hook.example.test', file_get_contents($path));
+            self::assertSame('fixture', db_query_one('SELECT x_backend FROM test_managed_domains WHERE domain = ?', ['hook.example.test'])['x_backend']);
+        } finally {
+            if (is_file($path)) {
+                unlink($path);
+            }
+        }
+    }
+
+    public function test_explicit_creation_commits_default_aliases_before_invoking_the_script(): void
+    {
+        global $CONF;
+        $source = <<<'HOOK'
+            $db = new PDO('sqlite:'.$argv[1]);
+            $query = $db->prepare('SELECT count(*) FROM test_alias WHERE domain = ?');
+            $query->execute([$argv[3]]);
+            file_put_contents($argv[2], $argv[3].':'.$query->fetchColumn());
+            HOOK;
+        $capture = $this->database.'.explicit-hook';
+        $CONF['domain_postcreation_script'] = escapeshellarg(PHP_BINARY).' -r '.escapeshellarg($source)
+            .' -- '.escapeshellarg($this->database).' '.escapeshellarg($capture);
+        $CONF['domain_postedit_script'] = $CONF['domain_postcreation_script'];
+        $CONF['domain_postdeletion_script'] = $CONF['domain_postcreation_script'];
+        app(PostfixAdmin::class)->labels('en');
+        $operation = new Domain(1, 'global-admin');
+        $name = 'explicit.example.test';
+        try {
+            db_connect()->exec("CREATE TRIGGER reject_default_alias BEFORE INSERT ON test_alias BEGIN SELECT RAISE(ABORT, 'fixture'); END");
+            $failed = $operation->create($name, ['default_aliases' => '1']);
+            self::assertFalse($failed['saved']);
+            self::assertFileDoesNotExist($capture);
+            self::assertNull(db_query_one('SELECT domain FROM test_managed_domains WHERE domain = ?', [$name]));
+            db_connect()->exec('DROP TRIGGER reject_default_alias');
+
+            $created = $operation->create(strtoupper($name), ['default_aliases' => '1']);
+            self::assertTrue($created['saved']);
+            self::assertSame([], $created['errors']);
+            self::assertSame($name.':2', file_get_contents($capture));
+            self::assertFalse($operation->create($name, [])['saved']);
+            self::assertFalse((new Domain(1, 'scoped-admin'))->create('denied.example.test', [])['saved']);
+            unlink($capture);
+            $editor = new Domain(0, 'global-admin');
+            self::assertTrue($editor->update($name, ['description' => 'Saved'])['saved']);
+            self::assertSame($name.':2', file_get_contents($capture));
+            self::assertTrue($editor->remove($name)['saved']);
+            self::assertSame($name.':0', file_get_contents($capture));
+        } finally {
+            if (is_file($capture)) {
+                unlink($capture);
+            }
+        }
+    }
+
     public function test_shared_domain_operations_preserve_limits_scope_and_atomic_deletion(): void
     {
         $global = new Domain(1, 'global-admin');
@@ -102,10 +191,13 @@ final class DomainTest extends TestCase
         self::assertSame(['other@outside.test', 'local-admin@new.example.test'], array_column($rows, 'goto'));
 
         $scoped = new Domain(0, 'scoped-admin');
-        self::assertTrue($scoped->getList([]));
-        self::assertSame(['allowed.test'], array_keys($scoped->result()));
-        self::assertEquals(1, $scoped->result()['allowed.test']['smtp_status']);
-        self::assertEquals(1, $scoped->result()['allowed.test']['total_quota_used']);
+        $rows = $scoped->search();
+        self::assertSame(['allowed.test'], array_keys($rows));
+        self::assertEquals(1, $rows['allowed.test']['smtp_status']);
+        self::assertEquals(1, $rows['allowed.test']['total_quota_used']);
+        self::assertNull($scoped->find('outside.test'));
+        self::assertSame('allowed.test', $scoped->find('ALLOWED.TEST')['domain']);
+        self::assertSame([], $scoped->result());
         self::assertTrue($scoped->init('allowed.test'));
         self::assertFalse($scoped->set(['description' => 'no access']));
         self::assertFalse($scoped->delete());
@@ -118,23 +210,22 @@ final class DomainTest extends TestCase
 
         $edit = new Domain(0, 'global-admin');
         self::assertTrue($edit->init($domain));
-        self::assertTrue($edit->set(['description' => 'Edited domain']));
-        self::assertTrue($edit->save());
+        self::assertTrue($edit->update($domain, ['description' => 'Edited domain'])['saved']);
         db_insert('alias_domain', ['alias_domain' => 'outside.test', 'target_domain' => $domain], throw_exceptions: true);
         self::assertTrue($edit->init($domain));
-        self::assertFalse($edit->delete());
-        self::assertNotEmpty($edit->errormsg);
+        self::assertFalse($edit->remove($domain)['saved']);
+        self::assertNotEmpty($edit->remove($domain)['errors']);
         self::assertCount(2, db_query_all('SELECT address FROM test_alias WHERE domain = ?', [$domain]));
         db_delete('alias_domain', 'alias_domain', 'outside.test');
 
         db_connect()->exec("CREATE TRIGGER reject_domain_delete BEFORE DELETE ON test_managed_domains BEGIN SELECT RAISE(ABORT, 'fixture'); END");
         self::assertTrue($edit->init($domain));
-        self::assertFalse($edit->delete());
+        self::assertFalse($edit->remove($domain)['saved']);
         self::assertCount(2, db_query_all('SELECT address FROM test_alias WHERE domain = ?', [$domain]));
         db_connect()->exec('DROP TRIGGER reject_domain_delete');
 
         self::assertTrue($edit->init($domain));
-        self::assertTrue($edit->delete());
+        self::assertTrue($edit->remove($domain)['saved']);
         self::assertFalse($edit->init($domain));
         self::assertSame([], db_query_all('SELECT address FROM test_alias WHERE domain = ?', [$domain]));
     }
@@ -156,6 +247,9 @@ final class DomainTest extends TestCase
         $this->withSession(['pfa.admin.username' => 'global-admin']);
         $this->get('/edit.php?table=domain')->assertOk()->assertSee('value[domain]', false);
         $this->get('/edit.php?table=domain&edit=allowed.test')->assertOk()->assertSee('value[password_expiry]', false);
+        $this->post('/edit.php?table=domain', ['value' => ['domain' => 'web-created.example.test', 'default_aliases' => '0']])
+            ->assertRedirect($list)->assertSessionHas('pfa.admin_messages.success');
+        self::assertNotNull(db_query_one('SELECT domain FROM test_managed_domains WHERE domain = ?', ['web-created.example.test']));
         $this->post('/edit.php?table=domain&edit=allowed.test', ['value' => ['description' => 'Web edit']])->assertRedirect($list);
         self::assertSame('Web edit', db_query_one('SELECT description FROM test_managed_domains WHERE domain = ?', ['allowed.test'])['description']);
     }
