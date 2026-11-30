@@ -9,6 +9,7 @@ use App\Support\Pfa\Config;
 use App\Support\Pfa\Login;
 use App\Support\Pfa\Mailbox;
 use App\Support\PostfixAdmin;
+use Illuminate\Support\Facades\Http;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Tests\TestCase;
@@ -215,13 +216,29 @@ final class MailboxTest extends TestCase
         app(PostfixAdmin::class)->labels('en');
         self::assertFalse((new Mailbox)->recover($username, $code, '', $password, $password)['success']);
 
+        $mailpit = getenv('PFA_TEST_MAILPIT_URL');
+        if ($mailpit !== false) {
+            $CONF['smtp_server'] = '127.0.0.1';
+            $CONF['smtp_port'] = 1025;
+            $CONF['smtp_type'] = 'plain';
+            $CONF['smtp_username'] = '';
+            $CONF['welcome_text'] = 'Welcome to your GitHub Actions test mailbox.';
+        }
+
         $newAddress = 'web-create@allowed.test';
         $this->withSession($auth)->post('/edit.php?table=mailbox', ['value' => [
             'local_part' => 'web-create', 'domain' => 'allowed.test', 'quota' => '10',
             'password' => $password, 'password2' => $password,
-            'welcome_mail' => '0',
+            'welcome_mail' => $mailpit === false ? '0' : '1',
         ]])->assertRedirect();
         self::assertNotNull($mailboxes->find($newAddress));
+        if ($mailpit !== false) {
+            $inbox = Http::timeout(5)->get($mailpit.'/api/v1/messages')->throw()->json('messages');
+            $message = collect($inbox)->first(fn (array $message): bool => in_array($newAddress, array_column($message['To'], 'Address'), true));
+            self::assertNotNull($message);
+            $body = Http::timeout(5)->get($mailpit.'/api/v1/message/'.$message['ID'])->throw()->json('Text');
+            self::assertSame($CONF['welcome_text'], trim($body));
+        }
         $this->post('/editactive.php', ['table' => 'mailbox', 'id' => $newAddress, 'active' => '1'])->assertRedirect();
         self::assertContains(db_query_one('SELECT active FROM test_alias WHERE address = ?', [$newAddress])['active'], [1, '1', true, 't']);
         $this->post('/delete.php', ['table' => 'mailbox', 'delete' => $newAddress])->assertRedirect();
