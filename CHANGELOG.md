@@ -4,9 +4,11 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ## Unreleased
 
+## 0.1.0-beta.8 (2026-11-30)
+
 - **Breaking configuration change.** Remove the legacy field builder. Update any local `PFAHandler::pacol()` calls to `App\Support\Pfa\AccountField::define()` before upgrading. Convert old option arrays to named arguments as shown in [the upgrade instructions](DOCUMENTS/ACCOUNT_FIELDS.md#upgrading-configuration-hooks).
 
-- Remove the transitional stateful account workflow from web and CLI. Keep shared form definitions, direct CRUD operations, and the compatibility entry point for existing field hooks.
+- Remove the transitional stateful account workflow from web and CLI and retain shared form definitions and direct CRUD operations.
 
 - Use shared mailbox create, update, status and delete operations from web and CLI. Keep alias synchronization and dependent record cleanup transactional and preserve configured callbacks and scripts.
 
@@ -21,6 +23,12 @@ This file records user-visible changes, configuration changes, and upgrade notes
 - Use shared explicit operations for domain lookup, listing, creation, updates, and removal. Run configured scripts after the related database changes commit.
 
 - Share field definitions across Laravel account operations and remove the old stateful base class.
+
+- Make PostgreSQL schema setup work when the PL/pgSQL extension is already installed.
+
+- Verify mailbox operations with SQLite, MySQL and PostgreSQL in CI. Capture and check the mailbox welcome message with Mailpit.
+
+- Document the repeatable [administrator and mailbox operational test](DOCUMENTS/OPERATIONAL_TEST.md) for both UI modes.
 
 ## 0.1.0-beta.7 (2026-11-29)
 

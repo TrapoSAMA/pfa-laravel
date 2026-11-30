@@ -104,3 +104,8 @@ The Laravel checkout loads pfa-config/config.inc.php and then pfa-config/config.
 Install Laravel dependencies from composer.lock. Laravel uses pfa-config/config.local.php to connect to the existing Postfix Admin database. Its maintenance screen runs the bundled PFA schema revisions. For a new installation, configure the PFA database and run those revisions via /setup.php. Composer does not run the Laravel skeleton migrations during setup.
 
 Configure the application database only in pfa-config/config.local.php. Laravel’s pfa_mysql connection and the Postfix Admin helpers use the same settings and TLS policy. The .env file contains no database settings. Configure per-table overrides through the Postfix Admin table mapping. Sessions and cache remain file-backed, and the queue uses the sync driver. The test suite uses in-memory SQLite.
+
+## Operational regression test
+
+Use the [admin and mailbox operational test](DOCUMENTS/OPERATIONAL_TEST.md) to
+repeat the browser checks and verify both UI modes on a disposable fixture.
