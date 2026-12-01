@@ -19,6 +19,7 @@ use App\Http\Controllers\SetupController;
 use App\Http\Controllers\TotpExceptionsController;
 use App\Http\Controllers\TotpSettingsController;
 use App\Http\Controllers\VacationController;
+use App\Http\Controllers\ValidateFetchmailController;
 use App\Http\Controllers\VirtualListController;
 use App\Http\Controllers\XmlRpcController;
 use App\Http\Controllers\AccountListController;
@@ -70,6 +71,7 @@ Route::middleware(PostfixAdminHeaders::class)->group(function (): void {
     Route::post('/delete-inactive.php', DeleteInactiveAliasesController::class)->name('postfixadmin.admin.delete_inactive');
     Route::match(['get', 'post'], '/edit.php', EditAccountItemController::class)->name('postfixadmin.admin.edit');
     Route::post('/editactive.php', ActiveStatusController::class)->name('postfixadmin.admin.active');
+    Route::post('/validate-fetchmail.php', ValidateFetchmailController::class)->name('postfixadmin.admin.fetchmail.validate');
     Route::match(['get', 'post'], '/totp.php', TotpSettingsController::class)->name('postfixadmin.admin.totp');
     Route::match(['get', 'post'], '/password-change.php', RecoveredPasswordController::class)->name('postfixadmin.admin.password_change');
     Route::match(['get', 'post'], '/password-recover.php', PasswordRecoveryController::class)->name('postfixadmin.admin.password_recover');

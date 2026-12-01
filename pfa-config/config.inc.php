@@ -551,6 +551,9 @@ $CONF['fetchmail'] = 'YES';
 // (it will even accept 'rm -rf /' as MDA!)
 // This should be set to NO, except if you *really* trust *all* your users.
 $CONF['fetchmail_extra_options'] = 'NO';
+// Enable the built-in connection check in the administration list.
+$CONF['fetchmail_validation_enabled'] = false;
+$CONF['fetchmail_binary'] = '/usr/bin/fetchmail';
 
 // Header
 $CONF['show_header_text'] = 'NO';
@@ -831,7 +834,7 @@ $CONF['site_url'] = null;
 $CONF['modern_ui'] = false;
 
 // Keep the packaged version for release notes before applying local overrides.
-$CONF['version'] = '0.1.0-beta.8';
+$CONF['version'] = '0.1.0-beta.9';
 config(['postfixadmin.package_version' => $CONF['version']]);
 
 // The smtp_active_flag when set to YES enables editing of the smtp_active 

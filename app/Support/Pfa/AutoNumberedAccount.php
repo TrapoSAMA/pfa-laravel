@@ -16,6 +16,11 @@ abstract class AutoNumberedAccount extends AccountRecord
      */
     abstract protected function validateOperation(array &$values, array &$errors): void;
 
+    protected function prepareWrite(int|string|null $id, array $values): ?array
+    {
+        return $values;
+    }
+
     protected function afterDelete(int|string $id): void {}
 
     /** @param array<string, mixed> $values */
@@ -91,14 +96,18 @@ abstract class AutoNumberedAccount extends AccountRecord
                     return false;
                 }
 
+                if ($id !== null && $this->lockedRecord($id, '_can_edit') === null) {
+                    return false;
+                }
+                $values = $this->prepareWrite($id, $values);
+                if ($values === null) {
+                    return false;
+                }
                 $timestamp = $db->raw('CURRENT_TIMESTAMP');
                 if ($id === null) {
                     return $this->database->table(static::TABLE)->insert(array_replace($values, ['created' => $timestamp, 'modified' => $timestamp]));
                 }
 
-                if ($this->lockedRecord($id, '_can_edit') === null) {
-                    return false;
-                }
                 $this->scope()->where('id', $id)->update(array_replace($values, ['modified' => $timestamp]));
 
                 return true;

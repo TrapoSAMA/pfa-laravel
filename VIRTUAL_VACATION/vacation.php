@@ -974,6 +974,20 @@ final class VacationCli
     {
         global $CONF;
 
+        $directory = dirname($configFile);
+        $root = dirname($directory);
+        if (basename($directory) === 'pfa-config' && is_file($root . '/bootstrap/app.php')) {
+            if (!is_file($root . '/vendor/autoload.php')) {
+                throw new ConfigurationException('Install Laravel Composer dependencies before using Vacation');
+            }
+            require_once $root . '/vendor/autoload.php';
+            $application = require $root . '/bootstrap/app.php';
+            $application->make(\Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+            $application->make(\App\Support\PostfixAdmin::class)->boot();
+
+            return \App\Support\Pfa\Config::getInstance()->getAll();
+        }
+
         $CONF = [];
         require $configFile;
         return $CONF;

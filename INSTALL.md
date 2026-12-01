@@ -2,16 +2,24 @@
 
 ## Install from a release ZIP
 
-Extract the ZIP into a separate directory on the target server. The ZIP includes
-the Composer production dependencies and compiled assets in public/build.
-Use PHP 8.3, 8.4, or 8.5 with the PDO driver for the configured PostfixAdmin backend (pdo_mysql, pdo_pgsql, or pdo_sqlite). Copy .env.example to .env, configure
-APP_URL and APP_DEBUG=false, and run php artisan key:generate on a new
-installation. Keep the existing key when updating Laravel.
+Extract the ZIP into a separate directory on the target server. It includes
+the compiled assets, `composer.json` and `composer.lock`. Install PHP 8.3,
+8.4 or 8.5, Composer, and the PDO driver for your PostfixAdmin backend.
 
-Follow the database configuration and web server steps below. In particular,
-point the web server at public/ and give the application account write access
-to storage/ and bootstrap/cache/. Review the existing PostfixAdmin schema before
-running any upgrade. See the bundled changelog for release-specific details.
+From the installation directory, install the production dependencies:
+
+~~~sh
+composer install --no-dev --no-interaction
+~~~
+
+For a new installation, copy `.env.example` to `.env`, configure `APP_URL`,
+set `APP_DEBUG=false` and run `php artisan key:generate`. Keep the existing
+application key on upgrades.
+
+Follow the database configuration and web server steps below. Point the web
+server at `public/` and give the application account write access to `storage/`
+and `bootstrap/cache/`. Review the existing PostfixAdmin schema before running
+an upgrade.
 
 When updating by extracting the ZIP over an existing installation, clear
 Laravel's compiled Blade views after replacing the files. Run this from the
@@ -38,9 +46,10 @@ PHP, file access, the application key, compiled assets, and the PostfixAdmin
 schema. It leaves Redis, sessions, and database records untouched. If needed,
 select a specific PHP CLI executable with `PFA_PHP_BIN`.
 When Composer is available, the script displays dependency funding links.
-Use `--prod` to also run `composer install --no-dev` in the installation
-directory, which removes development dependencies from `vendor/`. For the
-same Rocky Linux example:
+Use `--prod` to install the locked production dependencies before checking
+the application. It works with an empty `vendor/` directory. The application
+still needs its environment, key, and database configuration for the full
+check to pass. For the same Rocky Linux example:
 
 ```sh
 runuser -u apache -- bash ./check-install.sh --prod

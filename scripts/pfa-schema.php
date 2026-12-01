@@ -2511,3 +2511,8 @@ function upgrade_1859(): void
         throw new RuntimeException('PostfixAdmin schema revision 1859 failed.');
     }
 }
+
+function upgrade_1860(): void
+{
+    _db_add_field('fetchmail', 'validation_state', "VARCHAR(80) NOT NULL DEFAULT ''");
+}

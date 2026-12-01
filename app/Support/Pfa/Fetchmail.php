@@ -40,6 +40,8 @@ final class Fetchmail extends AutoNumberedAccount
 
     protected const WRITE_ONLY_FIELDS = ['src_password'];
 
+    protected const NONSEARCHABLE_FIELDS = ['validation_state'];
+
     /** @var list<string> */
     private array $mailboxes = [];
 
@@ -49,6 +51,9 @@ final class Fetchmail extends AutoNumberedAccount
         $src_protocol_options = ['POP3', 'IMAP', 'POP2', 'ETRN', 'AUTO'];
 
         $extra = Config::intbool('fetchmail_extra_options');
+        if (self::validationEnabled()) {
+            require_once base_path('ADDITIONS/fetchmail.php');
+        }
 
         $fields = [
             'id' => AccountField::define(0, 0, 1, 'num', '', '', '', [], 0, 1),
@@ -83,6 +88,10 @@ final class Fetchmail extends AutoNumberedAccount
             $this->mailboxes = array_keys($rows);
         }
         $fields['mailbox']['options'] = $this->mailboxes;
+        if (self::validationEnabled()) {
+            $fields['active']['default'] = 0;
+            $fields['validation_state'] = AccountField::define(0, 0, 1, 'text', '', '', dont_write_to_db: 1);
+        }
 
         return $fields;
     }
@@ -118,6 +127,53 @@ final class Fetchmail extends AutoNumberedAccount
         if (isset($values['poll_time']) && is_numeric($values['poll_time']) && $values['poll_time'] < 1) {
             $errors['poll_time'] = Config::lang_f('must_be_numeric_bigger_than_null', 'poll_time');
         }
+    }
+
+    public static function validationEnabled(): bool
+    {
+        return Config::bool('fetchmail_validation_enabled');
+    }
+
+    protected function prepareWrite(int|string|null $id, array $values): ?array
+    {
+        $enabled = self::validationEnabled();
+        if (!$enabled && $id === null) {
+            return $values;
+        }
+        $record = $id === null ? null : $this->scope()->where('id', $id)->first();
+        if (!$enabled && empty($record->validation_state)) {
+            return $values;
+        }
+        require_once base_path('ADDITIONS/fetchmail.php');
+        if ($record === null || \PostfixAdmin\Fetchmail\connectionChanged((array) $record, $values)) {
+            $values['validation_state'] = \PostfixAdmin\Fetchmail\pendingValidation();
+            if ($enabled) {
+                $values['active'] = 0;
+            }
+        } elseif ($enabled && !empty($values['active']) && !str_starts_with($record->validation_state, 'ok:')) {
+            return null;
+        }
+
+        return $values;
+    }
+
+    public function validateConnection(string $id): ?string
+    {
+        if (!self::validationEnabled() || empty($this->find($id)['_can_edit'])) {
+            return null;
+        }
+        $row = $this->scope()->where('id', $id)->first();
+        if ($row === null) {
+            return null;
+        }
+        $status = \PostfixAdmin\Fetchmail\checkConnection((array) $row, Config::read_string('fetchmail_binary'));
+        $values = [
+            'validation_state' => $status . ':' . bin2hex(random_bytes(16)),
+            'active' => $status === 'ok',
+        ];
+        $updated = $this->scope()->where('id', $id)->where('validation_state', $row->validation_state)->update($values);
+
+        return $updated === 1 ? $status : 'pending';
     }
 
     protected function saveAuditDomain(array $values): string

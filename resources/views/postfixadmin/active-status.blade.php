@@ -7,12 +7,12 @@
     <input type="hidden" name="active" value="{{ $enabled ? 0 : 1 }}">
     @php($statusLabel = $caption.': '.$labels[$enabled ? 'YES' : 'NO'])
     <button type="submit"
-            class="btn btn-sm {{ !empty($useIcon) ? 'list-action-icon btn-'.(!empty($toggleStyle) ? 'outline-secondary' : ($enabled ? 'warning' : 'info')) : 'btn-outline-secondary' }}"
-            aria-label="{{ $statusLabel }}" @if (!empty($useIcon)) title="{{ $statusLabel }}" @endif>
+            class="btn btn-sm {{ !empty($useIcon) ? 'list-action-icon btn-'.(!empty($toggleStyle) ? 'outline-secondary' : ($enabled ? 'warning' : 'info')) : (isset($stateText) && $enabled ? 'btn-success' : 'btn-outline-secondary') }}"
+            aria-label="{{ $actionLabel ?? $statusLabel }}" @if (!empty($useIcon)) title="{{ $statusLabel }}" @endif>
         @if (!empty($useIcon))
             <i class="bi {{ !empty($toggleStyle) ? 'bi-power' : ($enabled ? 'bi-check-lg' : 'bi-square') }}" aria-hidden="true"></i>
         @else
-            {{ $labels[$enabled ? 'YES' : 'NO'] }}
+            {{ $stateText ?? $labels[$enabled ? 'YES' : 'NO'] }}
         @endif
     </button>
 </form>

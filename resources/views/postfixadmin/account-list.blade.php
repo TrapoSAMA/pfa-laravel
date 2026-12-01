@@ -78,6 +78,9 @@
                     @include('postfixadmin.list-pagination', ['heading' => $heading ?: $labels['pViewlog_pagination']])
                 </div>
             @endif
+            @if ($table === 'fetchmail')
+                @include('postfixadmin.fetchmail-list')
+            @else
             <div @class(['table-responsive', 'domain-list-scroll' => $table === 'domain', 'modern-domain-list' => $modernDomains, 'virtual-list-scroll' => in_array($table, ['alias', 'aliasdomain'], true)]) @if ($modernDomains) tabindex="0" role="region" aria-labelledby="domain-list-heading" @endif>
                 <table id="admin_table" @class(['table table-hover table-sm align-middle', 'table-striped' => ! $modernDomains, 'mb-0' => $modernDomains])>
                     <thead>
@@ -168,6 +171,7 @@
                     </tbody>
                 </table>
             </div>
+            @endif
             @if (count($pagination) > 4)
                 <div class="mt-3">
                     @include('postfixadmin.list-pagination', ['heading' => $heading ?: $labels['pViewlog_pagination']])

@@ -153,15 +153,21 @@ final class FetchmailTest extends TestCase
             $CONF['modern_ui'] = $modern;
             $this->get($form.'&mailbox='.rawurlencode(self::OWNER))->assertOk()->assertSee('Job note')
                 ->assertSee('value="'.self::OWNER.'" selected', false)->assertDontSee(self::OTHER)
-                ->assertDontSee('value[mda]', false);
+                ->assertDontSee('value[mda]', false)
+                ->assertSeeInOrder(['data-fetchmail-connection', 'value[protocol]', 'value[usessl]', 'value[src_port]', '</fieldset>', 'value[src_user]'], false);
         }
-        $this->post($form, ['value' => $this->formValues() + ['x_note' => 'Scoped job', 'mda' => 'ignored']])
+        $this->post($form, ['value' => ['src_user' => 'remote@example.test', 'x_note' => 'Scoped job', 'mda' => 'ignored'] + $this->formValues()])
             ->assertRedirect($list);
         $row = db_query_one("SELECT * FROM test_fetch_rules WHERE domain='allowed.test'");
         self::assertSame('Scoped job', $row['x_note']);
         self::assertSame('', $row['mda']);
 
-        $this->get($list.'&search[x_note]=Scoped&searchmode[x_note]=CONT')->assertOk()->assertSee('Scoped job')
+        $attemptOutput = "First line\n<fixture>";
+        db_connect()->prepare("UPDATE test_fetch_rules SET returned_text = ? WHERE domain = 'allowed.test'")->execute([$attemptOutput]);
+        $this->get($list.'&search[x_note]=Scoped&searchmode[x_note]=CONT')->assertOk()
+            ->assertSeeInOrder(['Remote account', 'Status', 'Last attempt', 'Actions', '<div class="text-break">remote@example.test</div>', '<span class="text-break">pop.example.test</span>', 'aria-controls="fetchmail-detail-0"', 'View details', 'bi-trash', 'id="fetchmail-detail-0"', 'colspan="5"', 'Scoped job'], false)
+            ->assertSee($attemptOutput)->assertDontSee($attemptOutput, false)
+            ->assertDontSee('aria-label="Disable"', false)->assertDontSee('aria-label="Enable"', false)
             ->assertDontSee('Outside source')->assertDontSee($row['src_password']);
         $csv = $this->get($list.'&output=csv')->assertOk()->streamedContent();
         self::assertStringContainsString('Scoped job', $csv);
@@ -169,7 +175,8 @@ final class FetchmailTest extends TestCase
         self::assertStringNotContainsString($row['src_password'], $csv);
 
         $id = (string) $row['id'];
-        $this->get($form.'&edit='.$id)->assertOk()->assertDontSee($row['src_password']);
+        $this->get($form.'&edit='.$id)->assertOk()->assertDontSee($row['src_password'])
+            ->assertSee('name="value[src_port]"', false)->assertSee('value="995"', false);
         $this->post($form.'&edit='.$id, ['value' => ['src_password' => '', 'src_folder' => 'INBOX']])->assertRedirect($list);
         $this->post('/editactive.php', ['table' => 'fetchmail', 'id' => $id, 'active' => '0'])->assertRedirect();
         $edited = db_query_one('SELECT src_password, src_folder, active FROM test_fetch_rules WHERE id = ?', [$id]);
@@ -186,6 +193,67 @@ final class FetchmailTest extends TestCase
         $this->get($form.'&edit='.$id)->assertOk()->assertSee('value[extra_options]', false);
         $this->post('/delete.php', ['table' => 'fetchmail', 'delete' => $id])->assertRedirect($list);
         self::assertNull(db_query_one('SELECT id FROM test_fetch_rules WHERE id = ?', [$id]));
+    }
+
+    public function test_connection_validation_requires_authorized_rule_and_invalidates_connection_changes(): void
+    {
+        global $CONF;
+        $binary = $this->database.'.fetchmail';
+        $attempts = $binary.'.attempts';
+        $this->beforeApplicationDestroyed(static function () use ($binary, $attempts): void {
+            unlink($binary);
+            unlink($attempts);
+        });
+        file_put_contents($attempts, '');
+        file_put_contents($binary, "#!/bin/sh\nprintf x >>".escapeshellarg($attempts)."\ntest \"\$1\" = --check || exit 5\nexit 1\n");
+        chmod($binary, 0700);
+        $CONF['fetchmail_validation_enabled'] = true;
+        $CONF['fetchmail_binary'] = $binary;
+        $this->withSession(['pfa.admin.username' => 'scoped-admin', 'pfa.language' => 'en']);
+        $form = '/edit.php?table=fetchmail';
+        $list = '/list.php?table=fetchmail';
+        $this->post($form, ['value' => $this->formValues()])->assertRedirect($list);
+        $rule = db_query_one("SELECT id, date, active, validation_state FROM test_fetch_rules WHERE domain = 'allowed.test'");
+        $id = (string) $rule['id'];
+        self::assertSame(0, (int) $rule['active']);
+        self::assertStringStartsWith('pending:', $rule['validation_state']);
+        $this->get($list)->assertOk()->assertSee('Validate connection')->assertSee('Pending validation')
+            ->assertDontSee('aria-label="Enable"', false)->assertDontSee('aria-label="Disable"', false);
+        app(PostfixAdmin::class)->labels('en');
+
+        $outside = new Fetchmail(1);
+        self::assertTrue($outside->create('', ['mailbox' => self::OTHER] + $this->formValues())['saved']);
+        $outsideId = (string) db_query_one("SELECT id FROM test_fetch_rules WHERE domain = 'outside.test'")['id'];
+        $this->post('/validate-fetchmail.php', ['id' => $outsideId])->assertForbidden();
+        self::assertSame('', file_get_contents($attempts));
+
+        $status = ['table' => 'fetchmail', 'id' => $id, 'active' => '1'];
+        $this->post('/editactive.php', $status)->assertRedirect();
+        self::assertSame(0, (int) db_query_one('SELECT active FROM test_fetch_rules WHERE id = ?', [$id])['active']);
+        $this->post('/validate-fetchmail.php', ['id' => $id])->assertRedirect($list);
+        self::assertSame('x', file_get_contents($attempts));
+        $checked = db_query_one('SELECT date, active, validation_state FROM test_fetch_rules WHERE id = ?', [$id]);
+        self::assertStringStartsWith('ok:', $checked['validation_state']);
+        self::assertSame($rule['date'], $checked['date']);
+        self::assertSame(1, (int) $checked['active']);
+        $this->get($list)->assertOk()->assertSee('aria-label="Disable"', false);
+        $this->post('/editactive.php', ['active' => '0'] + $status)->assertRedirect();
+        self::assertSame(0, (int) db_query_one('SELECT active FROM test_fetch_rules WHERE id = ?', [$id])['active']);
+        $this->get($list)->assertOk()->assertSee('aria-label="Enable"', false);
+        $this->post('/editactive.php', $status)->assertRedirect();
+        self::assertSame(1, (int) db_query_one('SELECT active FROM test_fetch_rules WHERE id = ?', [$id])['active']);
+        file_put_contents($binary, "#!/bin/sh\necho Application-specific password required >&2\nexit 3\n");
+        $this->post('/validate-fetchmail.php', ['id' => $id])->assertRedirect($list);
+        $failed = db_query_one('SELECT active, validation_state FROM test_fetch_rules WHERE id = ?', [$id]);
+        self::assertStringStartsWith('app_password:', $failed['validation_state']);
+        self::assertSame(0, (int) $failed['active']);
+        $this->get($list)->assertOk()->assertSee('Configured password is not supported')->assertSee('The server requires an app password')
+            ->assertSee('Connection check')->assertSee('Fetchmail exit code: 3');
+        $this->post($form.'&edit='.$id, ['value' => ['src_user' => 'changed', 'src_password' => '']])->assertRedirect($list);
+        $edited = db_query_one('SELECT active, validation_state, src_password FROM test_fetch_rules WHERE id = ?', [$id]);
+        self::assertStringStartsWith('pending:', $edited['validation_state']);
+        self::assertSame(0, (int) $edited['active']);
+        self::assertSame(self::SECRET, base64_decode($edited['src_password'], true));
     }
 
     /** @return array<string, string> */

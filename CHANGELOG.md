@@ -4,7 +4,27 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ## Unreleased
 
+## 0.1.0-beta.9 (2026-12-01)
+
+- Ship a smaller release ZIP with compiled assets and locked Composer dependencies installed separately. Run the production installation check to install them before validating the application.
+
+- Add the Fetchmail schema revision and document connection validation, scheduling, and polling behavior.
+
 - Keep mailbox table columns and action buttons in place when toggling the account status in the modern interface.
+
+- Add opt-in Fetchmail connection validation and require a validated connection before polling.
+
+- Load Vacation settings through the Laravel bootstrap so the worker uses the configured database and table mapping.
+
+- Load the Fetchmail database settings from the selected PostfixAdmin installation.
+
+- Add a Fetchmail dependency check that also runs before configuration is created.
+
+- Simplify the Fetchmail administration list and show rule details on demand.
+
+- Group connection and port settings in the Fetchmail administration form.
+
+- Replace the bundled Perl Fetchmail runner with PHP. Import the existing settings, validate the new configuration, and update the scheduled job as described in [the Fetchmail guide](DOCUMENTS/FETCHMAIL.md).
 
 - Remove the obsolete webmail add-on, its archived password plugin, and the associated setup references.
 

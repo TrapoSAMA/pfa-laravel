@@ -1,87 +1,169 @@
-# Fetching external mail with fetchmail.pl
+# PHP Fetchmail runner
 
-PostfixAdmin lets users and admins store accounts on remote POP3/IMAP servers
-in the *Fetch Email* tab. PostfixAdmin itself only saves these entries in the
-`fetchmail` table. The mail is fetched by `ADDITIONS/fetchmail.pl`, which you
-run periodically (e.g. from cron).
+The PHP runner replaces the bundled Perl runner in PFA-LARAVEL.
 
-You don't need a `.fetchmailrc` per user. For every active entry that is due,
-the script:
+PostfixAdmin stores remote mail accounts in the fetchmail table. A scheduled CLI
+process reads due rules and invokes the system Fetchmail executable. Install PHP
+CLI 8.3 or later, Fetchmail and the PDO driver for MySQL, PostgreSQL or SQLite.
+Use an unprivileged service account with a private writable runtime directory.
 
-1. writes a temporary fetchmail configuration file (in `/tmp`) containing that
-   one account,
-2. runs `/usr/bin/fetchmail -f <tempfile>`,
-3. stores fetchmail's output in the `returned_text` column and the current time
-   in the `date` column.
+Run `php ADDITIONS/fetchmail.php --check-dependencies` to check the Fetchmail
+binary, PHP functions and PDO drivers before creating the INI. The default
+binary is `/usr/bin/fetchmail`. With an existing configuration, the command checks
+the configured binary and PDO driver, the runtime directory and a read-only
+database query. Use `--config PATH` for a different INI. The check returns a
+nonzero status until the configuration and dependencies are ready.
 
-Both columns are shown in the fetchmail list in PostfixAdmin, so you can check
-whether each account works.
+## Create or import the configuration
 
-## Enabling the tab
+Run `php ADDITIONS/fetchmail.php --init-config` to create
+`/etc/postfixadmin/fetchmail.ini`. Use `--config PATH` to select a different
+destination. The command creates a private file and refuses to overwrite an
+existing file.
 
-The *Fetch Email* tab is enabled by default:
+When run from a PostfixAdmin checkout, initialization detects its configuration
+and records its path in `postfixadmin_root`, as with Vacation. Use
+`--postfixadmin-root PATH` or the `POSTFIXADMIN_ROOT` environment variable to
+choose a different installation. On each run, the worker reads the database
+settings and table mapping from that installation. The service account must
+be able to read its PostfixAdmin configuration. Explicit database settings in
+the INI, including imported Perl settings, override the corresponding values
+from PostfixAdmin.
 
-```php
-$CONF['fetchmail'] = 'YES';
-```
+The initializer reads `/etc/mail/postfixadmin/fetchmail.conf` first and then
+`/etc/fetchmail-all/config`. Use `--legacy-config PATH` to replace the second
+source, or `--no-import` to start from defaults. The importer accepts supported
+settings assigned as quoted string literals. It reports line numbers when a
+source contains unsupported Perl, such as variables, expressions or executable
+statements. In that case initialize with `--no-import` and transfer the effective
+settings manually. Keep the config readable by the service account and restrict
+access to its database credentials.
 
-The fields *MDA*, *extra options*, *SSL certificate path* and *SSL fingerprint*
-are only shown if `$CONF['fetchmail_extra_options'] = 'YES';`. Their values are
-copied into the fetchmail configuration unchanged, so only enable this if you
-trust all users who can edit fetchmail entries.
+For a standalone configuration or a dedicated database account, review `db_type` (`Pg`, `mysql` or `SQLite`), `db_host`, `db_name`,
+`db_username`, `db_password` and the optional `db_port`. For SQLite, use an
+absolute path to the existing database in `db_name`. Set `db_table` if the
+installation uses a different physical table name. The server database account
+needs SELECT and UPDATE on that table. Review `run_dir`, `fetchmail_binary` and
+`dovecot_deliver` for local paths.
 
-## Requirements
+Run `php ADDITIONS/fetchmail.php --check-config --config PATH` as the service
+account. It checks configuration, the Fetchmail executable, the PDO connection
+and the rule-selection query without polling a mailbox or updating a rule.
 
-- `fetchmail` installed as `/usr/bin/fetchmail`
-- Perl with `DBI` and the driver for your database (`DBD::Pg` or `DBD::mysql`),
-  `MIME::Base64`, `File::Temp`, `Sys::Syslog` and `LockFile::Simple`.
-  On Debian/Ubuntu:
+## Create a rule
 
-  ```sh
-  apt install fetchmail libdbi-perl libdbd-pg-perl liblockfile-simple-perl
-  # or libdbd-mysql-perl instead of libdbd-pg-perl
-  ```
+In **Fetch Email**, choose the local destination mailbox and enter the remote
+server and user. Enter the password exactly as supplied by the provider.
+Preserve any quote or other special character that is part of the password.
 
-## Configuration
+- Choose IMAP or POP3. With **SSL** selected, the usual ports are 993 for
+  IMAP and 995 for POP3. Leave **Port** at `0` to use the default, or enter a
+  custom port beside the protocol and SSL options.
+- With IMAP, leave **Folder** blank for the inbox or enter the exact remote
+  folder name. Leave it blank for POP3.
+- By default, Fetchmail selects new messages. In IMAP, messages already
+  marked as read are skipped. Turn on **Fetch all** if the rule should also
+  retrieve messages already marked as read.
+- **Keep** controls whether successfully retrieved messages remain on the
+  remote server. Enable it for an initial test if you want to preserve the
+  originals. It does not change which messages the rule selects.
 
-Settings are read from `/etc/mail/postfixadmin/fetchmail.conf` if that file
-exists, so you don't need to edit the script. Use Perl syntax:
+The existing MTA and Dovecot delivery modes are available. The custom MDA and
+extra options fields contain raw Fetchmail configuration. Enable their editing
+only for trusted users.
 
-```perl
-$db_type     = 'mysql';      # 'Pg' or 'mysql'
-$db_host     = 'localhost';
-$db_name     = 'postfix';
-$db_username = 'postfix';
-$db_password = 'secret';
-$run_dir     = '/var/lock/fetchmail';   # must exist, used for the lock and pid file
-```
+## Validate a connection from the administration list
 
-A different config file can be passed with `--config /path/to/file`.
+After applying the database revision that adds `fetchmail.validation_state`,
+enable the built-in connection check in the installation's `pfa-config/config.local.php`:
 
-The database user only needs `SELECT` and `UPDATE` on the `fetchmail` table.
+~~~php
+$CONF['fetchmail_validation_enabled'] = true;
+~~~
 
-## Running it
+In **Actions**, choose **Validate connection** for a saved rule. The check
+tests the IMAP or POP3 connection and authentication without downloading
+messages or changing **Last attempt**. A successful check sets the rule to
+**Active**. The status button then lets an editor pause or re-enable it.
 
-Copy `ADDITIONS/fetchmail.pl` to e.g. `/usr/local/bin/fetchmail.pl`, make it
-executable and run it every minute, e.g. from `/etc/cron.d/postfixadmin-fetchmail`:
+New rules and rules with changed connection settings need validation. If
+authentication is rejected during a scheduled poll, the rule is deactivated
+and needs another successful check. The PHP runner skips unvalidated rules
+when connection validation is enabled. For a standalone INI that does not read the
+PostfixAdmin configuration, set `require_validation = "1"` as well.
 
-```
-* * * * * fetchmail /usr/local/bin/fetchmail.pl >/dev/null 2>&1
-```
+**View details** shows the validation diagnostic and the Fetchmail exit code
+when available. If the provider requires an app password, enter that
+credential in **Password**. If it requires OAuth or browser authorization,
+the current runner cannot complete that flow. The built-in check is for
+standard IMAP/POP3 password connections. Rules with custom raw Fetchmail
+options are outside the built-in check.
 
-Use a dedicated user (here `fetchmail`) that can read the config file and write
-to `$run_dir`. Running it every minute is fine. Each entry has a *poll time* (in
-minutes, default 10), and the script skips entries that were fetched more
-recently than that. A lock file prevents overlapping runs.
+## CLI and web validation
 
-The script logs to syslog (facility `mail`, tag `fetchmail-all`).
+`fetchmail.php` is the only file needed on a host that runs the cron job.
+Invoke it with PHP. The administration action also uses its shared connection
+functions. The file has no shell header, so PHP-FPM can include it without
+starting a polling run. Set `fetchmail_binary` in the application configuration
+to use a different Fetchmail executable.
 
-## Delivery
+## Schedule the runner
 
-Fetched mail is passed to the local MTA for the selected PostfixAdmin mailbox
-(`is '<mailbox>' here`), so it goes through Postfix like any other incoming mail.
+Use an unprivileged account that can read the PHP file and the INI, read the
+PostfixAdmin configuration when inherited, query and update the Fetchmail
+table, and write in `run_dir`. When invoked through PHP, the script only
+needs to be readable by that account.
 
-To deliver directly to Dovecot instead, set the entry's *MDA* to the keyword
-`dovecot` (the *MDA* field needs `fetchmail_extra_options`, see above). The script then uses `$dovecot_deliver -d <mailbox>`. Set
-`$dovecot_deliver` in the config file if your `deliver`/`dovecot-lda` binary
-is not at `/usr/lib/dovecot/deliver`.
+Choose one scheduling method. The cron schedule controls when the runner
+wakes up. The rule's **Poll interval** controls when that rule is due, so a
+rule is processed on the next scheduled run after its interval has elapsed.
+
+### User crontab
+
+Run `crontab -e` as the user that will run Fetchmail. This example checks
+for due rules every five minutes:
+
+~~~cron
+*/5 * * * * /usr/bin/php /usr/local/bin/fetchmail.php
+~~~
+
+### System cron file
+
+For a centrally managed schedule, create `/etc/cron.d/postfixadmin-fetchmail`
+owned by root with mode `0644`. The extra field after the schedule names
+an existing unprivileged user. This example checks for due rules every
+fifteen minutes:
+
+~~~cron
+*/15 * * * * fetchmail /usr/bin/php /usr/local/bin/fetchmail.php
+~~~
+
+In both examples, use the actual paths to your PHP CLI and `fetchmail.php`.
+The runner uses a lock to prevent overlapping PHP runs.
+
+If the installation still schedules the old Perl script, remove that entry and let any current run finish before enabling PHP.
+
+## Check polling and delivery
+
+The worker records its polling time as **Last attempt**. That time shows
+the rule was processed. Delivery is confirmed separately by the local mail
+server or the destination mailbox.
+
+On hosts with systemd, view recent runner and Fetchmail messages together:
+
+~~~sh
+journalctl -t fetchmail-all -t fetchmail -n 50 --no-pager
+~~~
+
+On hosts using a mail log, check the equivalent entries in `/var/log/mail.log`
+or `/var/log/maillog`. Inspect local Postfix or Dovecot delivery logs to
+confirm that the destination mailbox received the message. The runner's
+syslog tag is `fetchmail-all` and the Fetchmail binary uses `fetchmail`.
+
+For example, `3 messages (3 seen)` followed by exit code `1` means all
+three messages were already read and no eligible messages were retrieved.
+That is expected with **Fetch all** disabled. For a delivery test, send a new
+message to the remote inbox and leave it unread. Exit code `3` means the
+remote server rejected authentication. See the
+[Fetchmail exit codes](https://www.fetchmail.info/fetchmail-man.html#EXIT-CODES)
+for the other statuses.

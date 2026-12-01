@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Usage: ./check-install.sh [--prod]
-# --prod runs composer install --no-dev and removes development dependencies from vendor/.
+# --prod installs production dependencies from composer.lock.
 set -euo pipefail
 
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
@@ -25,10 +25,6 @@ command -v "$php_bin" >/dev/null || fail "PHP executable not found: $php_bin"
 "$php_bin" -r 'exit(PHP_VERSION_ID >= 80300 && PHP_VERSION_ID < 80600 ? 0 : 1);' ||
     fail 'Use PHP 8.3, 8.4, or 8.5.'
 
-for path in .env pfa-config/config.local.php vendor/autoload.php public/build/manifest.json CHANGELOG.md; do
-    [[ -f "$path" && -r "$path" ]] || fail "Required file is missing or unreadable: $path"
-done
-
 for path in bootstrap/cache storage/logs storage/framework/views; do
     [[ -d "$path" && -w "$path" ]] || fail "Directory is missing or not writable: $path"
 done
@@ -40,6 +36,10 @@ if "$production"; then
     command -v composer >/dev/null || fail 'Composer is required for --prod.'
     composer install --no-dev --no-interaction
 fi
+
+for path in .env pfa-config/config.local.php vendor/autoload.php public/build/manifest.json CHANGELOG.md; do
+    [[ -f "$path" && -r "$path" ]] || fail "Required file is missing or unreadable: $path"
+done
 
 if command -v composer >/dev/null; then
     composer fund --no-interaction
