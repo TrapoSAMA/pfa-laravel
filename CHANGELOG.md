@@ -4,6 +4,16 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ## Unreleased
 
+- Keep mailbox table columns and action buttons in place when toggling the account status in the modern interface.
+
+- Remove the obsolete webmail add-on, its archived password plugin, and the associated setup references.
+
+- Group bundled hook sources under `ADDITIONS/HOOKS/` and index their configuration options. When a configuration executes a script directly from the checkout, update it to the new source path.
+
+- Document the actual arguments and stdin for the TOTP hooks in the example configuration.
+
+- Align the standalone Maildir and Dovecot hook examples with the Rspamd DKIM hook conventions.
+
 ## 0.1.0-beta.8 (2026-11-30)
 
 - **Breaking configuration change.** Remove the legacy field builder. Update any local `PFAHandler::pacol()` calls to `App\Support\Pfa\AccountField::define()` before upgrading. Convert old option arrays to named arguments as shown in [the upgrade instructions](DOCUMENTS/ACCOUNT_FIELDS.md#upgrading-configuration-hooks).

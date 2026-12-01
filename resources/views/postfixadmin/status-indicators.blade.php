@@ -6,5 +6,9 @@
                 <rect width="12" height="12" rx="2" fill="{{ $color }}"></rect>
             </svg>
         </span>
+    @elseif (! empty($reserveDisabled) && ($indicator['status'] ?? null) === 'disabled')
+        <span class="d-inline-block me-1 invisible" aria-hidden="true">
+            <svg width="12" height="12" viewBox="0 0 12 12"></svg>
+        </span>
     @endif
 @endforeach

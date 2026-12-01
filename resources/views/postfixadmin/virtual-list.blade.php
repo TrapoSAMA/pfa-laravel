@@ -3,7 +3,7 @@
 
 @if ($modernMailboxes)
     @push('styles')
-        <link rel="stylesheet" href="{{ asset('css/modern-quota.css') }}">
+        <link rel="stylesheet" href="{{ asset('css/modern-quota.css') }}?v=3">
     @endpush
 @endif
 
@@ -265,7 +265,9 @@
                             @foreach ($mailboxes as $row)
                                 <tr>
                                     @if ($showStatus)
-                                        <td>@include('postfixadmin.status-indicators', ['indicators' => $row['status_indicators']])</td>
+                                        <td @class(['text-nowrap' => $modernMailboxes])>
+                                            @include('postfixadmin.status-indicators', ['indicators' => $row['status_indicators'], 'reserveDisabled' => $modernMailboxes])
+                                        </td>
                                     @endif
                                     @if ($modernMailboxes)
                                         <th scope="row" class="text-break">{{ $row['username'] }}</th>
@@ -297,8 +299,13 @@
                                     <td>
                                         @if ($modernMailboxes)
                                             @php($enabled = in_array($row['active'], [1, '1', true, 't'], true))
-                                            <span @class(['badge rounded-pill', 'text-bg-success' => $enabled, 'text-bg-secondary' => ! $enabled])>
-                                                {{ $labels[$enabled ? 'modern_mailboxes_active' : 'modern_mailboxes_inactive'] }}
+                                            <span class="modern-mailbox-status">
+                                                <span @class(['badge rounded-pill', 'text-bg-success' => $enabled, 'text-bg-secondary' => ! $enabled])>
+                                                    {{ $labels[$enabled ? 'modern_mailboxes_active' : 'modern_mailboxes_inactive'] }}
+                                                </span>
+                                                <span class="badge rounded-pill invisible" aria-hidden="true">
+                                                    {{ $labels[$enabled ? 'modern_mailboxes_inactive' : 'modern_mailboxes_active'] }}
+                                                </span>
                                             </span>
                                         @else
                                             @include('postfixadmin.active-status', ['table' => 'mailbox', 'id' => $row['username'], 'field' => 'active', 'status' => $row['active'], 'caption' => $labels['active'], 'useIcon' => true])
@@ -330,7 +337,7 @@
                                     @endif
                                     <td>
                                         @if ($modernMailboxes)
-                                            <div class="d-flex flex-wrap justify-content-end gap-2">
+                                            <div class="d-flex flex-nowrap justify-content-end gap-2">
                                         @endif
                                         <a class="btn btn-sm {{ $modernMailboxes ? 'btn-outline-secondary' : 'btn-primary' }} list-action-icon"
                                            href="{{ route('postfixadmin.admin.edit', ['table' => 'mailbox', 'edit' => $row['username']]) }}"

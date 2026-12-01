@@ -7,7 +7,7 @@ if (PHP_SAPI !== 'cli') {
     exit(1);
 }
 
-$root = dirname(__DIR__, 2);
+$root = dirname(__DIR__);
 require $root.'/vendor/autoload.php';
 $app = require $root.'/bootstrap/app.php';
 

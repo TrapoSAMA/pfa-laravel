@@ -9,7 +9,6 @@ More complete Dovecot documentation:
 
 http://wiki.dovecot.org/Quota
 http://wiki.dovecot.org/Quota/Dict
-http://www.opensourcehowto.org/how-to/mysql/mysql-users-postfixadmin-postfix-dovecot--squirrelmail-with-userprefs-stored-in-mysql.html
 
 NOTE: This document contains older Dovecot configuration examples. For
 Dovecot 2.4 SQL configuration, password migration and optional Maildir to

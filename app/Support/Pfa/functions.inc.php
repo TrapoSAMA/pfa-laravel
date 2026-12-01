@@ -2452,6 +2452,7 @@ function gen_show_status($show_alias, array $allowed_domains, bool $structured =
     $indicators = [];
     $add = static function (string $status, bool $present, ?string $label = null, ?string $color = null) use (&$indicators, $CONF): void {
         $indicators[] = [
+            'status' => $status,
             'present' => $present,
             'label' => $label ?? trim(Config::lang('pStatus_'.$status)),
             'color' => $color ?? ($CONF['show_'.$status.'_color'] ?? ''),

@@ -48,3 +48,12 @@
 .modern-domain-name > :not(a) {
   flex: 0 0 auto;
 }
+
+.modern-mailbox-status {
+  display: inline-grid;
+  justify-items: start;
+}
+
+.modern-mailbox-status > .badge {
+  grid-area: 1 / 1;
+}

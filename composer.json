@@ -4,7 +4,6 @@
     "type": "project",
     "description": "The skeleton application for the Laravel framework.",
     "keywords": ["laravel", "framework"],
-    "license": "MIT",
     "require": {
         "php": ">=8.3 <8.6",
         "endroid/qr-code": "5.1.0",

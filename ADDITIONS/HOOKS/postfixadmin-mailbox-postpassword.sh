@@ -1,11 +1,16 @@
 #!/bin/bash
 
-# Example script for Dovecot's mail-crypt plugin.
+# Optional PostfixAdmin mailbox-password hook for Dovecot's mail-crypt plugin.
+# PostfixAdmin passes username and domain as arguments 1 and 2. The old and
+# new passwords arrive as two NUL-terminated values on stdin.
+# Run this script as the account allowed to manage the mailbox cryptokey.
 # Requires Dovecot 2.3.19 or newer for the -O/-N prompt behaviour.
 # https://doc.dovecot.org/2.3/configuration_manual/mail_crypt_plugin/
 
 # Dovecot 2.3 setting name. For Dovecot 2.4, use:
 # private_password_setting=crypt_user_key_password
+set -u
+
 private_password_setting=plugin/mail_crypt_private_password
 
 fail()
@@ -14,7 +19,7 @@ fail()
     exit 1
 }
 
-[[ $# -eq 2 ]] || fail "expected username and domain arguments"
+[ "$#" -eq 2 ] || fail "expected username and domain arguments"
 username=$1
 domain=$2
 [[ -n $username && -n $domain && $username == *@"$domain" ]] || fail "invalid username or domain"

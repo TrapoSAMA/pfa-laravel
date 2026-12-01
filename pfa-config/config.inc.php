@@ -664,6 +664,10 @@ $CONF['recipient_delimiter'] = "";
 /**
  * NOTE FOR OPTIONAL SCRIPTS BELOW.
  *
+ * Bundled examples and their configuration options are listed in
+ * ADDITIONS/HOOKS/README.md. Copy an example to its installation path and
+ * configure that command locally. An empty value keeps the hook disabled.
+ *
  * These scripts will probably be called by your webserver user (typically 'www-data').
  *
  * Execution may fail for a number of reasons, perhaps :
@@ -690,7 +694,7 @@ $CONF['mailbox_postcreation_script'] = '';
 // Optional: See NOTE above.
 // Script to run after alteration of mailboxes.
 // Parameters: (1) username (2) domain (3) maildir (4) quota
-// $CONF['mailbox_postedit_script']='sudo -u courier /usr/local/bin/postfixadmin-mailbox-postedit.sh';
+// Bundled example for Cyrus: ADDITIONS/HOOKS/cyrus/cyrus-mailbox-postedit.pl.
 $CONF['mailbox_postedit_script'] = '';
 
 // Optional: See NOTE above.
@@ -708,43 +712,41 @@ $CONF['mailbox_postdeletion_script'] = '';
 $CONF['mailbox_postpassword_script'] = '';
 
 // Optional: See NOTE above.
-// Script to run after setting a mailbox TOTP secret.
-// Parameters: (1) username (2) domain
-// STDIN: TOTP secret + \0
-// $CONF['mailbox_post_TOTP_change_secret_script']='sudo -u dovecot /usr/local/bin/postfixadmin-mailbox-postpassword.sh';
+// Runs after saving a change to the TOTP secret.
+// Arguments: (1) username (2) domain.
+// Stdin: the TOTP secret followed by a NUL byte, or a single NUL byte when disabled.
+// See ADDITIONS/HOOKS/sync-roundcubemail-totp.php for a Roundcube integration.
 $CONF['mailbox_post_TOTP_change_secret_script'] = '';
 
 // Optional: See NOTE above.
-// Script to run after adding an exception address (disable TOTP).
-// Parameters: (1) username (2) ip
-// STDIN: TOTP secret + \0
-// $CONF['mailbox_post_exception_add_script']='sudo -u dovecot /usr/local/bin/postfixadmin-mailbox-postpassword.sh';
+// Runs after adding a TOTP exception address.
+// Arguments: (1) the signed-in account on the dedicated exceptions page, or
+// the exception target (empty for a global exception) in the generic editor;
+// (2) the exception IP address. No data is sent on stdin.
 $CONF['mailbox_post_totp_exception_add_script'] = '';
 
 // Optional: See NOTE above.
-// Script to run after deleting an exception address (disable TOTP).
-// Parameters: (1) username (2) ip
-// STDIN: TOTP secret + \0
-// $CONF['mailbox_post_totp_exception_delete_script']='sudo -u dovecot /usr/local/bin/postfixadmin-mailbox-postpassword.sh';
+// Runs after deleting a TOTP exception address.
+// Uses the same arguments as the add script. No data is sent on stdin.
 $CONF['mailbox_post_totp_exception_delete_script'] = '';
 
 // Optional: See NOTE above.
 // Script to run after adding an app password.
 // Parameters: (1) username (2) app description
-// STDIN: password + \0
-// $CONF['mailbox_postapppassword_script']='sudo -u dovecot /usr/local/bin/postfixadmin-mailbox-postpassword.sh';
+// Stdin: the stored password hash followed by a NUL byte.
+// Supply an installation-specific script.
 $CONF['mailbox_postapppassword_script'] = '';
 
 // Optional: See NOTE above.
 // Script to run after creation of domains.
 // Parameters: (1) domain
-//$CONF['domain_postcreation_script']='sudo -u courier /usr/local/bin/postfixadmin-domain-postcreation.sh';
+// Bundled example for Rspamd: ADDITIONS/HOOKS/postfixadmin-rspamd-dkim-postcreation.sh.
 $CONF['domain_postcreation_script'] = '';
 
 // Optional: See NOTE above.
 // Script to run after alteration of domains.
 // Parameters: (1) domain
-//$CONF['domain_postedit_script']='sudo -u courier /usr/local/bin/postfixadmin-domain-postedit.sh';
+// Supply an installation-specific script.
 $CONF['domain_postedit_script'] = '';
 
 // Optional: See NOTE above.
@@ -809,9 +811,7 @@ $CONF['theme_css'] = 'css/bootstrap.css';
 // you can add a custom CSS file. It will be included after $CONF['theme_css'].
 $CONF['theme_custom_css'] = '';
 
-// XMLRPC Interface.
-// This should be only of use if you wish to use e.g the
-// Postfixadmin-Squirrelmail package
+// Optional XML-RPC interface for compatible clients.
 // XML-RPC has no TOTP challenge flow. Mailbox accounts with a TOTP
 // secret cannot authenticate through this interface.
 //  change to boolean true to enable xmlrpc

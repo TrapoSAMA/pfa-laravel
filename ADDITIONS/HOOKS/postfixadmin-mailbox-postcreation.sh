@@ -8,6 +8,8 @@
 # sudo, restrict the sudoers rule to that user and this exact script.
 
 # Change this to where you keep your virtual mail users' Maildirs.
+set -u
+
 basedir=/var/spool/maildirs
 
 fail()

@@ -16,15 +16,15 @@ portable defaults.
 
 ## Included scripts
 
-`ADDITIONS/postfixadmin-rspamd-dkim-postcreation.sh`
+`ADDITIONS/HOOKS/postfixadmin-rspamd-dkim-postcreation.sh`
 : Generates a private key and DNS record without overwriting existing files.
   Run it as the Rspamd service user.
 
-`ADDITIONS/postfixadmin-rspamd-dkim-postdeletion.sh`
+`ADDITIONS/HOOKS/postfixadmin-rspamd-dkim-postdeletion.sh`
 : Moves every selector file for a domain into an Rspamd-owned recovery
   directory. Run it as the Rspamd service user.
 
-`ADDITIONS/postfixadmin-domain-postdeletion-with-rspamd.sh`
+`ADDITIONS/HOOKS/postfixadmin-domain-postdeletion-with-rspamd.sh`
 : Runs the generic Maildir deletion hook as the current virtual-mail user and
   delegates DKIM cleanup to the Rspamd helper.
 

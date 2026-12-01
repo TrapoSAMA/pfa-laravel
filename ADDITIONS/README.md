@@ -1,6 +1,6 @@
 # PostfixAdmin integration tools for Laravel
 
-These optional tools run outside the web application. Keep this directory outside the web document root. Review each script for its runtime, paths and permissions before enabling it. The SquirrelMail plugin is retained as an upstream reference and its integration with this port is unverified.
+These optional tools run outside the web application. Keep this directory outside the web document root. Review each script for its runtime, paths and permissions before enabling it.
 
 
 # BEFORE YOU START
@@ -12,11 +12,6 @@ These optional tools run outside the web application. Keep this directory outsid
 # ADDITIONS
 
 In this directory you will find additional scripts that are build by others.
-
-## change_password.tgz
-
-by George Vieira <george at citadelcomputer dot com dot au>
-SquirrelMail plugin to change your passwor
 
 ## cleanupdirs.pl
 
@@ -37,16 +32,6 @@ Generate an 'everybody' alias for a domain.
 by Stephen Fulton <sfulton at esoteric dot ca>
 Deletes all unused mailboxes
 
-## postfixadmin-0.3-1.4.tar.gz
-
-by Florian Kimmerl <info at spacekoeln dot de>
-
-The Postfixadmin SquirrelMail plugin let users change their virtual alias,
-vacation status/message and password.
-
-See also :  https://github.com/postfixadmin/postfixadmin/tree/master/ADDITIONS/squirrelmail-plugin
-
-
 ##  virtualmaildel.php
 
 by George Vieira <george at citadelcomputer dot com dot au>
@@ -54,9 +39,11 @@ Deletes all unused mailboxes
 
 ## Example mailbox / domain scripts for PostfixAdmin
 
-- postfixadmin-mailbox-postcreation.sh
-- postfixadmin-mailbox-postdeletion.sh
-- postfixadmin-domain-postdeletion.sh
+See [the hook directory](HOOKS/README.md) for source files and the configuration options they implement.
+
+- [postfixadmin-mailbox-postcreation.sh](HOOKS/postfixadmin-mailbox-postcreation.sh)
+- [postfixadmin-mailbox-postdeletion.sh](HOOKS/postfixadmin-mailbox-postdeletion.sh)
+- [postfixadmin-domain-postdeletion.sh](HOOKS/postfixadmin-domain-postdeletion.sh)
 
 by Troels Arvin <troels@arvin.dk>
 
@@ -100,9 +87,9 @@ for Dovecot 2.3; follow the comment in the script when using Dovecot 2.4.
 
 ## Optional Rspamd DKIM hooks
 
-- postfixadmin-rspamd-dkim-postcreation.sh
-- postfixadmin-rspamd-dkim-postdeletion.sh
-- postfixadmin-domain-postdeletion-with-rspamd.sh
+- [postfixadmin-rspamd-dkim-postcreation.sh](HOOKS/postfixadmin-rspamd-dkim-postcreation.sh)
+- [postfixadmin-rspamd-dkim-postdeletion.sh](HOOKS/postfixadmin-rspamd-dkim-postdeletion.sh)
+- [postfixadmin-domain-postdeletion-with-rspamd.sh](HOOKS/postfixadmin-domain-postdeletion-with-rspamd.sh)
 
 These examples keep Rspamd DKIM key management separate from the generic
 Maildir hooks and run each operation as its owning service account. See

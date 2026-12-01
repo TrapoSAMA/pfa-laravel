@@ -303,10 +303,10 @@ These are optional hooks for spam/ham learning, commonly used with Rspamd. The
 example files are:
 
 ```text
-examples/sieve/report-spam.sieve
-examples/sieve/report-ham.sieve
-examples/sieve/rspamd-learn-spam.sh
-examples/sieve/rspamd-learn-ham.sh
+ADDITIONS/HOOKS/sieve/report-spam.sieve
+ADDITIONS/HOOKS/sieve/report-ham.sieve
+ADDITIONS/HOOKS/sieve/rspamd-learn-spam.sh
+ADDITIONS/HOOKS/sieve/rspamd-learn-ham.sh
 ```
 
 The `.sieve` files use `vnd.dovecot.pipe`, so the helper shell scripts must be
