@@ -26,6 +26,9 @@ command -v "$php_bin" >/dev/null || fail "PHP executable not found: $php_bin"
     fail 'Use PHP 8.3, 8.4, or 8.5.'
 
 for path in bootstrap/cache storage/logs storage/framework/views; do
+    if "$production" && [[ ! -d "$path" ]]; then
+        mkdir -p -- "$path" || fail "Cannot create directory: $path"
+    fi
     [[ -d "$path" && -w "$path" ]] || fail "Directory is missing or not writable: $path"
 done
 

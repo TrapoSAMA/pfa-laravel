@@ -74,11 +74,12 @@ only for trusted users.
 
 ## Validate a connection from the administration list
 
-After applying the database revision that adds `fetchmail.validation_state`,
-enable the built-in connection check in the installation's `pfa-config/config.local.php`:
+Back up the database and run `php scripts/pfa-upgrade.php` from the installation
+directory to apply revision 1860, which adds `fetchmail.validation_state`.
+Then enable the built-in connection check in `pfa-config/config.local.php`:
 
 ~~~php
-$CONF['fetchmail_validation_enabled'] = true;
+$CONF['fetchmail_validation_enabled'] = 'YES';
 ~~~
 
 In **Actions**, choose **Validate connection** for a saved rule. The check
@@ -90,7 +91,7 @@ New rules and rules with changed connection settings need validation. If
 authentication is rejected during a scheduled poll, the rule is deactivated
 and needs another successful check. The PHP runner skips unvalidated rules
 when connection validation is enabled. For a standalone INI that does not read the
-PostfixAdmin configuration, set `require_validation = "1"` as well.
+PostfixAdmin configuration, set `require_validation = "YES"` as well.
 
 **View details** shows the validation diagnostic and the Fetchmail exit code
 when available. If the provider requires an app password, enter that
