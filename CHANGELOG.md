@@ -6,6 +6,8 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ## 0.1.0-beta.9 (2026-12-01)
 
+- Organize secondary administration links into collapsible groups under Tools and place Logout at the right of the expanded admin navigation.
+
 - Confirm Fetchmail rule deletion in a browser dialog that identifies the destination mailbox.
 - Use `YES` and `NO` for Fetchmail connection validation and report invalid INI values.
 - Create missing Laravel runtime directories before checking permissions in `check-install.sh --prod`.

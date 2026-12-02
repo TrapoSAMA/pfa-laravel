@@ -22,6 +22,8 @@ final class PortalNavigation
         'pAdminMenu_broadcast_message' => 'share',
         'pMenu_dkim_menu' => 'patch-check', 'pMenu_dkim' => 'patch-check',
         'pMenu_dkim_signing' => 'list', 'pDkim_new_key' => 'plus', 'pDkim_new_sign' => 'plus',
+        'pMenu_tools' => 'tools', 'pMenu_maintenance' => 'gear',
+        'pMenu_fetchmail_menu' => 'list-ul',
         'pMenu_security' => 'lock', 'pMenu_password' => 'lock', 'change_password' => 'lock',
         'pMenu_totp' => 'lock', 'pUsersMenu_totp' => 'lock', 'pMenu_totp_exceptions' => 'lock',
         'pMenu_app_passwords' => 'lock', 'pMenu_viewlog' => 'file-text',
@@ -84,30 +86,44 @@ final class PortalNavigation
             $links['add_alias'] = route('postfixadmin.admin.edit', ['table' => 'alias', 'domain' => $domain]);
         }
 
-        return self::orderedMenu($links, [
+        $menu = self::orderedMenu($links, [
             'pAdminMenu_admin' => ['pAdminMenu_list_admin', 'pAdminMenu_create_admin'],
             'pAdminMenu_domain' => ['pAdminMenu_list_domain', 'pAdminMenu_create_domain'],
             'pAdminMenu_virtual' => ['pAdminMenu_list_virtual', 'add_mailbox', 'add_alias', 'add_alias_domain'],
-            'pMenu_fetchmail_menu' => ['pMenu_fetchmail', 'pFetchmail_new_entry'],
-            'pMenu_sendmail_menu' => ['pMenu_sendmail', 'pAdminMenu_broadcast_message'],
-            'pMenu_dkim_menu' => ['pMenu_dkim', 'pMenu_dkim_signing', 'pDkim_new_key', 'pDkim_new_sign'],
-            ...self::securityMenu('pMenu_password', 'pMenu_totp'),
-            'pUpdate_title', 'pAdminMenu_backup', 'pMenu_viewlog',
         ]);
+        $menu[] = [
+            'title' => 'pMenu_tools',
+            'sections' => self::orderedMenu($links, [
+                'pMenu_fetchmail_menu' => ['pMenu_fetchmail', 'pFetchmail_new_entry'],
+                'pMenu_sendmail_menu' => ['pMenu_sendmail', 'pAdminMenu_broadcast_message'],
+                'pMenu_dkim_menu' => ['pMenu_dkim', 'pMenu_dkim_signing', 'pDkim_new_key', 'pDkim_new_sign'],
+                'pMenu_security' => self::securityLinks('pMenu_password', 'pMenu_totp'),
+                'pMenu_maintenance' => ['pMenu_viewlog', 'pAdminMenu_backup', 'pUpdate_title'],
+            ]),
+        ];
+
+        return $menu;
     }
 
     private static function mailboxMenu(string $username): array
     {
         return self::orderedMenu(array_column(self::mailboxActions($username), 0, 1), [
             'pUsersMenu_vacation', 'pUsersMenu_edit_alias', 'pUsersMenu_edit_name',
-            ...self::securityMenu('change_password', 'pUsersMenu_totp'),
+            ...self::mailboxSecurityMenu(),
         ]);
     }
 
-    private static function securityMenu(string $password, string $totp): array
+    private static function mailboxSecurityMenu(): array
+    {
+        $links = self::securityLinks('change_password', 'pUsersMenu_totp');
+
+        return count($links) > 1 ? ['pMenu_security' => $links] : $links;
+    }
+
+    private static function securityLinks(string $password, string $totp): array
     {
         return Config::bool('totp')
-            ? ['pMenu_security' => [$password, $totp, 'pMenu_totp_exceptions', 'pMenu_app_passwords']]
+            ? [$password, $totp, 'pMenu_totp_exceptions', 'pMenu_app_passwords']
             : [$password];
     }
 

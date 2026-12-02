@@ -195,8 +195,37 @@ div#login{ max-width: 35em; }
   overflow-wrap: anywhere;
 }
 
+#pfa-navigation .pfa-nav-submenu {
+  padding-inline-start: 1rem;
+}
+
 @media (min-width: 1200px) {
   #pfa-navigation .nav-link { white-space: nowrap; }
+
+  #pfa-navigation details {
+    position: relative;
+  }
+
+  #pfa-navigation .pfa-nav-submenu {
+    position: absolute;
+    z-index: 1;
+    top: 0;
+    left: 100%;
+    inline-size: max-content;
+    min-inline-size: 13rem;
+    max-inline-size: min(24rem, 45vw);
+    padding: var(--bs-dropdown-padding-y) 0;
+    color: var(--bs-dropdown-color);
+    background: var(--bs-dropdown-bg);
+    border: var(--bs-dropdown-border-width) solid var(--bs-dropdown-border-color);
+    border-radius: var(--bs-dropdown-border-radius);
+    box-shadow: var(--bs-box-shadow);
+  }
+
+  #pfa-navigation .pfa-nav-submenu-start {
+    right: 100%;
+    left: auto;
+  }
   #pfa-navigation .dropdown-menu {
     inline-size: max-content;
     min-inline-size: 13rem;
