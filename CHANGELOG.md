@@ -4,6 +4,12 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ## Unreleased
 
+## 0.1.0-beta.10 (2026-12-05)
+
+- Choose the Tools menu layout with `$CONF['admin_tools_menu']` in `pfa-config/config.local.php`. The default `nested` uses submenus, and `flat` shows the actions in one dropdown.
+- Move administrator security and logout into the account menu at the right of the navigation bar.
+- Move Add Alias Domain into Domains.
+
 ## 0.1.0-beta.9 (2026-12-01)
 
 - Organize secondary administration links into collapsible groups under Tools and place Logout at the right of the expanded admin navigation.

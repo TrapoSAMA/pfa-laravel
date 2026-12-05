@@ -21,21 +21,25 @@
     <ul @class(['navbar-nav mb-2 mb-xl-0', 'w-100' => $navigation['portal'] === 'admin', 'me-auto' => $navigation['portal'] === 'mailbox'])>
         @foreach ($navigation['items'] as $item)
             @php($title = $item['title'])
+            @php($isAccount = $item['account'] ?? false)
+            @php($nested = $item['nested'] ?? false)
             @if (isset($item['items']) || isset($item['sections']))
                 @php($sections = $item['sections'] ?? [['items' => $item['items']]])
-                <li class="nav-item dropdown">
+                <li @class(['nav-item dropdown', 'ms-xl-auto' => $isAccount])>
                     @php($groupCurrent = $modernNavigation && collect($sections)->pluck('items')->collapse()->contains(fn ($link) => $isCurrent($link['url'])))
                     <button @class(['nav-link dropdown-toggle', 'pfa-nav-current' => $groupCurrent]) type="button" data-bs-toggle="dropdown"
-                            @isset($item['sections']) data-bs-auto-close="outside" @endisset
-                            aria-expanded="false" aria-controls="nav-{{ $title }}">
-                        @if ($icon = \App\Support\PortalNavigation::icon($title))
+                            @if ($nested) data-bs-auto-close="outside" @endif
+                            id="nav-toggle-{{ $title }}" aria-expanded="false" aria-controls="nav-{{ $title }}">
+                        @if ($isAccount)
+                            <i class="bi bi-person-circle" aria-hidden="true"></i>
+                        @elseif ($icon = \App\Support\PortalNavigation::icon($title))
                             <i class="bi bi-{{ $icon }}" aria-hidden="true"></i>
                         @endif
-                        {{ $labels[$title] }}
+                        {{ $isAccount ? $navigation['username'] : $labels[$title] }}
                     </button>
-                    <ul id="nav-{{ $title }}" @class(['dropdown-menu', 'dropdown-menu-end' => $modernNavigation && $loop->iteration > $loop->count / 2])>
+                    <ul id="nav-{{ $title }}" aria-labelledby="nav-toggle-{{ $title }}" @class(['dropdown-menu', 'dropdown-menu-end' => $isAccount || ($modernNavigation && $loop->iteration > $loop->count / 2)])>
                         @foreach ($sections as $section)
-                            @isset($section['title'])
+                            @if ($nested && isset($section['title']))
                                 <li>
                                     <details name="nav-{{ $title }}-sections">
                                         <summary class="dropdown-item d-flex align-items-center gap-2">
@@ -44,7 +48,12 @@
                                             <span class="ms-auto" aria-hidden="true">&gt;</span>
                                         </summary>
                                         <ul class="pfa-nav-submenu list-unstyled mb-0">
-                            @endisset
+                            @elseif (in_array($section['title'] ?? null, ['pMenu_dkim_menu', 'pMenu_maintenance'], true))
+                                @unless ($loop->first)
+                                    <li><hr class="dropdown-divider"></li>
+                                @endunless
+                                <li><span class="dropdown-header">{{ $labels[$section['title']] }}</span></li>
+                            @endif
                             @foreach ($section['items'] as $link)
                                 <li>
                                     <a class="dropdown-item pfa-nav-link" href="{{ $link['url'] }}"
@@ -54,12 +63,24 @@
                                     </a>
                                 </li>
                             @endforeach
-                            @isset($section['title'])
+                            @if ($nested && isset($section['title']))
                                         </ul>
                                     </details>
                                 </li>
-                            @endisset
+                            @endif
                         @endforeach
+                        @if ($isAccount)
+                            <li><hr class="dropdown-divider"></li>
+                            <li>
+                                <form method="post" action="{{ route('postfixadmin.admin.logout') }}">
+                                    @csrf
+                                    <button class="dropdown-item pfa-nav-link" type="submit">
+                                        <i class="bi bi-box-arrow-right" aria-hidden="true"></i>
+                                        <span>{{ $labels['pMenu_logout'] }}</span>
+                                    </button>
+                                </form>
+                            </li>
+                        @endif
                     </ul>
                 </li>
             @else
@@ -72,13 +93,15 @@
                 </li>
             @endif
         @endforeach
-        <li @class(['nav-item', 'ms-xl-auto' => $navigation['portal'] === 'admin'])>
-            <form method="post" action="{{ route('postfixadmin.'.$navigation['portal'].'.logout') }}">
-                @csrf
-                <button class="nav-link" type="submit">
-                    <i class="bi bi-box-arrow-right" aria-hidden="true"></i> {{ $labels['pMenu_logout'] }}
-                </button>
-            </form>
-        </li>
+        @if ($navigation['portal'] === 'mailbox')
+            <li class="nav-item">
+                <form method="post" action="{{ route('postfixadmin.'.$navigation['portal'].'.logout') }}">
+                    @csrf
+                    <button class="nav-link" type="submit">
+                        <i class="bi bi-box-arrow-right" aria-hidden="true"></i> {{ $labels['pMenu_logout'] }}
+                    </button>
+                </form>
+            </li>
+        @endif
     </ul>
 </nav>

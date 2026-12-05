@@ -49,6 +49,9 @@ $CONF['setup_password'] = 'changeme';
 // Language files are located in './languages', change as required..
 $CONF['default_language'] = 'en';
 
+// Admin Tools navigation: 'nested' for submenus, 'flat' for a single list.
+$CONF['admin_tools_menu'] = 'nested';
+
 // Hook to override or add translations in $PALANG
 // Set to the function name you want to use as hook function (see language_hook example function below)
 $CONF['language_hook'] = '';
@@ -834,7 +837,7 @@ $CONF['site_url'] = null;
 $CONF['modern_ui'] = false;
 
 // Keep the packaged version for release notes before applying local overrides.
-$CONF['version'] = '0.1.0-beta.9';
+$CONF['version'] = '0.1.0-beta.10';
 config(['postfixadmin.package_version' => $CONF['version']]);
 
 // The smtp_active_flag when set to YES enables editing of the smtp_active 
