@@ -204,7 +204,7 @@
                 @include('postfixadmin.list-pagination', ['pagination' => $aliasPagination, 'heading' => $labels['pOverview_alias_title']])
                 @if (! $allDomains && $active === 'inactive' && $search === '' && $aliases)
                     <details>
-                        <summary class="btn btn-outline-danger">{{ $labels['delete_inactive_button'] }}</summary>
+                        <summary class="btn btn-outline-danger" data-delete-confirm="{{ $labels['delete_inactive_confirm'] }} {{ $domain }}">{{ $labels['delete_inactive_button'] }}</summary>
                         <form method="post" action="{{ route('postfixadmin.admin.delete_inactive') }}" class="mt-2">
                             @csrf
                             <input type="hidden" name="fDomain" value="{{ $domain }}">

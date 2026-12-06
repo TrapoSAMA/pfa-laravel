@@ -90,7 +90,7 @@
             </div>
             <form method="post" action="{{ route('postfixadmin.admin.broadcast') }}" class="mt-2">
                 @csrf
-                <button class="btn btn-outline-danger" type="submit" name="action" value="reset">{{ $labels['broadcast_reset'] }}</button>
+                <button class="btn btn-outline-danger" type="submit" name="action" value="reset" data-delete-confirm="{{ $labels['confirm'] }}">{{ $labels['broadcast_reset'] }}</button>
             </form>
         </section>
     @endif

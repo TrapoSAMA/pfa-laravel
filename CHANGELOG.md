@@ -6,6 +6,9 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ## 0.1.0-beta.10 (2026-12-05)
 
+- Use `install.sh`. Install production dependencies by default, include development dependencies with `--dev`, and fall back to a local or downloaded Composer PHAR.
+- Require confirmation in an application dialog for each deletion or revocation, and keep list rows stable while the dialog is open.
+
 - Choose the Tools menu layout with `$CONF['admin_tools_menu']` in `pfa-config/config.local.php`. The default `nested` uses submenus, and `flat` shows the actions in one dropdown.
 - Move administrator security and logout into the account menu at the right of the navigation bar.
 - Move Add Alias Domain into Domains.
@@ -16,7 +19,7 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 - Confirm Fetchmail rule deletion in a browser dialog that identifies the destination mailbox.
 - Use `YES` and `NO` for Fetchmail connection validation and report invalid INI values.
-- Create missing Laravel runtime directories before checking permissions in `check-install.sh --prod`.
+- Create missing Laravel runtime directories before checking their permissions during production installation.
 
 - Ship a smaller release ZIP with compiled assets and locked Composer dependencies installed separately. Run the production installation check to install them before validating the application.
 

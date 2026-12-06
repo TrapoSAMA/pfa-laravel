@@ -166,8 +166,8 @@ final class FetchmailTest extends TestCase
         db_connect()->prepare("UPDATE test_fetch_rules SET returned_text = ? WHERE domain = 'allowed.test'")->execute([$attemptOutput]);
         $this->get($list.'&search[x_note]=Scoped&searchmode[x_note]=CONT')->assertOk()
             ->assertSeeInOrder(['Remote account', 'Status', 'Last attempt', 'Actions', '<div class="text-break">remote@example.test</div>', '<span class="text-break">pop.example.test</span>', 'aria-controls="fetchmail-detail-0"', 'View details', 'bi-trash', 'id="fetchmail-detail-0"', 'colspan="5"', 'Scoped job'], false)
-            ->assertSee('js/fetchmail-delete.js')
-            ->assertSee('data-fetchmail-delete-confirm="Do you really want to delete the fetchmail job '.self::OWNER.'?"', false)
+            ->assertSee('js/delete-confirmation.js')
+            ->assertSee('data-delete-confirm="Do you really want to delete the fetchmail job '.self::OWNER.'?"', false)
             ->assertSee('name="delete" value="'.$row['id'].'"', false)
             ->assertDontSee('<details class="d-inline-block">', false)
             ->assertSee($attemptOutput)->assertDontSee($attemptOutput, false)

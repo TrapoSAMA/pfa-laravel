@@ -41,7 +41,7 @@
         </div>
         <div class="card-footer d-flex flex-wrap justify-content-end gap-2">
             <a class="btn btn-secondary" href="{{ $returnUrl }}">{{ $labels['exit'] }}</a>
-            <button form="vacation-form" class="btn btn-danger" type="submit" name="action" value="fBack" formnovalidate>{{ $labels['pEdit_vacation_remove'] }}</button>
+            <button form="vacation-form" class="btn btn-danger" type="submit" name="action" value="fBack" formnovalidate data-delete-confirm="{{ $labels['confirm'] }}">{{ $labels['pEdit_vacation_remove'] }}</button>
             <button form="vacation-form" class="btn btn-primary" type="submit" name="action" value="fChange">{{ $labels['pEdit_vacation_set'] }}</button>
         </div>
     </div>

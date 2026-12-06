@@ -156,7 +156,7 @@
     </script>
     @endif
     @if ($table === 'alias' && !empty($fields['goto_default']['options']['stored']))
-        <form method="post" action="{{ route('postfixadmin.admin.preference.delete') }}" class="mt-3">
+        <form method="post" action="{{ route('postfixadmin.admin.preference.delete') }}" class="mt-3" data-delete-confirm="{{ $labels['alias_goto_default_delete_confirm'] }}">
             @csrf
             <input type="hidden" name="domain" value="{{ $values['domain'] ?? '' }}">
             <p class="form-text mb-2">{{ $labels['alias_goto_default_current'] }}: {{ $fields['goto_default']['options']['stored'] }}</p>

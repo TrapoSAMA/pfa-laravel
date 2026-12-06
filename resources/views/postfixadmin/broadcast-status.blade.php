@@ -40,7 +40,7 @@
                 <form method="post" action="{{ route('postfixadmin.admin.broadcast.status') }}">
                     @csrf
                     <input type="hidden" name="job_id" value="{{ $job['id'] }}">
-                    <button class="btn btn-outline-danger" type="submit" name="action" value="reset">{{ $labels['broadcast_reset'] }}</button>
+                    <button class="btn btn-outline-danger" type="submit" name="action" value="reset" data-delete-confirm="{{ $labels['confirm'] }}">{{ $labels['broadcast_reset'] }}</button>
                 </form>
             @endif
         </div>
@@ -73,7 +73,7 @@
                                     <input type="hidden" name="job_id" value="{{ $job['id'] }}">
                                     <input type="hidden" name="recipient_id" value="{{ $recipient['id'] }}">
                                     <button class="btn btn-outline-warning" type="submit" name="action" value="retry">{{ $labels['broadcast_retry'] }}</button>
-                                    <button class="btn btn-outline-danger" type="submit" name="action" value="discard">{{ $labels['broadcast_discard'] }}</button>
+                                    <button class="btn btn-outline-danger" type="submit" name="action" value="discard" data-delete-confirm="{{ $labels['confirm'] }}">{{ $labels['broadcast_discard'] }}</button>
                                 </form>
                             </td>
                         </tr>

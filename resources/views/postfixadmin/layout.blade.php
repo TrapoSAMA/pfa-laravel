@@ -78,5 +78,14 @@
             </div>
         </div>
     </footer>
+    <dialog id="pfa-delete-confirmation" class="bg-body text-body border rounded shadow p-4"
+        aria-labelledby="pfa-delete-message" style="max-width: min(28rem, calc(100% - 2rem));">
+        <p id="pfa-delete-message" class="text-break" style="white-space: pre-line;"></p>
+        <form method="dialog" class="d-flex flex-wrap justify-content-end gap-2">
+            <button class="btn btn-secondary" value="cancel" autofocus>{{ $labels['cancel'] }}</button>
+            <button class="btn btn-danger" value="confirm">{{ ucfirst($labels['del']) }}</button>
+        </form>
+    </dialog>
+    <script src="{{ asset('js/delete-confirmation.js') }}?v=2" defer></script>
 </body>
 </html>

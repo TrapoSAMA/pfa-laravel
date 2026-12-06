@@ -58,7 +58,5 @@ to build and install the shipped artifacts. Record the verification with the
 release. [GNU GPL version 2, section 3](https://www.gnu.org/licenses/old-licenses/gpl-2.0.en.html)
 
 
-An unpacked source release without vendor/ is under review. The ZIP already
-includes check-install.sh. Before adopting that layout, verify that --prod can
-run Composer before the vendor/autoload.php check, and test installation from
-an extracted ZIP with no vendor directory.
+For a ZIP without vendor/, verify that install.sh can install production
+dependencies from composer.lock and validate an extracted installation.

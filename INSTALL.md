@@ -33,34 +33,39 @@ runuser -u apache -- php artisan view:clear
 This prevents an older compiled view from hiding interface changes, such as
 the modern Mailboxes and Domains layouts.
 
-After configuring the installation and completing any required schema setup, run `check-install.sh` from the
-application root as the PHP-FPM pool user. For a Rocky Linux pool running as
-`apache`:
+## Run the installer
 
-```sh
-runuser -u apache -- bash ./check-install.sh
-```
+After configuring the installation and completing any required schema setup,
+run the installer from the application root. Run it as an account that can
+write to the project's dependency directory and Laravel runtime directories.
+For a Rocky Linux PHP-FPM pool running as `apache` with those permissions:
 
-The script clears compiled configuration, routes, and Blade views and checks
-PHP, file access, the application key, compiled assets, and the PostfixAdmin
-schema. It leaves Redis, sessions, and database records untouched. If needed,
-select a specific PHP CLI executable with `PFA_PHP_BIN`.
-When Composer is available, the script displays dependency funding links.
-Use `--prod` to install the locked production dependencies before checking
-the application. It works with an empty `vendor/` directory. The application
-still needs its environment, key, and database configuration for the full
-check to pass. For the same Rocky Linux example:
+~~~sh
+runuser -u apache -- bash ./install.sh
+~~~
 
-```sh
-runuser -u apache -- bash ./check-install.sh --prod
-```
+The installer runs Composer with `--no-dev` by default. It uses Composer from
+`PATH`, then a local `composer.phar`. If neither exists, it downloads the
+stable Composer PHAR into the application directory using curl or wget.
+That fallback needs HTTPS access to getcomposer.org and write access to the
+application directory. Use `PFA_PHP_BIN` to select the PHP executable for
+the checks, Artisan, and the PHAR.
+
+The script creates missing Laravel runtime directories, displays dependency
+funding links, and clears compiled configuration, routes, and Blade views.
+It also checks file access, the application key, compiled assets, and the
+PostfixAdmin schema. It leaves Redis, sessions, and database records untouched.
 
 ## Install from source
 
-Use PHP 8.3, 8.4, or 8.5 with Composer and the PDO driver for the selected PostfixAdmin backend. Install the dependencies
-from the project root with composer install. Create .env from .env.example if
-needed and run php artisan key:generate for a new installation. Keep the
-existing APP_KEY when updating an installation.
+Use PHP 8.3, 8.4, or 8.5 with the PDO driver for the selected PostfixAdmin
+backend. Follow the same initial configuration steps as for a ZIP, and build
+the frontend assets with `npm ci` and `npm run build` before running the
+installer. For a development checkout, include Composer development dependencies:
+
+~~~sh
+./install.sh --dev
+~~~
 
 Set APP_URL to the deployment URL. Create pfa-config/config.local.php to
 override the defaults in pfa-config/config.inc.php. Configure the existing

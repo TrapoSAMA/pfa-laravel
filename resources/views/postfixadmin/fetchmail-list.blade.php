@@ -1,4 +1,3 @@
-<script src="{{ asset('js/fetchmail-delete.js') }}" defer></script>
 @php
     $fetchmailValidation = \App\Support\Pfa\Fetchmail::validationEnabled();
     $detailFields = array_diff_key($fields, array_flip([
@@ -90,7 +89,7 @@
                             </button>
                             @if (!empty($row['_can_delete']) && $id !== null)
                                 <form method="post" action="{{ route('postfixadmin.admin.delete') }}"
-                                      data-fetchmail-delete-confirm="{{ sprintf($labels['confirm_delete_fetchmail'], $row['mailbox'] ?? $id) }}">
+                                      data-delete-confirm="{{ sprintf($labels['confirm_delete_fetchmail'], $row['mailbox'] ?? $id) }}">
                                     @csrf
                                     <input type="hidden" name="table" value="{{ $table }}">
                                     <input type="hidden" name="delete" value="{{ $id }}">

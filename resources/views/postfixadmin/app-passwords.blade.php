@@ -52,7 +52,7 @@
                                     <form method="post" action="{{ route($route) }}">
                                         @csrf
                                         <input type="hidden" name="fAppId" value="{{ $password['id'] }}">
-                                        <button class="btn btn-outline-danger" type="submit" name="action" value="revoke">{{ $labels['pTotp_exceptions_revoke'] }}</button>
+                                        <button class="btn btn-outline-danger" type="submit" name="action" value="revoke" data-delete-confirm="{{ $labels['confirm'] }}">{{ $labels['pTotp_exceptions_revoke'] }}</button>
                                     </form>
                                 @endif
                             </td>

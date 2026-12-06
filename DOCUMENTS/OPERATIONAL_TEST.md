@@ -48,6 +48,13 @@ schema. Never run the delete, password, or mail steps against live accounts.
 
 ## Review and record
 
+- Open a delete confirmation on each populated admin list in both UI modes.
+  Cancel and verify that the row, columns, actions and record stay in place.
+  Repeat and confirm against a disposable record. Check that the domain
+  prompt names the domain and puts the irreversible-deletion warning on a
+  separate line. Verify that Escape cancels and each subsequent attempt
+  opens the dialog again. Repeat for bulk deletion and revocation.
+
 - Check headings, field-to-label alignment, working navigation, form feedback,
   icons and readable actions. On narrow screens, check for clipped controls and
   unexpected page-wide horizontal scrolling. Tables may have their own scroll
