@@ -18,7 +18,7 @@ final class RecoveredPasswordController
 {
     public function __invoke(Request $request, PostfixAdmin $backend): RedirectResponse|Response
     {
-        $portal = $request->is('users/*') ? 'mailbox' : 'admin';
+        $portal = PasswordRecoveryPortal::fromRequest($request);
         abort_unless($backend->hasSupportedSchema(), 503);
         abort_unless($portal === 'admin'
             ? (bool) Config::read('forgotten_admin_password_reset')

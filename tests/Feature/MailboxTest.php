@@ -10,6 +10,7 @@ use App\Support\Pfa\Login;
 use App\Support\Pfa\Mailbox;
 use App\Support\PostfixAdmin;
 use Illuminate\Support\Facades\Http;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Tests\TestCase;
@@ -182,6 +183,79 @@ final class MailboxTest extends TestCase
         self::assertNull(db_query_one('SELECT address FROM test_alias WHERE address = ?', [$username]));
         self::assertNull(db_query_one('SELECT id FROM test_mailbox_app_password WHERE username = ?', [$username]));
         self::assertNull(db_query_one('SELECT id FROM test_totp_exception_address WHERE username = ?', [$username]));
+    }
+
+    public static function mailboxActionColumnCases(): array
+    {
+        return [
+            'domain admin with both actions' => [false, 'NO', 'YES', 'YES', 'YES', true, true],
+            'domain admin ignores global alias setting' => [false, 'YES', 'NO', 'YES', 'NO', false, false],
+            'global admin uses global alias setting' => [true, 'YES', 'NO', 'NO', 'YES', true, false],
+            'global admin ignores domain alias setting' => [true, 'NO', 'YES', 'YES', 'YES', false, true],
+        ];
+    }
+
+    #[DataProvider('mailboxActionColumnCases')]
+    public function test_mailbox_action_headers_match_the_rendered_cells(
+        bool $global,
+        string $aliasControl,
+        string $aliasControlAdmin,
+        string $vacation,
+        string $vacationControlAdmin,
+        bool $expectAlias,
+        bool $expectVacation,
+    ): void {
+        global $CONF;
+        $CONF['alias_control'] = $aliasControl;
+        $CONF['alias_control_admin'] = $aliasControlAdmin;
+        $CONF['vacation'] = $vacation;
+        $CONF['vacation_control_admin'] = $vacationControlAdmin;
+        if ($global) {
+            db_update('admin', 'username', 'scoped-admin', ['superadmin' => true]);
+        }
+
+        $this->withSession(['pfa.admin.username' => 'scoped-admin', 'pfa.language' => 'en']);
+        $labels = app(PostfixAdmin::class)->labels('en');
+        $actions = [
+            [$labels['pUsersMenu_vacation'], route('postfixadmin.admin.vacation', ['username' => self::OWNER]), $expectVacation],
+            [$labels['alias'], route('postfixadmin.admin.edit', ['table' => 'alias', 'edit' => self::OWNER]), $expectAlias],
+        ];
+
+        foreach ([false, true] as $modern) {
+            $CONF['modern_ui'] = $modern;
+            $response = $this->get('/list-virtual.php?domain=allowed.test&tab=mailbox')->assertOk();
+            $document = new \DOMDocument;
+            $document->loadHTML($response->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING | LIBXML_NONET);
+            $xpath = new \DOMXPath($document);
+            $headers = $xpath->query('//table[@id="mailbox_table"]/thead/tr/th');
+            $rows = $xpath->query('//table[@id="mailbox_table"]/tbody/tr');
+            self::assertCount(1, $rows);
+            $row = $rows->item(0);
+            self::assertStringContainsString(self::OWNER, $row->textContent);
+            self::assertCount($modern ? 1 : 0, $xpath->query('./th[@scope="row"]', $row));
+            $cells = $xpath->query('./th | ./td', $row);
+            self::assertCount($headers->length, $cells);
+
+            foreach ($actions as [$label, $href, $expected]) {
+                $headerColumns = [];
+                $actionColumns = [];
+                foreach ($headers as $index => $header) {
+                    if (trim($header->textContent) === $label) {
+                        $headerColumns[] = $index;
+                    }
+                }
+                foreach ($cells as $index => $cell) {
+                    foreach ($xpath->query('.//a[@href]', $cell) as $link) {
+                        if ($link->getAttribute('href') === $href) {
+                            $actionColumns[] = $index;
+                        }
+                    }
+                }
+
+                self::assertCount($expected ? 1 : 0, $headerColumns, $label);
+                self::assertSame($headerColumns, $actionColumns, $label);
+            }
+        }
     }
 
     public function test_web_overview_forms_smtp_mfa_and_recovery_use_the_same_mailbox(): void

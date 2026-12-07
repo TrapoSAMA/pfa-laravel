@@ -48,7 +48,7 @@
                                             <span class="ms-auto" aria-hidden="true">&gt;</span>
                                         </summary>
                                         <ul class="pfa-nav-submenu list-unstyled mb-0">
-                            @elseif (in_array($section['title'] ?? null, ['pMenu_dkim_menu', 'pMenu_maintenance'], true))
+                            @elseif (($section['title'] ?? null) === 'pMenu_maintenance')
                                 @unless ($loop->first)
                                     <li><hr class="dropdown-divider"></li>
                                 @endunless

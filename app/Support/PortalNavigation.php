@@ -88,13 +88,13 @@ final class PortalNavigation
 
         $menu = self::orderedMenu($links, [
             'pAdminMenu_admin' => ['pAdminMenu_list_admin', 'pAdminMenu_create_admin'],
-            'pAdminMenu_domain' => ['pAdminMenu_list_domain', 'pAdminMenu_create_domain', 'add_alias_domain'],
-            'pAdminMenu_virtual' => ['pAdminMenu_list_virtual', 'add_mailbox', 'add_alias'],
+            'pAdminMenu_domain' => ['pAdminMenu_list_domain', 'pAdminMenu_create_domain'],
+            'pAdminMenu_virtual' => ['pAdminMenu_list_virtual', 'add_mailbox', 'add_alias', 'add_alias_domain'],
+            'pMenu_dkim_menu' => ['pMenu_dkim', 'pDkim_new_key', 'pMenu_dkim_signing', 'pDkim_new_sign'],
         ]);
         $sections = self::orderedMenu($links, [
             'pMenu_fetchmail_menu' => ['pMenu_fetchmail', 'pFetchmail_new_entry'],
             'pMenu_sendmail_menu' => ['pMenu_sendmail', 'pAdminMenu_broadcast_message'],
-            'pMenu_dkim_menu' => ['pMenu_dkim', 'pMenu_dkim_signing', 'pDkim_new_key', 'pDkim_new_sign'],
             'pMenu_maintenance' => ['pMenu_viewlog', 'pAdminMenu_backup', 'pUpdate_title'],
         ]);
         if ($sections !== []) {

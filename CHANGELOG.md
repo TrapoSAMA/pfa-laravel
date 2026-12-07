@@ -4,6 +4,15 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ## Unreleased
 
+## 0.1.0-beta.11 (2026-12-07)
+
+- Render account and mailbox tables with a shared Blade component.
+- Test that mailbox table headers match rendered rows and that alias and vacation actions appear in the correct columns in both interface modes.
+
+- Resolve password recovery and reset portal selection from the registered route name.
+- Move DKIM into its own admin menu before Tools, with key actions followed by signing table actions.
+- Move Add Alias Domain back to Virtual Addresses, where alias domains are listed.
+
 ## 0.1.0-beta.10 (2026-12-05)
 
 - Use `install.sh`. Install production dependencies by default, include development dependencies with `--dev`, and fall back to a local or downloaded Composer PHAR.
