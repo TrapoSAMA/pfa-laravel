@@ -3,6 +3,8 @@
 This file records user-visible changes, configuration changes, and upgrade notes for PFA Laravel. Add new entries under Unreleased as changes land and move them to a dated section when cutting a release or recording a milestone. The dates below mark project milestones.
 
 ## Unreleased
+
+- Keep the TOTP verification card compact under the application content security policy.
 n## 0.1.0-beta.12 (2026-12-09)
 
 - Share the Blade quota meter between mailbox and domain lists.

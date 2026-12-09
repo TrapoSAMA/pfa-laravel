@@ -2,7 +2,7 @@
 @extends('postfixadmin.layout')
 
 @section('content')
-    <div class="card mx-auto" style="max-width: 24rem;">
+    <div class="card col-12 col-sm-9 col-md-7 col-lg-5 col-xl-4 mx-auto">
         <h1 class="card-header h4 mb-0">{{ $labels['pTOTP_confirm'] }}</h1>
         <div class="card-body">
             @if (session("pfa.{$portal}_mfa_failed"))
@@ -11,7 +11,7 @@
             <form id="pfa-mfa-confirm" method="post" action="{{ route("postfixadmin.$portal.mfa") }}">
                 @csrf
                 <label for="fTOTP_code" class="form-label">{{ $labels['pTOTP_code_only'] }}</label>
-                <input id="fTOTP_code" name="fTOTP_code" class="form-control" style="max-width: 10rem;"
+                <input id="fTOTP_code" name="fTOTP_code" class="form-control w-auto mw-100" size="10"
                        inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required autofocus>
             </form>
             <div class="d-flex flex-wrap gap-2 mt-3">
