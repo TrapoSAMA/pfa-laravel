@@ -3,6 +3,12 @@
 This file records user-visible changes, configuration changes, and upgrade notes for PFA Laravel. Add new entries under Unreleased as changes land and move them to a dated section when cutting a release or recording a milestone. The dates below mark project milestones.
 
 ## Unreleased
+n## 0.1.0-beta.12 (2026-12-09)
+
+- Share the Blade quota meter between mailbox and domain lists.
+- Use a compact verification card for the TOTP login challenge.
+- Search the domain list by a partial domain name from the pagination row.
+- Open the All tab when selecting a domain from the domain list.
 
 ## 0.1.0-beta.11 (2026-12-07)
 

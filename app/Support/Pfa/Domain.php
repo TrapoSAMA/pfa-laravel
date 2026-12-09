@@ -27,6 +27,8 @@ final class Domain extends AccountRecord
 
     protected const COLUMNS = ['domain'];
 
+    protected const SEARCH_FIELDS = ['domain'];
+
     protected const NONSEARCHABLE_FIELDS = ['smtp_status'];
 
     protected const PREVALIDATED_FIELDS = ['dns_active', 'dns_checked'];

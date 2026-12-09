@@ -12,7 +12,8 @@
 @if ($limit < 0)
     {{ $labels['pOverview_disabled'] }}
 @else
-    @include('postfixadmin.modern-quota-meter', [
+    @include('postfixadmin.quota-meter', [
+        'modern' => true,
         'meterLabel' => $labels['pOverview_mailbox_quota'],
         'showTrack' => $limit > 0 && $showUsage,
         'details' => null,

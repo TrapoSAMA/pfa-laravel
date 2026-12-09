@@ -217,10 +217,19 @@ final class DomainTest extends TestCase
         $this->withSession(['pfa.admin.username' => 'scoped-admin', 'pfa.virtual.domain' => 'outside.test', 'pfa.language' => 'en']);
         foreach ([false, true] as $modern) {
             $CONF['modern_ui'] = $modern;
-            $this->get($list)->assertOk()->assertSee('allowed.test')->assertDontSee('outside.test');
+            $this->get($list)->assertOk()->assertSee('allowed.test')->assertDontSee('outside.test')
+                ->assertSee(route('postfixadmin.admin.virtual', ['domain' => 'allowed.test', 'tab' => 'all']));
+            $this->get('/list-virtual.php?domain=allowed.test&tab=all')->assertOk()
+                ->assertSessionHas('pfa.virtual.tab', 'all');
             $csv = $this->get($list.'&output=csv')->assertOk()->streamedContent();
             self::assertStringContainsString('allowed.test', $csv);
             self::assertStringNotContainsString('outside.test', $csv);
+            $this->get($list.'&search%5B_%5D=lowed')->assertOk()
+                ->assertSee('Search for domains...')
+                ->assertSee('allowed.test')->assertDontSee('outside.test');
+            $this->get($list.'&search%5B_%5D=outside')->assertOk()
+                ->assertDontSee('outside.test')->assertDontSee('allowed.test');
+            $this->get($list.'&reset_search=1')->assertOk()->assertSee('allowed.test');
         }
         $this->post('/domain-smtp.php', ['domain' => 'outside.test', 'enabled' => '0'])->assertForbidden();
         $this->post('/domain-smtp.php', ['domain' => 'allowed.test', 'enabled' => '0'])->assertRedirect($list);

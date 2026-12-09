@@ -15,7 +15,7 @@
 @if ($modernDomains)
     <span class="modern-domain-name">
 @endif
-<a href="{{ route('postfixadmin.admin.virtual', ['domain' => $value]) }}"
+<a href="{{ route('postfixadmin.admin.virtual', ['domain' => $value, 'tab' => 'all']) }}"
    @if ($details !== []) title="{{ implode("\n", $details) }}" @endif>{{ $value }}</a>
 @if (!empty($row['mfa'])) <span class="badge text-bg-success">{{ $labels['mfa'] }}</span> @endif
 @if (!empty($row['full_mailbox_count'])) <span class="text-danger">({{ $row['full_mailbox_count'] }})</span> @endif

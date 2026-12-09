@@ -14,14 +14,13 @@
         }
     }
 @endphp
-@if ($modernDomains)
-    @include('postfixadmin.modern-quota-meter', [
+@if ($modernDomains || $percent >= 0 || $details !== null)
+    @include('postfixadmin.quota-meter', [
+        'modern' => $modernDomains,
         'meterLabel' => $field['label'],
         'showTrack' => $percent >= 0,
-        'percent' => $percent >= 0 ? $percent : null,
+        'borderless' => $percent < 0,
     ])
-@elseif ($percent >= 0 || $details !== null)
-    @include('postfixadmin.quota-meter', ['meterLabel' => $field['label'], 'borderless' => $percent < 0])
 @else
     {{ $caption }}
 @endif

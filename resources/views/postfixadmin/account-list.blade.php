@@ -57,23 +57,19 @@
                 @endif
             </div>
         @endif
-        @if ($simpleSearch)
-            <form method="get" action="{{ route('postfixadmin.admin.list') }}" class="d-flex flex-wrap gap-2 p-3">
-                <input type="hidden" name="table" value="{{ $table }}">
-                @isset($params['username'])<input type="hidden" name="username" value="{{ $params['username'] }}">@endisset
-                <label class="visually-hidden" for="list-search">{{ $labels['pMain_search_button'] }}</label>
-                <input id="list-search" class="form-control w-auto" @if ($modernDomains) type="search" placeholder="{{ $labels['pMain_search_button'] }}" @endif name="search[_]" value="{{ $params['search']['_'] ?? '' }}">
-                <button class="btn btn-secondary" type="submit">{{ $labels['go'] }}</button>
-                @if ($params['search'])
-                    <a class="btn btn-outline-secondary" href="{{ route('postfixadmin.admin.list', ['table' => $table, 'username' => $params['username'] ?? null, 'reset_search' => 1]) }}">{{ $labels['cancel'] }}</a>
-                @endif
-            </form>
+        @if ($simpleSearch && $table !== 'domain')
+            @include('postfixadmin.account-list-search')
         @endif
         @if ($heading !== '' && ! $modernDomains)
             <h1 class="card-header text-center fw-bold fs-6 mb-0">{{ html_entity_decode($heading) }}</h1>
         @endif
         <div class="card-body">
-            @if (count($pagination) > 4)
+            @if ($table === 'domain' && $simpleSearch)
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                    @include('postfixadmin.account-list-search')
+                    @include('postfixadmin.list-pagination', ['heading' => $heading ?: $labels['pViewlog_pagination'], 'compact' => true])
+                </div>
+            @elseif (count($pagination) > 4)
                 <div class="mb-3">
                     @include('postfixadmin.list-pagination', ['heading' => $heading ?: $labels['pViewlog_pagination']])
                 </div>

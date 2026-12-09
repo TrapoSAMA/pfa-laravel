@@ -14,7 +14,12 @@
             ? max(0, round(100 * $usage / max(1, divide_quota($limit))))
             : -1;
     @endphp
-    @include('postfixadmin.quota-meter', ['meterLabel' => $labels['pOverview_mailbox_quota'], 'details' => null])
+    @include('postfixadmin.quota-meter', [
+        'modern' => false,
+        'meterLabel' => $labels['pOverview_mailbox_quota'],
+        'showTrack' => $percent >= 0,
+        'details' => null,
+    ])
 @else
     {{ divide_quota($limit) }}
 @endif
