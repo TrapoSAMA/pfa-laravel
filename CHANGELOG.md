@@ -4,8 +4,10 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ## Unreleased
 
+## 0.1.0-beta.12 (2026-12-09)
+
 - Keep the TOTP verification card compact under the application content security policy.
-n## 0.1.0-beta.12 (2026-12-09)
+- Shorten the Spanish and English TOTP verification prompts.
 
 - Share the Blade quota meter between mailbox and domain lists.
 - Use a compact verification card for the TOTP login challenge.
