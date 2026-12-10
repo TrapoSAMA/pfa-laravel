@@ -6,8 +6,8 @@ schema. Never run the delete, password, or mail steps against live accounts.
 
 ## Prepare the fixture
 
-1. Install the Composer dependencies and build the frontend assets with
-   `npm ci` and `npm run build`. Follow the project installation guide to
+1. Install Composer dependencies and use the prebuilt frontend assets for
+   the revision under test. Follow the [installation guide](../INSTALL.md) to
    configure the test database and validate the schema.
 2. Use a superadmin, a domain administrator assigned to only one test domain,
    and two disposable domains with test mailboxes. Use reserved names such as

@@ -240,7 +240,7 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ### Removed
 
-- Exclude development-only agent, editor, and npm configuration files from the installable ZIP.
+- Exclude development-only tooling configuration from the installable ZIP.
 
 - Remove unused Laravel starter views, demo assets, sample user data, and the example console command.
 

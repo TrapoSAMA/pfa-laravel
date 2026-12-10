@@ -59,9 +59,11 @@ PostfixAdmin schema. It leaves Redis, sessions, and database records untouched.
 ## Install from source
 
 Use PHP 8.3, 8.4, or 8.5 with the PDO driver for the selected PostfixAdmin
-backend. Follow the same initial configuration steps as for a ZIP, and build
-the frontend assets with `npm ci` and `npm run build` before running the
-installer. For a development checkout, include Composer development dependencies:
+backend. Follow the same initial configuration steps as for a ZIP. Before
+running the installer, place the prebuilt `public/build/` directory for the
+checkout revision in `public/`. For a release tag, use that tag's release ZIP
+as the source of these assets. For a development checkout, include Composer
+development dependencies:
 
 ~~~sh
 ./install.sh --dev

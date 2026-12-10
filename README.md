@@ -73,16 +73,16 @@ inherited GPL notices, third-party licenses, and release requirements.
 
 Set `PFA_CONFIGURED=true` and set `APP_URL` to the canonical URL of this Laravel app. Recovery links use that URL.
 
-Laravel uses the Postfix Admin connection and schema through its existing handlers and database helpers. Use the file drivers for Laravel sessions and cache. Open /setup.php to check the runtime, generate a setup password hash, check database integrity, or create a global administrator. Schema updates require an explicit POST with the Postfix Admin setup password. Laravel invokes its bundled PFA migration engine in a separate PHP CLI process. Perform maintenance from one installation at a time when both use the same database. Never run the skeleton's Laravel migrations against the Postfix Admin database.
+Laravel uses the Postfix Admin connection and schema through its existing handlers and database helpers. Use the file drivers for Laravel sessions and cache. Open /setup.php to check the runtime, generate a setup password hash, check database integrity, or create a global administrator. Schema updates require an explicit POST with the Postfix Admin setup password. Laravel invokes its bundled PFA migration engine in a separate PHP CLI process. Perform maintenance from one installation at a time when both use the same database.
 
 The /xmlrpc.php endpoint honors the PFA xmlrpc_enabled setting. Send POST requests with Content-Type text/xml or application/xml and retain Laravel's session cookie after calling login.login. Existing clients must authenticate again when switching to Laravel. Accounts that require TOTP cannot authenticate through XML-RPC.
 
 ## Postfix Admin styles
 
-Vite bundles Bootstrap 5.3.8, Bootstrap Icons 1.13.1 and the application stylesheet
-at resources/css/postfixadmin.css. Use npm ci and npm run build to generate
-public/build before serving the application. For local frontend development, use
-npm run dev. See INSTALL.md for the build requirements.
+The release ZIP includes prebuilt assets in `public/build/`, including
+Bootstrap 5.3.8, Bootstrap Icons 1.13.1, and the styles from
+`resources/css/postfixadmin.css`. For a source checkout, see the
+[installation guide](INSTALL.md#install-from-source).
 
 ## Postfix Admin scripts
 
