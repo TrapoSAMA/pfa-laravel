@@ -1,110 +1,97 @@
-> These screenshots show upstream PostfixAdmin and are retained as a visual reference for the Laravel port.
+# PFA Laravel screenshots
 
-# Some screenshots of Postfixadmin 
+Screenshots from PFA Laravel based on 0.1.0-beta.12 using the optional modern interface and example accounts and domains. See the [installation and upgrade guide](../../INSTALL.md) for setup instructions.
 
-## 1. Setup process
+## Setup
 
-When you visit visit https://your-site.com/postfixadmin/setup.php you'll see this -
+### Before configuring the setup password
 
-![Initial setup greeting page](setup-step1.png "Initial setup load")
+![Setup password hash generator and environment checks](setup-step1.png)
 
-After creating and adding the setup password hash into your config file, and then logging into the setup page with that password, you should see :
+### After configuring the setup password
 
-![Setup after auth](setup-step2.png "Setup after auth")
+![Setup tools for database updates, integrity checks, and global administrator creation](setup-step2.png)
 
-If there are any hosting errors, or issues with your environment, they may be listed here. 
+## Administration
 
-Create a new admin account using your setup password .... then you can login as an admin and start creating domains and mailboxes.
+### Sign in
 
-## 2. As an Admin user
+![Administrator sign-in screen](admin-login.png)
 
-### Login
+### Dashboard
 
-![Admin Login](admin-login.png "Admin Login")
+![Administrator dashboard with global search and shortcuts](admin-welcome.png)
 
-### Welcome page
+### Administrators
 
-![Admin Welcome](admin-welcome.png "Admin welcome")
+![Administrator list with assigned domains and MFA status](admin-list.png)
 
-### View other admins
+### Domains
 
-![Admin list](admin-list.png "Admin list")
+![Domain list with a domain search field, account counts, and quotas](admin-domain-list.png)
 
-### View domains
+### Mailboxes
 
-![Domain list](admin-domain-list.png "Domain list")
+![Mailbox list with filters, quotas, SMTP status, and row actions](admin-mailbox-list.png)
 
+### Domain overview
 
-### View mailboxes and aliases for domain
+![All tab showing domain aliases, forwards, and mailboxes for example.test](mailboxes-and-forwards-for-domain.png)
 
-![Virtual overview](mailboxes-and-forwards-for-domain.png "Viewing aliases and mailboxes for a domain")
+### Add a mailbox
 
-### Add mailbox
+![New mailbox form](mailbox-adding.png)
 
-You can create as many mailboxes as you want ... 
+### Add a forward
 
-![Mailbox adding](mailbox-adding.png "Creating a new mailbox")
+![New email forward form](create-new-alias.png)
 
+### Add a Fetchmail rule
 
-### Add aliases (forwards)
+![Fetchmail rule form with mailbox, connection, and server options](fetchmail-new-config.png)
 
-![Foward adding](create-new-alias.png "Creating a new forward")
+### Add a DKIM key
 
-### Add Fetchmail config for mailbox
+![DKIM domain key form before saving](dkim-add-domain-key.png)
 
-![Setup Fetchmail](fetchmail-new-config.png "Fetchmail settings")
+### Add a DKIM signing rule
 
-### Add a Domain Key for use with OpenDKIM
+![DKIM signing table entry form](dkim-add-sign-table-entry.png)
 
-Specify the selector, domain it's for and the public and private keys (PEM encoded).
+### Activity log
 
-![Add Domain Key](dkim-add-domain-key.png "DKIM - add domain")
+![Recent administrative actions for example.test](admin-viewlog-domain.png)
 
-### Add a Sign Table Entry for use with OpenDKIM
+### Broadcast email
 
-![Add Sign Table Entry](dkim-add-sign-table-entry.png "DKIM - add signing table entry")
+![Broadcast email form with domain selection](admin-broadcast-email.png)
 
+## Mailbox portal
 
-## View Log -&gt;  Entries for domain
+### Sign in
 
-PostfixAdmin mains a log of changes that have been applied to a domain's configuration -
+![Mailbox sign-in screen](users-login.png)
 
-![View Log - Example.com](admin-viewlog-domain.png "View Log for domain")
+### Dashboard
 
-## Send Email -&gt; Send Broadcast email
+![Mailbox dashboard with vacation, forwarding, and security actions](users-welcome.png)
 
-You can email all mailboxes in known domain(s) -
+### Forwarding
 
-![Send email - broadcast to users](admin-broadcast-email.png "Broadcast email")
+![Mailbox forwarding form with local delivery enabled](users-edit-mail-forward.png)
 
+### Vacation
 
-## 3. As a User
+![Mailbox automatic reply form](users-enable-vacation-autoresponse.png)
 
-### Login
+### TOTP setup
 
-![User loginl](users-login.png "User login")
+![Mailbox form for enrolling an authenticator with an example account](users-enable-totp.png)
 
-### Welcome page
+### TOTP verification
 
+![Mailbox sign-in verification form for a one-time code](users-totp-challenge.png)
 
-![User welcome](users-welcome.png "User welcome")
+### Password recovery
 
-### Change your mail forward
-
-![User - edit mail forward(s)](users-edit-mail-forward.png "User mail forwards")
-
-### Set / Unset autoresponse (Vacation)
-
-![User - autoresponder](users-enable-vacation-autoresponse.png "User setup autoresponder")
-
-
-### Set / Unset TOTP Password
-
-To help protect your postfixadmin account, you can enable TOTP (aka Google Authenticator etc) to make it harder for a third party to compromise your account.
-
-![User - setup TOTP password](users-enable-totp.png "User enable TOtP")
-
-### I forgot my password
-
-
-![User - forgot password](users-forgotten-password.png "User forgot password")
+![Mailbox password recovery request form](users-forgotten-password.png)

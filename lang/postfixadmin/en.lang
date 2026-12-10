@@ -283,8 +283,8 @@ $PALANG['change_password'] = 'Change Password';
 $PALANG['pPassword_result_error'] = 'Changing the password for %s failed!';
 $PALANG['pPassword_result_success'] = 'The password for %s has been changed.';
 
-$PALANG['pPassword_recovery_title'] = 'Follow the instructions to reset your password.';
-$PALANG['pPassword_recovery_button'] = 'Send me the code';
+$PALANG['pPassword_recovery_title'] = 'Reset password';
+$PALANG['pPassword_recovery_button'] = 'Send code';
 $PALANG['pPassword_recovery_email_body'] = "Hello,\n\nUse the following link to change your email password :\n%s\n\nRegards,\n\n" . $CONF['admin_name'];
 $PALANG['pPassword_recovery_sms_body'] = "Hello,\nThe code to change your password is: %s\n" . $CONF['admin_name'];
 $PALANG['pPassword_recovery_processed'] = "We processed your request. If you entered a valid username, you'll receive an email/SMS with a password code.";

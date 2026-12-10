@@ -77,6 +77,26 @@ final class AdminTest extends TestCase
         parent::tearDown();
     }
 
+    public function test_setup_renders_before_and_after_configuration(): void
+    {
+        global $CONF;
+        $CONF['configured'] = false;
+        $CONF['setup_password'] = 'changeme';
+
+        $this->get('/setup.php')
+            ->assertOk()
+            ->assertSee('Generate setup_password')
+            ->assertDontSee('pfa-delete-confirmation');
+
+        $CONF['configured'] = true;
+        $CONF['setup_password'] = password_hash(self::CURRENT, PASSWORD_DEFAULT);
+
+        $this->get('/setup.php')
+            ->assertOk()
+            ->assertSee('Add a global administrator')
+            ->assertDontSee('pfa-delete-confirmation');
+    }
+
     public function test_crud_preserves_authorization_and_updates_assignments_atomically(): void
     {
         $target = 'new@allowed.test';

@@ -8,7 +8,13 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ### Changed
 
+- Use a compact password recovery card and shorter English and Spanish prompts.
+
+- Refresh the README and screenshot gallery with current Setup, administration, and mailbox portal screens.
+
 ### Fixed
+
+- Render the Setup page before and after the setup password is configured.
 
 ## 0.1.0-beta.12 (2026-12-09)
 
