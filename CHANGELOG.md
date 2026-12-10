@@ -1,58 +1,88 @@
 # Changelog
 
-This file records user-visible changes, configuration changes, and upgrade notes for PFA Laravel. Add new entries under Unreleased as changes land and move them to a dated section when cutting a release or recording a milestone. The dates below mark project milestones.
+This file records user-visible changes, configuration changes, and upgrade notes for PFA Laravel. Add new entries under the applicable heading in Unreleased as changes land and move them to a dated section when cutting a release or recording a milestone. The dates below mark project milestones.
 
 ## Unreleased
 
+### Added
+
+### Changed
+
+### Fixed
+
 ## 0.1.0-beta.12 (2026-12-09)
 
-- Keep the TOTP verification card compact under the application content security policy.
+### Added
+
+- Search the domain list by a partial domain name from the pagination row.
+
+### Changed
+
 - Shorten the Spanish and English TOTP verification prompts.
 
 - Share the Blade quota meter between mailbox and domain lists.
+
 - Use a compact verification card for the TOTP login challenge.
-- Search the domain list by a partial domain name from the pagination row.
+
 - Open the All tab when selecting a domain from the domain list.
+
+### Fixed
+
+- Keep the TOTP verification card compact under the application content security policy.
 
 ## 0.1.0-beta.11 (2026-12-07)
 
-- Render account and mailbox tables with a shared Blade component.
+### Added
+
 - Test that mailbox table headers match rendered rows and that alias and vacation actions appear in the correct columns in both interface modes.
 
-- Resolve password recovery and reset portal selection from the registered route name.
+### Changed
+
+- Render account and mailbox tables with a shared Blade component.
+
 - Move DKIM into its own admin menu before Tools, with key actions followed by signing table actions.
+
 - Move Add Alias Domain back to Virtual Addresses, where alias domains are listed.
+
+### Fixed
+
+- Resolve password recovery and reset portal selection from the registered route name.
 
 ## 0.1.0-beta.10 (2026-12-05)
 
-- Use `install.sh`. Install production dependencies by default, include development dependencies with `--dev`, and fall back to a local or downloaded Composer PHAR.
+### Added
+
 - Require confirmation in an application dialog for each deletion or revocation, and keep list rows stable while the dialog is open.
 
 - Choose the Tools menu layout with `$CONF['admin_tools_menu']` in `pfa-config/config.local.php`. The default `nested` uses submenus, and `flat` shows the actions in one dropdown.
+
+### Changed
+
+- Use `install.sh`. Install production dependencies by default, include development dependencies with `--dev`, and fall back to a local or downloaded Composer PHAR.
+
 - Move administrator security and logout into the account menu at the right of the navigation bar.
+
 - Move Add Alias Domain into Domains.
 
 ## 0.1.0-beta.9 (2026-12-01)
 
-- Organize secondary administration links into collapsible groups under Tools and place Logout at the right of the expanded admin navigation.
+### Added
 
 - Confirm Fetchmail rule deletion in a browser dialog that identifies the destination mailbox.
-- Use `YES` and `NO` for Fetchmail connection validation and report invalid INI values.
-- Create missing Laravel runtime directories before checking their permissions during production installation.
-
-- Ship a smaller release ZIP with compiled assets and locked Composer dependencies installed separately. Run the production installation check to install them before validating the application.
 
 - Add the Fetchmail schema revision and document connection validation, scheduling, and polling behavior.
 
-- Keep mailbox table columns and action buttons in place when toggling the account status in the modern interface.
-
 - Add opt-in Fetchmail connection validation and require a validated connection before polling.
 
-- Load Vacation settings through the Laravel bootstrap so the worker uses the configured database and table mapping.
-
-- Load the Fetchmail database settings from the selected PostfixAdmin installation.
-
 - Add a Fetchmail dependency check that also runs before configuration is created.
+
+### Changed
+
+- Organize secondary administration links into collapsible groups under Tools and place Logout at the right of the expanded admin navigation.
+
+- Use `YES` and `NO` for Fetchmail connection validation and report invalid INI values.
+
+- Ship a smaller release ZIP with compiled assets and locked Composer dependencies installed separately. Run the production installation check to install them before validating the application.
 
 - Simplify the Fetchmail administration list and show rule details on demand.
 
@@ -60,19 +90,35 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 - Replace the bundled Perl Fetchmail runner with PHP. Import the existing settings, validate the new configuration, and update the scheduled job as described in [the Fetchmail guide](DOCUMENTS/FETCHMAIL.md).
 
-- Remove the obsolete webmail add-on, its archived password plugin, and the associated setup references.
-
 - Group bundled hook sources under `ADDITIONS/HOOKS/` and index their configuration options. When a configuration executes a script directly from the checkout, update it to the new source path.
-
-- Document the actual arguments and stdin for the TOTP hooks in the example configuration.
 
 - Align the standalone Maildir and Dovecot hook examples with the Rspamd DKIM hook conventions.
 
+### Fixed
+
+- Create missing Laravel runtime directories before checking their permissions during production installation.
+
+- Keep mailbox table columns and action buttons in place when toggling the account status in the modern interface.
+
+- Load Vacation settings through the Laravel bootstrap so the worker uses the configured database and table mapping.
+
+- Load the Fetchmail database settings from the selected PostfixAdmin installation.
+
+### Removed
+
+- Remove the obsolete webmail add-on, its archived password plugin, and the associated setup references.
+
+### Documentation
+
+- Document the actual arguments and stdin for the TOTP hooks in the example configuration.
+
 ## 0.1.0-beta.8 (2026-11-30)
 
-- **Breaking configuration change.** Remove the legacy field builder. Update any local `PFAHandler::pacol()` calls to `App\Support\Pfa\AccountField::define()` before upgrading. Convert old option arrays to named arguments as shown in [the upgrade instructions](DOCUMENTS/ACCOUNT_FIELDS.md#upgrading-configuration-hooks).
+### Added
 
-- Remove the transitional stateful account workflow from web and CLI and retain shared form definitions and direct CRUD operations.
+- Verify mailbox operations with SQLite, MySQL and PostgreSQL in CI. Capture and check the mailbox welcome message with Mailpit.
+
+### Changed
 
 - Use shared mailbox create, update, status and delete operations from web and CLI. Keep alias synchronization and dependent record cleanup transactional and preserve configured callbacks and scripts.
 
@@ -88,25 +134,33 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 - Share field definitions across Laravel account operations and remove the old stateful base class.
 
+### Fixed
+
 - Make PostgreSQL schema setup work when the PL/pgSQL extension is already installed.
 
-- Verify mailbox operations with SQLite, MySQL and PostgreSQL in CI. Capture and check the mailbox welcome message with Mailpit.
+### Removed
+
+- **Breaking configuration change.** Remove the legacy field builder. Update any local `PFAHandler::pacol()` calls to `App\Support\Pfa\AccountField::define()` before upgrading. Convert old option arrays to named arguments as shown in [the upgrade instructions](DOCUMENTS/ACCOUNT_FIELDS.md#upgrading-configuration-hooks).
+
+- Remove the transitional stateful account workflow from web and CLI and retain shared form definitions and direct CRUD operations.
+
+### Documentation
 
 - Document the repeatable [administrator and mailbox operational test](DOCUMENTS/OPERATIONAL_TEST.md) for both UI modes.
 
 ## 0.1.0-beta.7 (2026-11-29)
 
+### Added
+
 - Add an installation check option to install only production Composer dependencies and show dependency funding links when Composer is available.
+
+### Changed
 
 - Use shared Laravel mailbox operations for web and CLI, including quota limits, alias synchronization, MFA reset and password recovery. Commit mailbox and alias writes together. Consume a recovery code in the same write that changes the password. Remove mailbox-specific app passwords and TOTP exceptions on deletion.
 
 - Share address alias operations across administrator and mailbox forms, XML-RPC and CLI. Preserve local delivery and vacation destinations when changing forwarding, scope alias lists before pagination, and keep default destination preferences with the alias creation that saves them.
 
-- Remove the unused Laravel base controller.
-
 - Manage domains through shared Laravel operations for web and CLI, including scoped lists, DNS status and bulk SMTP controls. Create default aliases with the domain and delete related records in the same transaction. Domain CSV exports follow the list filters and SQLite shows the modification date.
-
-- Preserve exact mailbox username and active-state search filters in virtual mailbox lists, pagination and CSV downloads (#1216).
 
 - Share TOTP exception management across the dedicated forms and generic account editor. Validate the acting account’s password on create and edit, apply scope before pagination, and replace matching records in a transaction.
 
@@ -128,39 +182,63 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 - Validate domain alias search modes and status changes in the shared service so callers can handle errors without an HTTP request.
 
+### Fixed
+
+- Preserve exact mailbox username and active-state search filters in virtual mailbox lists, pagination and CSV downloads (#1216).
+
+### Removed
+
+- Remove the unused Laravel base controller.
+
 ## 0.1.0-beta.6 (2026-11-28)
+
+### Added
+
+- Show and manage SMTP access for all mailboxes in a domain when the SMTP flag is enabled, following PostfixAdmin #1223. The domain indicator tooltip shows the enabled and total mailbox counts.
+
+### Changed
 
 - Use the Laravel domain alias service for CLI operations and the domain deletion check. Interactive CLI add and update support target selection. The Laravel service also uses the existing custom field hook in the web interface and CLI. The old domain alias handler has been removed.
 
 - Use Laravel queries for the generic domain alias list, including filtering, pagination and CSV export. The CSV follows the list filters, and SQLite displays the modification date.
 
-- Render the line break in the Spanish catch-all help on the alias creation form.
-
 - Manage domain aliases from the virtual account list with Laravel database queries and validation on the existing PostfixAdmin schema. The classic and modern interfaces keep their current forms and actions.
-
-- Show and manage SMTP access for all mailboxes in a domain when the SMTP flag is enabled, following PostfixAdmin #1223. The domain indicator tooltip shows the enabled and total mailbox counts.
 
 - Clarify the page-expired message and tell users to select Continue and retry, following PostfixAdmin #1221.
 
 - Improve the session-expired page with a centered, responsive warning card.
 
+### Fixed
+
+- Render the line break in the Spanish catch-all help on the alias creation form.
+
 ## 0.1.0-beta.5 (2026-11-28)
+
+### Changed
+
+- Use plain text in Bulgarian, Czech, Galician, and Ukrainian messages ported from PostfixAdmin #1215.
+
+- Improve the default Vacation subject and plain-text message in English and Spanish.
+
+- Refine top navigation spacing and current-page indicators under the modern interface setting.
+
+### Fixed
 
 - Apply schema revision 1859 from PostfixAdmin #1215 to decode stored descriptions for app passwords and TOTP exceptions once.
 
-- Use plain text in Bulgarian, Czech, Galician, and Ukrainian messages ported from PostfixAdmin #1215.
+### Removed
 
 - Exclude development-only agent, editor, and npm configuration files from the installable ZIP.
 
 - Remove unused Laravel starter views, demo assets, sample user data, and the example console command.
 
-- Improve the default Vacation subject and plain-text message in English and Spanish.
+### Documentation
 
 - Document the PHP-FPM read access required by the Vacation form.
 
-- Refine top navigation spacing and current-page indicators under the modern interface setting.
-
 ## 0.1.0-beta.4 (2026-11-24)
+
+### Added
 
 - Add a deployment check script to clear local Laravel caches and validate the installation.
 
@@ -168,46 +246,61 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 - Apply the optional modern layout to alias and domain alias lists.
 
+### Changed
+
 - Update Bootstrap to 5.3.9 and Bootstrap Icons to 1.13.2.
+
+### Removed
 
 - Remove the unused jQuery 3.7.0 asset.
 
 ## 0.1.0-beta.3 (2026-11-22)
 
+### Added
+
+- Show the complete version history from the bundled changelog on the version screen.
+
+### Changed
+
+- Compact administrative creation forms in the optional modern interface, including mailboxes, aliases, and domains.
+
+### Fixed
+
 - Keep domain names and DNS warnings on one line in the modern domain list.
 
 - Determine the compact form layout from the administrative create route and the modern interface setting to avoid an undefined view variable.
 
-- Show the complete version history from the bundled changelog on the version screen.
-
-- Compact administrative creation forms in the optional modern interface, including mailboxes, aliases, and domains.
-
 - Keep DNS warnings next to domain names and match the modern domain quota label to the meter.
+
+### Documentation
 
 - Document how to clear compiled Blade views after extracting a release ZIP over an existing installation.
 
 ## 0.1.0-beta.2 (2026-11-22)
 
-- Restrict the administrator password handler to the signed-in administrator and disable deletion through that handler (#1214).
-- Scope virtual search to the selected domain or all permitted domains, add the search icon, and export CSV with the same filters as the list (#1216).
+### Added
 
 - Add a global modern interface setting and an optional mailbox-list preview with domain and status filters, quota meters above their values, grouped actions, and a configuration switch back to the classic view. When enabled, the virtual account list opens the preview by default. The Domains list also uses the modern layout and quota meters.
 
+### Fixed
+
+- Restrict the administrator password handler to the signed-in administrator and disable deletion through that handler (#1214).
+
+- Scope virtual search to the selected domain or all permitted domains, add the search icon, and export CSV with the same filters as the list (#1216).
+
 ## 0.1.0-beta.1 (2026-11-22)
+
+### Added
 
 - Support PHP 8.3 through 8.5 in the release package and check each PHP version in CI.
 
 - Validate fresh installs and the 1857 to 1858 schema upgrade on MySQL 9.7.4, PostgreSQL 16.15, and SQLite in WSL. The tests used synthetic data and table prefixes, verified that rerunning the upgrade found no pending revisions, and included an isolated MySQL copy of the master schema. MariaDB was outside that test run.
 
-- Use the configured display version when set and fall back to the packaged version.
-
 - Show version notes from the bundled changelog on the update screen.
 
-- Resolve compiled icon fonts and CSS assets under the deployment subdirectory.
-
-- Restore domain list tooltips, color-coded quota meters, and DNS and activation indicators. Restore mailbox quota, expiry, and status indicators.
-
 ### Changed
+
+- Use the configured display version when set and fall back to the packaged version.
 
 - Align sign-in labels, the password-change action, and TOTP footer controls with PostfixAdmin master.
 
@@ -226,6 +319,10 @@ This file records user-visible changes, configuration changes, and upgrade notes
 - Restore the responsive admin and mailbox navigation bars and dashboard action buttons with Bootstrap Icons. Open dropdowns on mouse hover in the expanded desktop bar, as in PostfixAdmin master, and link the logo to the current portal dashboard.
 
 ### Fixed
+
+- Resolve compiled icon fonts and CSS assets under the deployment subdirectory.
+
+- Restore domain list tooltips, color-coded quota meters, and DNS and activation indicators. Restore mailbox quota, expiry, and status indicators.
 
 - Show the PFA Laravel release version and send update checks to the project releases page.
 
@@ -256,5 +353,7 @@ This file records user-visible changes, configuration changes, and upgrade notes
 - Escape domain validation messages once at the Blade rendering boundary ([#1215](https://github.com/postfixadmin/postfixadmin/pull/1215)).
 
 ## 2026-11-19
+
+### Added
 
 - Initialized the Laravel demo.
