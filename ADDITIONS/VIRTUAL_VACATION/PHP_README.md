@@ -10,7 +10,7 @@ This PHP CLI transport handles Postfix Virtual Vacation. See Contributions.txt f
 ## 1. Install the transport
 
 Run the script from the Laravel deployment at
-/path/to/pfa-laravel/VIRTUAL_VACATION/vacation.php.
+/path/to/pfa-laravel/ADDITIONS/VIRTUAL_VACATION/vacation.php.
 Keep the relative path to app/Support/Pfa/VacationReplyIntervals.php.
 The Postfix pipe account needs permission to run PHP and read the transport,
 its shared class, and the application configuration. Use restrictive file
@@ -76,7 +76,7 @@ password.
 Run:
 
 ```bash
-php /path/to/pfa-laravel/VIRTUAL_VACATION/vacation.php --check-dependencies \
+php /path/to/pfa-laravel/ADDITIONS/VIRTUAL_VACATION/vacation.php --check-dependencies \
   --postfixadmin-root /path/to/pfa-laravel
 ```
 
@@ -116,7 +116,7 @@ Status meanings:
 Run:
 
 ```bash
-php /path/to/pfa-laravel/VIRTUAL_VACATION/vacation.php --init-config \
+php /path/to/pfa-laravel/ADDITIONS/VIRTUAL_VACATION/vacation.php --init-config \
   --postfixadmin-root /path/to/pfa-laravel
 ```
 
@@ -313,7 +313,7 @@ Without `--config`, the script searches in this order:
 Show the selected path with:
 
 ```bash
-php /path/to/pfa-laravel/VIRTUAL_VACATION/vacation.php --show-config-path
+php /path/to/pfa-laravel/ADDITIONS/VIRTUAL_VACATION/vacation.php --show-config-path
 ```
 
 ## 7. Optional dedicated database account
@@ -346,7 +346,7 @@ script never creates accounts or grants privileges.
 To read supported SMTP values from the existing Perl configuration:
 
 ```bash
-php /path/to/pfa-laravel/VIRTUAL_VACATION/vacation.php --init-config \
+php /path/to/pfa-laravel/ADDITIONS/VIRTUAL_VACATION/vacation.php --init-config \
   --postfixadmin-root /path/to/pfa-laravel \
   --import-legacy /etc/postfixadmin/vacation.conf
 ```
@@ -371,7 +371,7 @@ recognized as Perl configuration is never overwritten, even with `--force`.
 ## 9. Run the complete check
 
 ```bash
-php /path/to/pfa-laravel/VIRTUAL_VACATION/vacation.php --check \
+php /path/to/pfa-laravel/ADDITIONS/VIRTUAL_VACATION/vacation.php --check \
   --config /etc/postfixadmin/vacation.ini
 ```
 
@@ -384,7 +384,7 @@ Vacation domain inherited from PostfixAdmin or selected by the optional
 ## 10. Send a simple SMTP test
 
 ```bash
-php /path/to/pfa-laravel/VIRTUAL_VACATION/vacation.php --test \
+php /path/to/pfa-laravel/ADDITIONS/VIRTUAL_VACATION/vacation.php --test \
   --config /etc/postfixadmin/vacation.ini
 ```
 
@@ -418,7 +418,7 @@ The inspection action reads a message, evaluates the same header protections,
 and reports whether it is eligible for later Vacation processing:
 
 ```bash
-php /path/to/pfa-laravel/VIRTUAL_VACATION/vacation.php \
+php /path/to/pfa-laravel/ADDITIONS/VIRTUAL_VACATION/vacation.php \
   --inspect-message /path/to/message.eml \
   --config /etc/postfixadmin/vacation.ini \
   -f sender@example.org -- user#example.org@autoreply.example.org
@@ -456,7 +456,7 @@ database and delivery stages.
 The normal pipe contract accepts the following arguments:
 
 ```bash
-php /path/to/pfa-laravel/VIRTUAL_VACATION/vacation.php \
+php /path/to/pfa-laravel/ADDITIONS/VIRTUAL_VACATION/vacation.php \
   --config /etc/postfixadmin/vacation.ini \
   -f sender@example.org -- user#example.org@autoreply.example.org < message.eml
 ```
@@ -498,7 +498,7 @@ the target installation, configure the PHP service:
 
 ```text
 vacation    unix  -       n       n       -       -       pipe
-  flags=Rq user=vmail argv=/usr/bin/php /path/to/pfa-laravel/VIRTUAL_VACATION/vacation.php -f ${sender} -- ${recipient}
+  flags=Rq user=vmail argv=/usr/bin/php /path/to/pfa-laravel/ADDITIONS/VIRTUAL_VACATION/vacation.php -f ${sender} -- ${recipient}
 ```
 
 This is an example, not an automatic configuration change. The administrator

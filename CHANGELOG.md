@@ -9,7 +9,8 @@ This file records user-visible changes, configuration changes, and upgrade notes
 ### Changed
 
 - Place the PostfixAdmin translation catalogs directly in `lang/`.
-- Remove the unused Laravel starter migrations.
+- Remove the unused Laravel starter migrations and their `database/` directory.
+- Move Virtual Vacation to `ADDITIONS/VIRTUAL_VACATION/`. Update existing Postfix pipe commands and scheduled jobs that invoke the transport script.
 
 ### Fixed
 

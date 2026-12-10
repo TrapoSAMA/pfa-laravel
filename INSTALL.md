@@ -217,7 +217,7 @@ Composer setup shortcut serve a different schema.
 
 - [Domain DNS status](DOCUMENTS/DOMAIN-DNS-STATUS.md)
 - [Additional scripts and hooks](ADDITIONS/README.md)
-- [Vacation PHP transport](VIRTUAL_VACATION/PHP_README.md)
+- [Vacation PHP transport](ADDITIONS/VIRTUAL_VACATION/PHP_README.md)
 - [Translations](DOCUMENTS/Translations.md)
 - [RSPAMD and DKIM hooks](DOCUMENTS/RSPAMD-DKIM-HOOKS.md)
 

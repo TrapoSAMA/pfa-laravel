@@ -9,7 +9,7 @@ declare(strict_types=1);
  * It preserves the vacation.pl pipe contract and adds configuration discovery,
  * diagnostics, an interactive SMTP test, and read-only message inspection.
  *
- * See VIRTUAL_VACATION/Contributions.txt for contributor credits.
+ * See ADDITIONS/VIRTUAL_VACATION/Contributions.txt for contributor credits.
  */
 
 namespace PostfixAdmin\VirtualVacation;
@@ -21,7 +21,7 @@ use PDOException;
 use RuntimeException;
 use Throwable;
 
-require_once dirname(__DIR__) . '/app/Support/Pfa/VacationReplyIntervals.php';
+require_once dirname(__DIR__, 2) . '/app/Support/Pfa/VacationReplyIntervals.php';
 
 abstract class VacationCliException extends RuntimeException
 {
