@@ -8,13 +8,7 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ### Changed
 
-- Use a compact password recovery card and shorter English and Spanish prompts.
-
-- Refresh the README and screenshot gallery with current Setup, administration, and mailbox portal screens.
-
 ### Fixed
-
-- Render the Setup page before and after the setup password is configured.
 
 ## 0.1.0-beta.12 (2026-12-09)
 
@@ -32,9 +26,15 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 - Open the All tab when selecting a domain from the domain list.
 
+- Use compact cards for both password recovery steps and shorter English and Spanish prompts when requesting a code.
+
+- Refresh the README and screenshot gallery with current Setup, administration, and mailbox portal screens.
+
 ### Fixed
 
 - Keep the TOTP verification card compact under the application content security policy.
+
+- Render the Setup page before and after the setup password is configured.
 
 ## 0.1.0-beta.11 (2026-12-07)
 

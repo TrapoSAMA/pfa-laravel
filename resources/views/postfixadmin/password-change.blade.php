@@ -2,7 +2,7 @@
 @extends('postfixadmin.layout')
 
 @section('content')
-    <div class="card">
+    <div class="card col-12 col-sm-10 col-md-8 col-lg-6 col-xl-5 mx-auto">
         <h1 class="card-header h4 mb-0">{{ $labels['pPassword_welcome'] }}</h1>
         <div class="card-body">
             @foreach ($errors as $error)
