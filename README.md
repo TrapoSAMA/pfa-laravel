@@ -1,6 +1,6 @@
 # PFA Laravel
 
-This application ports PostfixAdmin to Laravel and uses the existing PostfixAdmin database schema. See the [changelog](CHANGELOG.md), [installation and upgrades](INSTALL.md), [integration tools](ADDITIONS/README.md), and [Virtual Vacation](VIRTUAL_VACATION/PHP_README.md). Blade views live in `resources/views/postfixadmin` and translations in `lang/postfixadmin`.
+This application ports PostfixAdmin to Laravel and uses the existing PostfixAdmin database schema. See the [changelog](CHANGELOG.md), [installation and upgrades](INSTALL.md), [integration tools](ADDITIONS/README.md), and [Virtual Vacation](VIRTUAL_VACATION/PHP_README.md). Blade views live in `resources/views/postfixadmin` and translations in `lang/`.
 
 ## Screenshots
 
@@ -95,7 +95,7 @@ Run the scripts with the demo's PHP runtime from the Laravel checkout.
 
 ## Postfix Admin translations
 
-The catalogs in lang/postfixadmin come from the configured local master tree at 5cc29721 plus its installed broadcast changes. They retain the PFA .lang format and rely on the existing configuration and language hooks. Laravel loads English first, overlays the requested catalog, applies the configured hook, and gives the result to Blade and the PFA handlers.
+The catalogs in lang/ come from the configured local master tree at 5cc29721 plus its installed broadcast changes. They retain the PFA .lang format and rely on the existing configuration and language hooks. Laravel loads English first, overlays the requested catalog, applies the configured hook, and gives the result to Blade and the PFA handlers.
 
 ## Postfix Admin model migration
 

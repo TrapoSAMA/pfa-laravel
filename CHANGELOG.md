@@ -8,6 +8,9 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ### Changed
 
+- Place the PostfixAdmin translation catalogs directly in `lang/`.
+- Remove the unused Laravel starter migrations.
+
 ### Fixed
 
 - Align the TOTP code field and confirmation button to the same width.

@@ -109,7 +109,7 @@ final class PostfixAdmin
         }
 
         $PALANG = [];
-        $catalogs = lang_path('postfixadmin');
+        $catalogs = lang_path();
         require $catalogs.'/en.lang';
 
         if ($language !== 'en') {
