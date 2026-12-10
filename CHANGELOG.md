@@ -10,6 +10,8 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ### Fixed
 
+- Align the TOTP code field and confirmation button to the same width.
+
 ## 0.1.0-beta.12 (2026-12-09)
 
 ### Added
