@@ -4,8 +4,14 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ## Unreleased
 
+## 4.1.0-rc.1 (2026-12-10)
+
 ### Changed
 
+- Place the PostfixAdmin translation catalogs directly in `lang/`.
+- Remove the unused Laravel starter migrations and their `database/` directory.
+- Move Virtual Vacation to `ADDITIONS/VIRTUAL_VACATION/`. Update existing Postfix pipe commands and scheduled jobs that invoke the transport script.
+- Replace legacy Perl and Python maintenance utilities in `ADDITIONS/` with PHP CLI tools and migrate `virtualmaildel.php` to the shared PostfixAdmin connection. Update scheduled jobs to use the PHP paths and review the new preview and apply options.
 - Document contributions, frontend license notices, and migration from PostfixAdmin master and 4.0.
 - Replace the standalone Bootstrap assets and Bootstrap Icons with Tabler 1.8.2 and Tabler Icons.
 
@@ -15,21 +21,9 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ### Fixed
 
+- Align the TOTP code field and confirmation button to the same width.
 - Restore the 16 px base text size and improve the readability of the dashboard tiles.
 - Align alphabetic pagination to the right in the domain and mailbox lists and give it a subtle background.
-
-## 4.1.0-rc.1 (2026-12-10)
-
-### Changed
-
-- Place the PostfixAdmin translation catalogs directly in `lang/`.
-- Remove the unused Laravel starter migrations and their `database/` directory.
-- Move Virtual Vacation to `ADDITIONS/VIRTUAL_VACATION/`. Update existing Postfix pipe commands and scheduled jobs that invoke the transport script.
-- Replace legacy Perl and Python maintenance utilities in `ADDITIONS/` with PHP CLI tools and migrate `virtualmaildel.php` to the shared PostfixAdmin connection. Update scheduled jobs to use the PHP paths and review the new preview and apply options.
-
-### Fixed
-
-- Align the TOTP code field and confirmation button to the same width.
 
 ## 0.1.0-beta.12 (2026-12-09)
 
