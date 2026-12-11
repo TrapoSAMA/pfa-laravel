@@ -837,7 +837,7 @@ $CONF['site_url'] = null;
 $CONF['modern_ui'] = false;
 
 // Keep the packaged version for release notes before applying local overrides.
-$CONF['version'] = '0.1.0-beta.12';
+$CONF['version'] = '0.1.0-rc.1';
 config(['postfixadmin.package_version' => $CONF['version']]);
 
 // The smtp_active_flag when set to YES enables editing of the smtp_active 
