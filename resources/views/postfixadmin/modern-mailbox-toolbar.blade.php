@@ -3,7 +3,7 @@
         <h1 id="mailbox-list-heading" class="h3 mb-0">{{ $labels['modern_mailboxes_title'] }}</h1>
         @if ($allDomains || ($properties && ($properties['mailboxes'] == 0 || $properties['mailbox_count'] < $properties['mailboxes'])))
             <a class="btn btn-primary" href="{{ route('postfixadmin.admin.edit', ['table' => 'mailbox', 'domain' => $allDomains ? null : $domain]) }}">
-                <i class="bi bi-plus-lg" aria-hidden="true"></i> {{ $labels['add_mailbox'] }}
+                <i class="ti ti-plus" aria-hidden="true"></i> {{ $labels['add_mailbox'] }}
             </a>
         @endif
     </div>
@@ -35,7 +35,7 @@
         <div class="col-auto">
             <button type="submit" class="btn btn-outline-secondary" title="{{ $labels['pMain_search_button'] }}"
                     aria-label="{{ $labels['pMain_search_button'] }}">
-                <i class="bi bi-search" aria-hidden="true"></i>
+                <i class="ti ti-search" aria-hidden="true"></i>
             </button>
         </div>
     </form>

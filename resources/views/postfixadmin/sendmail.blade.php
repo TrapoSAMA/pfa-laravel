@@ -26,7 +26,7 @@
             </form>
         </div>
         <div class="card-footer d-flex flex-wrap justify-content-end gap-2">
-            <button form="sendmail-form" type="submit" class="btn btn-primary"><i class="bi bi-send" aria-hidden="true"></i> {{ $labels['pSendmail_button'] }}</button>
+            <button form="sendmail-form" type="submit" class="btn btn-primary"><i class="ti ti-send" aria-hidden="true"></i> {{ $labels['pSendmail_button'] }}</button>
             <a class="btn btn-secondary" href="{{ route('postfixadmin.admin.main') }}">{{ $labels['cancel'] }}</a>
         </div>
     </div>

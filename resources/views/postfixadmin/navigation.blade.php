@@ -31,9 +31,9 @@
                             @if ($nested) data-bs-auto-close="outside" @endif
                             id="nav-toggle-{{ $title }}" aria-expanded="false" aria-controls="nav-{{ $title }}">
                         @if ($isAccount)
-                            <i class="bi bi-person-circle" aria-hidden="true"></i>
+                            <i class="ti ti-user-circle" aria-hidden="true"></i>
                         @elseif ($icon = \App\Support\PortalNavigation::icon($title))
-                            <i class="bi bi-{{ $icon }}" aria-hidden="true"></i>
+                            <i class="ti ti-{{ $icon }}" aria-hidden="true"></i>
                         @endif
                         {{ $isAccount ? $navigation['username'] : $labels[$title] }}
                     </button>
@@ -43,7 +43,7 @@
                                 <li>
                                     <details name="nav-{{ $title }}-sections">
                                         <summary class="dropdown-item d-flex align-items-center gap-2">
-                                            <i class="bi bi-{{ \App\Support\PortalNavigation::icon($section['title']) }}" aria-hidden="true"></i>
+                                            <i class="ti ti-{{ \App\Support\PortalNavigation::icon($section['title']) }}" aria-hidden="true"></i>
                                             {{ $labels[$section['title']] }}
                                             <span class="ms-auto" aria-hidden="true">&gt;</span>
                                         </summary>
@@ -58,7 +58,7 @@
                                 <li>
                                     <a class="dropdown-item pfa-nav-link" href="{{ $link['url'] }}"
                                        @if ($isCurrent($link['url'])) aria-current="page" @endif>
-                                        <i class="bi bi-{{ \App\Support\PortalNavigation::icon($link['title']) }}" aria-hidden="true"></i>
+                                        <i class="ti ti-{{ \App\Support\PortalNavigation::icon($link['title']) }}" aria-hidden="true"></i>
                                         <span>{{ $labels[$link['title']] }}</span>
                                     </a>
                                 </li>
@@ -75,7 +75,7 @@
                                 <form method="post" action="{{ route('postfixadmin.admin.logout') }}">
                                     @csrf
                                     <button class="dropdown-item pfa-nav-link" type="submit">
-                                        <i class="bi bi-box-arrow-right" aria-hidden="true"></i>
+                                        <i class="ti ti-logout" aria-hidden="true"></i>
                                         <span>{{ $labels['pMenu_logout'] }}</span>
                                     </button>
                                 </form>
@@ -87,7 +87,7 @@
                 <li class="nav-item">
                     <a class="nav-link" href="{{ $item['url'] }}"
                        @if ($isCurrent($item['url'])) aria-current="page" @endif>
-                        <i class="bi bi-{{ \App\Support\PortalNavigation::icon($title) }}" aria-hidden="true"></i>
+                        <i class="ti ti-{{ \App\Support\PortalNavigation::icon($title) }}" aria-hidden="true"></i>
                         {{ $labels[$title] }}
                     </a>
                 </li>
@@ -98,7 +98,7 @@
                 <form method="post" action="{{ route('postfixadmin.'.$navigation['portal'].'.logout') }}">
                     @csrf
                     <button class="nav-link" type="submit">
-                        <i class="bi bi-box-arrow-right" aria-hidden="true"></i> {{ $labels['pMenu_logout'] }}
+                        <i class="ti ti-logout" aria-hidden="true"></i> {{ $labels['pMenu_logout'] }}
                     </button>
                 </form>
             </li>

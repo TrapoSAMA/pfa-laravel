@@ -127,7 +127,7 @@
         <div class="card-footer d-flex justify-content-end">
             <div class="btn-group">
                 @if ($canEdit)
-                    <button type="submit" class="btn btn-primary"><i class="bi bi-pencil" aria-hidden="true"></i> {{ $submit }}</button>
+                    <button type="submit" class="btn btn-primary"><i class="ti ti-pencil" aria-hidden="true"></i> {{ $submit }}</button>
                 @endif
                 <a class="btn btn-secondary" href="{{ $backUrl }}">{{ $labels['cancel'] }}</a>
             </div>
@@ -162,7 +162,7 @@
             <p class="form-text mb-2">{{ $labels['alias_goto_default_current'] }}: {{ $fields['goto_default']['options']['stored'] }}</p>
             <button type="submit" class="btn btn-outline-danger" title="{{ $labels['alias_goto_default_delete'] }}"
                     aria-label="{{ $labels['alias_goto_default_delete'] }}">
-                <i class="bi bi-x-lg" aria-hidden="true"></i>
+                <i class="ti ti-x" aria-hidden="true"></i>
             </button>
         </form>
     @endif

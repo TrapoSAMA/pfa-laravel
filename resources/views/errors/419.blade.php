@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ $title }}</title>
-    @vite('resources/css/postfixadmin.css')
+    @include('postfixadmin.theme-styles')
 </head>
 <body class="bg-body-tertiary m-0">
     <main class="container min-vh-100 d-flex align-items-center justify-content-center py-4">
@@ -12,7 +12,7 @@
             <div class="card-body p-4 p-md-5">
                 <p class="text-body-secondary mb-3">PostfixAdmin</p>
                 <h1 id="session-expired" class="h2 d-flex align-items-start gap-3 mb-3">
-                    <i class="bi bi-exclamation-triangle text-warning-emphasis" aria-hidden="true"></i>
+                    <i class="ti ti-alert-triangle text-warning-emphasis" aria-hidden="true"></i>
                     <span>{{ $title }}</span>
                 </h1>
                 <p class="mb-4">{{ $message }}</p>

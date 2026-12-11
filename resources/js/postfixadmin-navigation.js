@@ -1,10 +1,8 @@
-import 'bootstrap/js/dist/collapse';
-import Dropdown from 'bootstrap/js/dist/dropdown';
-
 // Derived from Postfix Admin templates/index.tpl, GPL-2.0-or-later.
 const navigation = document.getElementById('pfa-navigation');
 
 if (navigation) {
+    const { Dropdown } = window.tabler;
     const toggler = navigation.closest('.navbar').querySelector('.navbar-toggler');
     const dropdowns = Array.from(navigation.querySelectorAll('[data-bs-toggle="dropdown"]'));
 

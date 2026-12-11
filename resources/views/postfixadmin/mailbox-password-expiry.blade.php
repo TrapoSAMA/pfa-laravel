@@ -9,6 +9,6 @@
         default => $labels['password_expiration_on'].' '.$date,
     };
 @endphp
-<span @class(['bi', 'bi-key text-secondary' => $never, 'bi-key-fill text-danger' => $expired,
-              'bi-key-fill text-success' => !$never && !$expired])
+<span @class(['ti', 'ti-key text-secondary' => $never, 'ti-key-filled text-danger' => $expired,
+              'ti-key-filled text-success' => !$never && !$expired])
       role="img" aria-label="{{ $description }}" title="{{ $description }}"></span>

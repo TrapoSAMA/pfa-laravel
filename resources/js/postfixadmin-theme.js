@@ -11,14 +11,14 @@ if (toggle) {
 
     toggle.checked = storedTheme !== 'light';
     const applyTheme = () => {
-        document.documentElement.dataset.bsTheme = toggle.checked ? 'dark' : 'light';
+        document.documentElement.dataset.tblrTheme = toggle.checked ? 'dark' : 'light';
     };
     applyTheme();
 
     toggle.addEventListener('change', () => {
         applyTheme();
         try {
-            localStorage.setItem(storageKey, document.documentElement.dataset.bsTheme);
+            localStorage.setItem(storageKey, document.documentElement.dataset.tblrTheme);
         } catch {
             // Keep the selection for the current page.
         }

@@ -11,25 +11,25 @@ use Illuminate\Http\Request;
 final class PortalNavigation
 {
     private const ICONS = [
-        'pMenu_overview' => 'grid-3x3-gap', 'pAdminMenu_list_domain' => 'list-task',
-        'pAdminMenu_admin' => 'list', 'pAdminMenu_domain' => 'list-task',
-        'pAdminMenu_virtual' => 'list-ul', 'pAdminMenu_list_virtual' => 'list-ul',
-        'pAdminMenu_create_domain' => 'plus', 'add_alias' => 'plus-circle',
-        'add_mailbox' => 'inbox', 'add_alias_domain' => 'plus-circle',
+        'pMenu_overview' => 'grid-dots', 'pAdminMenu_list_domain' => 'list-check',
+        'pAdminMenu_admin' => 'list', 'pAdminMenu_domain' => 'list-check',
+        'pAdminMenu_virtual' => 'list', 'pAdminMenu_list_virtual' => 'list',
+        'pAdminMenu_create_domain' => 'plus', 'add_alias' => 'circle-plus',
+        'add_mailbox' => 'inbox', 'add_alias_domain' => 'circle-plus',
         'pAdminMenu_list_admin' => 'list', 'pAdminMenu_create_admin' => 'plus',
-        'pMenu_fetchmail' => 'list-ul', 'pFetchmail_new_entry' => 'plus-circle',
+        'pMenu_fetchmail' => 'list', 'pFetchmail_new_entry' => 'circle-plus',
         'pMenu_sendmail_menu' => 'send', 'pMenu_sendmail' => 'send',
         'pAdminMenu_broadcast_message' => 'share',
-        'pMenu_dkim_menu' => 'patch-check', 'pMenu_dkim' => 'patch-check',
+        'pMenu_dkim_menu' => 'rosette-discount-check', 'pMenu_dkim' => 'rosette-discount-check',
         'pMenu_dkim_signing' => 'list', 'pDkim_new_key' => 'plus', 'pDkim_new_sign' => 'plus',
-        'pMenu_tools' => 'tools', 'pMenu_maintenance' => 'gear',
-        'pMenu_fetchmail_menu' => 'list-ul',
+        'pMenu_tools' => 'tools', 'pMenu_maintenance' => 'settings',
+        'pMenu_fetchmail_menu' => 'list',
         'pMenu_security' => 'lock', 'pMenu_password' => 'lock', 'change_password' => 'lock',
         'pMenu_totp' => 'lock', 'pUsersMenu_totp' => 'lock', 'pMenu_totp_exceptions' => 'lock',
         'pMenu_app_passwords' => 'lock', 'pMenu_viewlog' => 'file-text',
-        'pUpdate_title' => 'arrow-repeat', 'pAdminMenu_backup' => 'list',
-        'pUsersMenu_vacation' => 'calendar-event', 'pUsersMenu_edit_alias' => 'forward',
-        'pUsersMenu_edit_name' => 'person',
+        'pUpdate_title' => 'refresh', 'pAdminMenu_backup' => 'list',
+        'pUsersMenu_vacation' => 'calendar-event', 'pUsersMenu_edit_alias' => 'arrow-forward',
+        'pUsersMenu_edit_name' => 'user',
     ];
 
     public static function icon(string $label): ?string

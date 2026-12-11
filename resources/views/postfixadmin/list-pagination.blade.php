@@ -1,6 +1,6 @@
 @if (count($pagination) > 4)
-    <nav aria-label="{{ $heading }}">
-        <ul @class(['pagination flex-wrap', 'mb-0' => $compact ?? false])>
+    <nav @class(['pfa-alphabetic-pagination ms-auto' => $alignEnd ?? false]) aria-label="{{ $heading }}">
+        <ul @class(['pagination flex-wrap', 'justify-content-end' => $alignEnd ?? false, 'mb-0' => ($compact ?? false) || ($alignEnd ?? false)])>
             @foreach ($pagination as $item)
                 <li class="page-item @if (!empty($item['active'])) active @endif">
                     @if (!empty($item['disabled']) || !empty($item['active']))

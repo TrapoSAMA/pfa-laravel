@@ -3,7 +3,7 @@
 
 @if ($modernMailboxes)
     @push('styles')
-        <link rel="stylesheet" href="{{ asset('css/modern-quota.css') }}?v=3">
+        <link rel="stylesheet" href="{{ asset('css/modern-quota.css') }}?v=4">
     @endpush
 @endif
 
@@ -28,10 +28,10 @@
                         @csrf
                         <input type="hidden" name="domain" value="{{ $domain }}">
                         <button class="btn btn-sm btn-secondary" type="submit" title="{{ $labels['dns_refresh'] }}" aria-label="{{ $labels['dns_refresh'] }}">
-                            <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> DNS
+                            <i class="ti ti-rotate-clockwise" aria-hidden="true"></i> DNS
                         </button>
                         @if ($dns['dns_active'] === 0)
-                            <span class="text-danger"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> {{ $labels['dns_inactive'] }}</span>
+                            <span class="text-danger"><i class="ti ti-alert-triangle" aria-hidden="true"></i> {{ $labels['dns_inactive'] }}</span>
                         @endif
                         <small class="text-muted">{{ $labels['dns_last_check'] }}: {{ $dns['dns_checked'] ?: $labels['dns_not_checked'] }}</small>
                     </form>
@@ -46,7 +46,7 @@
                                placeholder="{{ $labels['search_mailboxes_aliases'] }}" title="{{ $labels['search_mailboxes_aliases'] }}">
                         <button class="btn btn-secondary" type="submit" title="{{ $labels['pMain_search_button'] }}"
                                 aria-label="{{ $labels['pMain_search_button'] }}">
-                            <i class="bi bi-search" aria-hidden="true"></i>
+                            <i class="ti ti-search" aria-hidden="true"></i>
                         </button>
                     </div>
                 </form>
@@ -131,7 +131,7 @@
             </div>
             <div class="card-footer">
                 <a class="btn btn-secondary" href="{{ route('postfixadmin.admin.virtual', $params + ['export' => 'aliasdomain']) }}">
-                    <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> {{ $labels['download_csv'] }}
+                    <i class="ti ti-external-link" aria-hidden="true"></i> {{ $labels['download_csv'] }}
                 </a>
             </div>
         </section>
@@ -209,7 +209,7 @@
                             @csrf
                             <input type="hidden" name="fDomain" value="{{ $domain }}">
                             <p>{{ $labels['delete_inactive_confirm'] }} {{ $domain }}</p>
-                            <button type="submit" class="btn btn-danger"><i class="bi bi-trash" aria-hidden="true"></i> {{ $labels['delete_inactive_button'] }}</button>
+                            <button type="submit" class="btn btn-danger"><i class="ti ti-trash" aria-hidden="true"></i> {{ $labels['delete_inactive_button'] }}</button>
                         </form>
                     </details>
                 @endif
@@ -218,11 +218,11 @@
                 <div class="btn-group">
                     @if ($allDomains || ($properties && ($properties['aliases'] == 0 || $properties['alias_count'] < $properties['aliases'])))
                         <a class="btn btn-secondary" href="{{ route('postfixadmin.admin.edit', ['table' => 'alias', 'domain' => $allDomains ? null : $domain]) }}">
-                            <i class="bi bi-plus-circle" aria-hidden="true"></i> {{ $labels['add_alias'] }}
+                            <i class="ti ti-circle-plus" aria-hidden="true"></i> {{ $labels['add_alias'] }}
                         </a>
                     @endif
                     <a class="btn btn-secondary" href="{{ route('postfixadmin.admin.virtual', $params + ['export' => 'alias']) }}">
-                        <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> {{ $labels['download_csv'] }}
+                        <i class="ti ti-external-link" aria-hidden="true"></i> {{ $labels['download_csv'] }}
                     </a>
                 </div>
             </div>
@@ -322,7 +322,7 @@
                                     <a class="btn btn-sm list-action-icon {{ $vacationActive ? 'btn-warning' : 'btn-info' }}"
                                        href="{{ route('postfixadmin.admin.vacation', ['username' => $row['username']]) }}"
                                        title="{{ $vacationLabel }}" aria-label="{{ $vacationLabel }}">
-                                        <i class="bi bi-arrow-repeat" aria-hidden="true"></i>
+                                        <i class="ti ti-refresh" aria-hidden="true"></i>
                                     </a>
                                 </td>
                             @endif
@@ -331,7 +331,7 @@
                                     <a class="btn btn-sm btn-primary list-action-icon"
                                        href="{{ route('postfixadmin.admin.edit', ['table' => 'alias', 'edit' => $row['username']]) }}"
                                        title="{{ $labels['alias'] }}" aria-label="{{ $labels['alias'] }}">
-                                        <i class="bi bi-envelope" aria-hidden="true"></i>
+                                        <i class="ti ti-mail" aria-hidden="true"></i>
                                     </a>
                                 </td>
                             @endif
@@ -342,7 +342,7 @@
                                 <a class="btn btn-sm {{ $modernMailboxes ? 'btn-outline-secondary' : 'btn-primary' }} list-action-icon"
                                    href="{{ route('postfixadmin.admin.edit', ['table' => 'mailbox', 'edit' => $row['username']]) }}"
                                    title="{{ $labels['edit'] }}" aria-label="{{ $labels['edit'] }}">
-                                    <i class="bi bi-pencil" aria-hidden="true"></i>
+                                    <i class="ti ti-pencil" aria-hidden="true"></i>
                                 </a>
                                 @if ($modernMailboxes)
                                         @include('postfixadmin.active-status', ['table' => 'mailbox', 'id' => $row['username'], 'field' => 'active', 'status' => $row['active'], 'caption' => $labels['active'], 'useIcon' => true, 'toggleStyle' => true])
@@ -356,16 +356,16 @@
                         </tr>
                     @endforeach
                 </x-postfixadmin.list-table>
-                @include('postfixadmin.list-pagination', ['pagination' => $mailPagination, 'heading' => $labels['pOverview_mailbox_title']])
+                @include('postfixadmin.list-pagination', ['pagination' => $mailPagination, 'heading' => $labels['pOverview_mailbox_title'], 'alignEnd' => true])
             </div>
             <div class="card-footer d-flex flex-wrap gap-2">
                 @if (! $modernMailboxes && ($allDomains || ($properties && ($properties['mailboxes'] == 0 || $properties['mailbox_count'] < $properties['mailboxes']))))
                     <a class="btn btn-secondary" href="{{ route('postfixadmin.admin.edit', ['table' => 'mailbox', 'domain' => $allDomains ? null : $domain]) }}">
-                        <i class="bi bi-plus-circle" aria-hidden="true"></i> {{ $labels['add_mailbox'] }}
+                        <i class="ti ti-circle-plus" aria-hidden="true"></i> {{ $labels['add_mailbox'] }}
                     </a>
                 @endif
                 <a class="btn btn-secondary" href="{{ route('postfixadmin.admin.virtual', $params + ['export' => 'mailbox']) }}">
-                    <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> {{ $labels['download_csv'] }}
+                    <i class="ti ti-external-link" aria-hidden="true"></i> {{ $labels['download_csv'] }}
                 </a>
             </div>
         </section>

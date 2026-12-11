@@ -4,9 +4,17 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ## Unreleased
 
+### Changed
+
+- Replace the standalone Bootstrap assets and Bootstrap Icons with Tabler and Tabler Icons.
+
 ### Removed
 
 - Remove the bundled Cyrus IMAP hook examples and their configuration. Review any hook commands that point directly into the checkout.
+
+### Fixed
+
+- Align alphabetic pagination to the right in the domain and mailbox lists and give it a subtle background.
 
 ## 4.1.0-rc.1 (2026-12-10)
 

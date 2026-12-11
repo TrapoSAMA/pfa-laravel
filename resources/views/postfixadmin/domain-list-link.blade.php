@@ -20,7 +20,7 @@
 @if (!empty($row['mfa'])) <span class="badge text-bg-success">{{ $labels['mfa'] }}</span> @endif
 @if (!empty($row['full_mailbox_count'])) <span class="text-danger">({{ $row['full_mailbox_count'] }})</span> @endif
 @if ($dnsEnabled && isset($row['dns_active']) && !$row['dns_active'])
-    <span class="bi bi-exclamation-triangle text-danger" role="img" aria-label="{{ $labels['dns_inactive'] }}" title="{{ $labels['dns_inactive'] }}"></span>
+    <span class="ti ti-alert-triangle text-danger" role="img" aria-label="{{ $labels['dns_inactive'] }}" title="{{ $labels['dns_inactive'] }}"></span>
 @endif
 @if ($modernDomains)
     </span>

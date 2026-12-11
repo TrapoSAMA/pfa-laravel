@@ -2,15 +2,16 @@
     $modernNavigation = $navigation && \App\Support\Pfa\Config::bool('modern_ui');
 @endphp
 <!doctype html>
-<html lang="{{ $language }}" data-bs-theme="dark">
+<html lang="{{ $language }}" data-tblr-theme="dark">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Postfix Admin</title>
     <link rel="icon" href="{{ asset('images/favicon.ico') }}">
-    @vite('resources/css/postfixadmin.css')
+    @include('postfixadmin.theme-styles')
+    <script src="{{ asset('assets/tabler/tabler.min.js') }}" defer></script>
     @if ($modernNavigation)
-        <link rel="stylesheet" href="{{ asset('css/modern-navigation.css') }}?v=4">
+        <link rel="stylesheet" href="{{ asset('css/modern-navigation.css') }}?v=5">
     @endif
     @stack('styles')
     @vite('resources/js/postfixadmin-theme.js')

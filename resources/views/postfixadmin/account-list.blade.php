@@ -3,7 +3,7 @@
 
 @if ($modernDomains)
     @push('styles')
-        <link rel="stylesheet" href="{{ asset('css/modern-quota.css') }}?v=2">
+        <link rel="stylesheet" href="{{ asset('css/modern-quota.css') }}?v=4">
     @endpush
 @endif
 
@@ -14,7 +14,7 @@
                 <h1 id="domain-list-heading" class="h3 mb-0">{{ $labels['pAdminMenu_list_domain'] }}</h1>
                 @if ($createLabel !== null)
                     <a class="btn btn-primary" href="{{ route('postfixadmin.admin.edit', ['table' => $table]) }}">
-                        <i class="bi bi-plus-lg" aria-hidden="true"></i> {{ $createLabel }}
+                        <i class="ti ti-plus" aria-hidden="true"></i> {{ $createLabel }}
                     </a>
                 @endif
             </div>
@@ -41,17 +41,17 @@
                             <input type="hidden" name="search_dns_active" value="0">
                         @endif
                         <button class="btn btn-sm btn-secondary" type="submit" title="{{ $labels['dns_refresh'] }}" aria-label="{{ $labels['dns_refresh'] }}">
-                            <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> DNS
+                            <i class="ti ti-rotate-clockwise" aria-hidden="true"></i> DNS
                         </button>
                     </form>
                     @if ($dnsCount > 0)
                         <a class="btn btn-sm btn-danger" href="{{ route('postfixadmin.admin.list', ['table' => 'domain', 'username' => $params['username'] ?? null, 'search' => ['dns_active' => 0]]) }}">
-                            <i class="bi bi-exclamation-triangle" aria-hidden="true"></i> DNS ({{ $dnsCount }})
+                            <i class="ti ti-alert-triangle" aria-hidden="true"></i> DNS ({{ $dnsCount }})
                         </a>
                     @endif
                     @if ((string) ($params['search']['dns_active'] ?? '') === '0')
                         <a class="btn btn-sm btn-outline-secondary" href="{{ route('postfixadmin.admin.list', ['table' => 'domain', 'username' => $params['username'] ?? null, 'reset_search' => 1]) }}"
-                           title="{{ $labels['cancel'] }}" aria-label="{{ $labels['cancel'] }}"><i class="bi bi-x-lg" aria-hidden="true"></i></a>
+                           title="{{ $labels['cancel'] }}" aria-label="{{ $labels['cancel'] }}"><i class="ti ti-x" aria-hidden="true"></i></a>
                     @endif
                     <small class="text-muted">{{ $labels['dns_oldest_check'] }}: {{ $dnsOldest ?: $labels['dns_not_checked'] }}</small>
                 @endif
@@ -67,11 +67,11 @@
             @if ($table === 'domain' && $simpleSearch)
                 <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
                     @include('postfixadmin.account-list-search')
-                    @include('postfixadmin.list-pagination', ['heading' => $heading ?: $labels['pViewlog_pagination'], 'compact' => true])
+                    @include('postfixadmin.list-pagination', ['heading' => $heading ?: $labels['pViewlog_pagination'], 'compact' => true, 'alignEnd' => true])
                 </div>
             @elseif (count($pagination) > 4)
                 <div class="mb-3">
-                    @include('postfixadmin.list-pagination', ['heading' => $heading ?: $labels['pViewlog_pagination']])
+                    @include('postfixadmin.list-pagination', ['heading' => $heading ?: $labels['pViewlog_pagination'], 'alignEnd' => $table === 'domain'])
                 </div>
             @endif
             @if ($table === 'fetchmail')
@@ -144,7 +144,7 @@
                                 <a class="btn btn-sm {{ $modernDomains ? 'btn-outline-secondary' : 'btn-primary' }} list-action-icon"
                                    href="{{ route('postfixadmin.admin.edit', ['table' => $table, 'edit' => $row[$idField]]) }}"
                                    title="{{ $labels['edit'] }}" aria-label="{{ $labels['edit'] }}">
-                                    <i class="bi bi-pencil" aria-hidden="true"></i>
+                                    <i class="ti ti-pencil" aria-hidden="true"></i>
                                 </a>
                             @endif
                             @if ($modernDomains)
@@ -168,7 +168,7 @@
             @endif
             @if (count($pagination) > 4)
                 <div class="mt-3">
-                    @include('postfixadmin.list-pagination', ['heading' => $heading ?: $labels['pViewlog_pagination']])
+                    @include('postfixadmin.list-pagination', ['heading' => $heading ?: $labels['pViewlog_pagination'], 'alignEnd' => $table === 'domain'])
                 </div>
             @endif
         </div>
@@ -176,11 +176,11 @@
             <div class="btn-group">
                 @if (! $modernDomains && $createLabel !== null)
                     <a class="btn btn-secondary" href="{{ route('postfixadmin.admin.edit', ['table' => $table]) }}">
-                        <i class="bi bi-plus-circle" aria-hidden="true"></i> {{ $createLabel }}
+                        <i class="ti ti-circle-plus" aria-hidden="true"></i> {{ $createLabel }}
                     </a>
                 @endif
                 <a class="btn btn-secondary" href="{{ route('postfixadmin.admin.list', $params + ['output' => 'csv', 'domain' => '']) }}">
-                    <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> {{ $labels['download_csv'] }}
+                    <i class="ti ti-external-link" aria-hidden="true"></i> {{ $labels['download_csv'] }}
                 </a>
             </div>
         </div>

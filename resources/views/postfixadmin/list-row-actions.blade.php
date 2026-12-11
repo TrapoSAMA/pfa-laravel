@@ -6,7 +6,7 @@
         <a class="btn btn-sm {{ !empty($groupActions) ? 'btn-outline-secondary' : 'btn-primary' }} list-action-icon"
            href="{{ route('postfixadmin.admin.edit', ['table' => $table, 'edit' => $id]) }}"
            title="{{ $labels['edit'] }}" aria-label="{{ $labels['edit'] }}">
-            <i class="bi bi-pencil" aria-hidden="true"></i>
+            <i class="ti ti-pencil" aria-hidden="true"></i>
         </a>
     @endif
     @if (!empty($groupActions))

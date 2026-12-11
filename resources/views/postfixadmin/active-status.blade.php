@@ -10,7 +10,7 @@
             class="btn btn-sm {{ !empty($useIcon) ? 'list-action-icon btn-'.(!empty($toggleStyle) ? 'outline-secondary' : ($enabled ? 'warning' : 'info')) : (isset($stateText) && $enabled ? 'btn-success' : 'btn-outline-secondary') }}"
             aria-label="{{ $actionLabel ?? $statusLabel }}" @if (!empty($useIcon)) title="{{ $statusLabel }}" @endif>
         @if (!empty($useIcon))
-            <i class="bi {{ !empty($toggleStyle) ? 'bi-power' : ($enabled ? 'bi-check-lg' : 'bi-square') }}" aria-hidden="true"></i>
+            <i class="ti {{ !empty($toggleStyle) ? 'ti-power' : ($enabled ? 'ti-check' : 'ti-square') }}" aria-hidden="true"></i>
         @else
             {{ $stateText ?? $labels[$enabled ? 'YES' : 'NO'] }}
         @endif

@@ -28,12 +28,12 @@
                     </select>
                 </div>
                 <div class="text-center">
-                    <button class="btn btn-primary btn-lg" type="submit"><i class="bi bi-box-arrow-in-right" aria-hidden="true"></i> {{ $labels['pLogin_button'] }}</button>
+                    <button class="btn btn-primary btn-lg" type="submit"><i class="ti ti-login" aria-hidden="true"></i> {{ $labels['pLogin_button'] }}</button>
                 </div>
             </form>
 
             @if ($recoveryEnabled)
-                <a class="btn btn-secondary mt-3 d-block mx-auto w-50" href="{{ route("postfixadmin.$portal.password_recover") }}"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i> {{ $labels['pUsersLogin_password_recover'] }}</a>
+                <a class="btn btn-secondary mt-3 d-block mx-auto w-50" href="{{ route("postfixadmin.$portal.password_recover") }}"><i class="ti ti-rotate-clockwise" aria-hidden="true"></i> {{ $labels['pUsersLogin_password_recover'] }}</a>
             @endif
 
             @if ($portal === 'admin')

@@ -13,9 +13,5 @@
     },
     "optionalDependencies": {
         "@laravel/multiplex": "^0.4.1"
-    },
-    "dependencies": {
-        "bootstrap": "5.3.9",
-        "bootstrap-icons": "1.13.2"
     }
 }

@@ -72,7 +72,7 @@
                             @if (!empty($row['_can_edit']) && $id !== null)
                                 <a class="btn btn-sm btn-outline-secondary list-action-icon" title="{{ $labels['edit'] }}" aria-label="{{ $labels['edit'] }}"
                                    href="{{ route('postfixadmin.admin.edit', ['table' => $table, 'edit' => $id]) }}">
-                                    <i class="bi bi-pencil" aria-hidden="true"></i>
+                                    <i class="ti ti-pencil" aria-hidden="true"></i>
                                 </a>
                             @endif
                             @if ($fetchmailValidation && !empty($row['_can_edit']) && $id !== null)
@@ -95,7 +95,7 @@
                                     <input type="hidden" name="delete" value="{{ $id }}">
                                     <button type="submit" class="btn btn-sm btn-outline-danger list-action-icon"
                                             title="{{ $labels['del'] }}" aria-label="{{ $labels['del'] }}">
-                                        <i class="bi bi-trash" aria-hidden="true"></i>
+                                        <i class="ti ti-trash" aria-hidden="true"></i>
                                     </button>
                                 </form>
                             @endif

@@ -13,7 +13,7 @@
         title="{{ $tooltip }}"
         aria-haspopup="dialog" aria-controls="{{ $dialogId }}"
         aria-label="{{ $labels['smtp_active'] }} · {{ $labels[$status] }} · {{ $enabled }}/{{ $total }}">
-    <span class="bi bi-envelope" aria-hidden="true"></span>
+    <span class="ti ti-mail" aria-hidden="true"></span>
 </button>
 <dialog id="{{ $dialogId }}" class="p-0 border rounded shadow bg-body text-body"
         aria-labelledby="{{ $dialogId }}-title">

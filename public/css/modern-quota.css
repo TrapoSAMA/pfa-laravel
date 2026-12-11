@@ -9,21 +9,21 @@
   position: relative;
   block-size: .5rem;
   overflow: hidden;
-  border-radius: var(--bs-border-radius-pill);
-  background: var(--bs-secondary-bg);
+  border-radius: var(--tblr-border-radius-pill);
+  background: var(--tblr-secondary-bg);
 }
 
 .pfa-modern-quota-track meter::-webkit-meter-optimum-value {
-  border-radius: var(--bs-border-radius-pill);
+  border-radius: var(--tblr-border-radius-pill);
 }
 
 .pfa-modern-quota-track meter::-moz-meter-bar {
-  border-radius: var(--bs-border-radius-pill);
+  border-radius: var(--tblr-border-radius-pill);
 }
 
-.pfa-modern-quota-low { --pfa-quota-color: var(--bs-primary); }
-.pfa-modern-quota-mid { --pfa-quota-color: var(--bs-warning); }
-.pfa-modern-quota-high { --pfa-quota-color: var(--bs-danger); }
+.pfa-modern-quota-low { --pfa-quota-color: var(--tblr-primary); }
+.pfa-modern-quota-mid { --pfa-quota-color: var(--tblr-warning); }
+.pfa-modern-quota-high { --pfa-quota-color: var(--tblr-danger); }
 
 .modern-domain-list .pfa-modern-quota {
   min-inline-size: 0;

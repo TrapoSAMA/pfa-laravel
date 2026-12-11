@@ -1,6 +1,6 @@
 @if (\App\Support\Pfa\Config::bool('modern_ui'))
     @push('styles')
-        <link rel="stylesheet" href="{{ asset('css/modern-dashboard.css') }}">
+        <link rel="stylesheet" href="{{ asset('css/modern-dashboard.css') }}?v=2">
     @endpush
     <ul class="pfa-dashboard-grid list-unstyled mb-0">
         @foreach ([...$actions, [null, 'pMenu_logout', $logoutDescription ?? null]] as [$target, $title, $description])
@@ -12,7 +12,7 @@
                         @csrf
                         <button class="pfa-dashboard-tile text-start w-100" type="submit">
                 @endif
-                    <i class="bi bi-{{ $target === null ? 'box-arrow-right' : \App\Support\PortalNavigation::icon($title) }} text-primary fs-5 flex-shrink-0" aria-hidden="true"></i>
+                    <i class="ti ti-{{ $target === null ? 'logout' : \App\Support\PortalNavigation::icon($title) }} text-primary fs-5 flex-shrink-0" aria-hidden="true"></i>
                     <span>
                         <span class="d-block fw-semibold">{{ $labels[$title] }}</span>
                         @if ($description !== null)
@@ -36,7 +36,7 @@
                     <tr>
                         <td>
                             <a class="btn btn-primary text-start w-100" href="{{ $target }}">
-                                <i class="bi bi-{{ \App\Support\PortalNavigation::icon($title) }} me-1" aria-hidden="true"></i>
+                                <i class="ti ti-{{ \App\Support\PortalNavigation::icon($title) }} me-1" aria-hidden="true"></i>
                                 {{ $labels[$title] }}
                             </a>
                         </td>
@@ -52,7 +52,7 @@
                         <form method="post" action="{{ route($logoutRoute) }}">
                             @csrf
                             <button class="btn btn-primary text-start w-100" type="submit">
-                                <i class="bi bi-box-arrow-right me-1" aria-hidden="true"></i> {{ $labels['pMenu_logout'] }}
+                                <i class="ti ti-logout me-1" aria-hidden="true"></i> {{ $labels['pMenu_logout'] }}
                             </button>
                         </form>
                     </td>

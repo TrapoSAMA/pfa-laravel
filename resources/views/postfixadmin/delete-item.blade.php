@@ -2,7 +2,7 @@
 <details class="d-inline-block">
     <summary class="btn btn-sm {{ !empty($outline) ? 'btn-outline-danger' : 'btn-danger' }} list-action-icon" title="{{ $labels['del'] }}"
         data-delete-confirm="{{ $deletePrompt ? sprintf($deletePrompt, $id) : $labels['confirm'].' '.$id }}">
-        <i class="bi bi-trash" aria-hidden="true"></i>
+        <i class="ti ti-trash" aria-hidden="true"></i>
         <span class="visually-hidden">{{ $labels['del'] }}</span>
     </summary>
     <form method="post" action="{{ route('postfixadmin.admin.delete') }}" class="mt-2">
