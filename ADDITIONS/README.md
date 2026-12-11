@@ -12,15 +12,22 @@ The examples below preview changes. Add `--apply` to make the changes or pass
 
 ### Clean up orphan Maildirs
 
-- [cleanupdirs.php](cleanupdirs.php) — Orphan Maildirs and empty orphan domain directories.
-- [pfa_maildir_cleanup.php](pfa_maildir_cleanup.php) — Orphan Maildirs and empty orphan domain directories.
-- [mailbox_remover.php](mailbox_remover.php) — Orphan Maildirs, with a compressed backup required for each deletion.
-- [virtualmaildel.php](virtualmaildel.php) — Orphan Maildirs and corresponding `.sieve/domain/user` directories when using the domain layout.
+| Script | What it cleans up |
+| --- | --- |
+| [cleanupdirs.php](cleanupdirs.php) | Orphan Maildirs and empty orphan domain directories |
+| [pfa_maildir_cleanup.php](pfa_maildir_cleanup.php) | Orphan Maildirs and empty orphan domain directories |
+| [mailbox_remover.php](mailbox_remover.php) | Orphan Maildirs, with a compressed backup required before deletion |
+| [virtualmaildel.php](virtualmaildel.php) | Orphan Maildirs and their Sieve directories when using the domain layout |
 
-- Preview orphan Maildirs with `php ADDITIONS/cleanupdirs.php /home/vmail`.
-- Preview cleanup with backups using `php ADDITIONS/mailbox_remover.php /home/vmail --archive=/var/archive/mailboxes`.
+Preview a cleanup and specify an archive directory when you need backups.
 
-Use the dedicated Maildir root. The default layout follows `domain_path`. Override it with `--layout=domain` or `--layout=flat`. Candidates must contain
+```bash
+php ADDITIONS/cleanupdirs.php /home/vmail
+php ADDITIONS/mailbox_remover.php /home/vmail --archive=/var/archive/mailboxes
+```
+
+Use the dedicated Maildir root. The default layout follows `domain_path`. Override it
+with `--layout=domain` or `--layout=flat`. Candidates must contain
 `cur`, `new` and `tmp`. Applying changes requires at least one registered
 Maildir to match the selected root and layout. Run cleanup during a
 maintenance window without concurrent provisioning or delivery to the
@@ -29,42 +36,55 @@ directory outside the Maildir root.
 
 ### Manage accounts and aliases
 
-**[Import mailboxes from CSV](import_users_from_csv.php).** Use headers
+#### [Import mailboxes from CSV](import_users_from_csv.php)
+
+Use headers
 `user,password,domain` and optionally `name`, in any order. The script creates
 missing domains and uses PFA's mailbox settings, password hashing and hooks.
 
-Try `php ADDITIONS/import_users_from_csv.php users.csv --quota=100 --defaultaliases`.
+```bash
+php ADDITIONS/import_users_from_csv.php users.csv --quota=100 --defaultaliases
+```
 
 Quota is in MB and defaults to zero. Protect the CSV because it contains
 plaintext passwords. Failed rows produce a nonzero exit status. Successful
 rows remain, and reruns skip existing mailboxes. Previews for new domains
 cannot perform checks that require the domain to exist.
 
-**[Import password hashes from a shadow export](convert-passwd-to-postfixadmin.php).**
+#### [Import password hashes from a shadow export](convert-passwd-to-postfixadmin.php)
+
 Use a protected file containing only the accounts selected for migration and
 specify an existing active domain.
 
-Try `php ADDITIONS/convert-passwd-to-postfixadmin.php example.org /secure/selected.shadow`.
+```bash
+php ADDITIONS/convert-passwd-to-postfixadmin.php example.org /secure/selected.shadow
+```
 
 Supported hashes are MD5-crypt, bcrypt, SHA256-crypt and SHA512-crypt. Verify
 support in your mail server. Locked accounts and empty passwords are skipped.
 Unsupported formats such as yescrypt are counted and return a nonzero exit
-status. Applying the import requires mailbox creation and password hooks to
-be disabled.
+status. The script refuses to apply the import if mailbox creation or password
+hooks are configured.
 
-**[Create a domain-wide alias](mkeveryone.php).** The alias points to active
+#### [Create a domain-wide alias](mkeveryone.php)
+
+The alias points to active
 mailboxes. The default address is `everyone@domain`. Repeat `--ignore` to
 exclude multiple addresses.
 
-Try `php ADDITIONS/mkeveryone.php example.org all@example.org --ignore=service@example.org`.
+```bash
+php ADDITIONS/mkeveryone.php example.org all@example.org --ignore=service@example.org
+```
 
 ### Inspect the Postfix queue
 
-**[List or delete queued mail by domain](delete-mailq-by-domain.php).** Run
+Use [delete-mailq-by-domain.php](delete-mailq-by-domain.php)
 with `--list` alone for counts by domain, or add `--domain` to preview deletion
 by exact envelope recipient domain.
 
-Try `php ADDITIONS/delete-mailq-by-domain.php --list --domain=example.org`.
+```bash
+php ADDITIONS/delete-mailq-by-domain.php --list --domain=example.org
+```
 
 Listing uses `postqueue -j` (Postfix 3.1+). Applying deletion requires
 `postsuper` permissions and `enable_long_queue_ids = yes`. With
