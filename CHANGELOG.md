@@ -4,6 +4,10 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ## Unreleased
 
+### Removed
+
+- Remove the bundled Cyrus IMAP hook examples and their configuration. Review any hook commands that point directly into the checkout.
+
 ## 4.1.0-rc.1 (2026-12-10)
 
 ### Changed
