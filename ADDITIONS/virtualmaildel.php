@@ -1,195 +1,217 @@
 <?php
 
-/*
- Virtual Mail Delete
- by George Vieira <george at citadelcomputer dot com dot au>
+declare(strict_types=1);
 
- You can run this from your crontab with something like
+namespace PostfixAdmin\Additions\VirtualMailDelete;
 
- 0 4 * * * *    vmail    php -q virtualmaildel.php >/dev/null
+use App\Support\Pfa\Config;
+use App\Support\PostfixAdmin;
+use App\Support\PostfixAdminDatabase;
+use FilesystemIterator;
+use Illuminate\Contracts\Console\Kernel;
+use Illuminate\Database\QueryException;
+use Illuminate\Filesystem\Filesystem;
+use Symfony\Component\Console\Application;
+use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\Input\InputArgument;
+use Symfony\Component\Console\Input\InputInterface;
+use Symfony\Component\Console\Input\InputOption;
+use Symfony\Component\Console\Output\OutputInterface;
+use Symfony\Component\Process\Process;
 
- Changes:
-    2017.08.31 updated to use PHP mysqli extension.
-    2018.02.23 removing Sieve filters if exists.
-        Tadas Ustinavičius <tadas at ring dot lt> ( https://github.com/postfixadmin/postfixadmin/pull/70 )
-
-*/
-
-$CONF = [];
-
-// Either, uncomment this (and change to work)
-//require_once('/path/to/pfa-laravel/pfa-config/config.inc.php');
-
-// OR uncomment this.
-/*
-$CONF = [
-    'database_host' => 'localhost',
-    'database_user' => 'someone',
-    'database_password' => 'something',
-    'database_name' => 'mydb'
-];
- */
-
-
-$MAKE_CHANGES = false; // change to true when you're happy this isn't going to trash your server.
-
-if (empty($CONF)) {
-    die("\nPlease configure me\n\n");
-}
-
-// Where's the homedir accounts stored. (GET THIS RIGHT OTHERWISE IT THINK NONE EXIST AND DELETES ALL)
-$homedir    = '/home/virtual';
-
-if (! is_dir($homedir)) {
-    die("Cannot find home directory for virtual mailboxes in $homedir\n");
-}
-
-//
-// Recursive Delete Function
-//
-function deldir($dir)
+function database(): PostfixAdminDatabase
 {
-    $current_dir = opendir($dir);
-    while ($entryname = readdir($current_dir)) {
-        if (is_dir("$dir/$entryname") and ($entryname != "." and $entryname != "..")) {
-            deldir("{$dir}/{$entryname}");
-        } elseif ($entryname != "." and $entryname != "..") {
-            unlink("{$dir}/{$entryname}");
-        }
+    define('POSTFIXADMIN_CLI', 1);
+    $app = require dirname(__DIR__).'/bootstrap/app.php';
+    $app->make(Kernel::class)->bootstrap();
+    $backend = $app->make(PostfixAdmin::class);
+    if (! $backend->hasSupportedSchema()) {
+        throw new RuntimeException('The PostfixAdmin schema is unsupported.');
     }
-    closedir($current_dir);
-    @rmdir($dir);
+    $backend->labels('en');
+
+    return $app->make(PostfixAdminDatabase::class);
 }
 
-// --- Main Start ---
-
-$dir = [];
-
-//
-// Get list of directories
-//
-$fr = opendir($homedir);
-
-// TODO: Would glob($homedir . '/**/*/new') be somewhat quicker/shorter/less effort?
-
-while (($domain = readdir($fr)) !== false) {
-    //
-    // Check if it's a dir
-    //
-    if ($domain == "." || $domain == ".." || filetype($homedir .'/'. $domain) != "dir") {
-        continue;
+function process(array $command): string
+{
+    $process = new Process($command);
+    $process->setTimeout(null);
+    if ($process->run() !== 0) {
+        throw new RuntimeException(basename($command[0]).' failed: '.trim($process->getErrorOutput()));
     }
-    //
-    // Open the (assumed) DOMAIN directory
-    //
-    $ff = opendir($homedir .'/'. $domain);
-    while (($user = readdir($ff)) !== false) {
-        //
-        // Check for directories assuming it's a user account
-        //
-        if ($user == "." || $user == ".." || filetype($homedir .'/'. $domain .'/'. $user) != "dir") {
-            continue;
-        }
 
-        //
-        // if the dir 'new' exists inside then it's an account
-        //
-        if (file_exists($homedir .'/'. $domain .'/'. $user .'/'. "new")) {
-            $dir[$domain][$user] = "";
-        } else {
-            //
-            // Alert that the dir doesn't have a 'new' dir, possibly not an account. Leave it.
-            //
-            echo "UNKNOWN  : " . $homedir ."/". $domain ."/". $user ."/new NOT FOUND. Possibly not an account. Leaving untouched\n";
+    return $process->getOutput();
+}
+
+/** @return iterable<string> */
+function directories(string $root): iterable
+{
+    foreach (new FilesystemIterator($root) as $entry) {
+        if (! str_starts_with($entry->getFilename(), '.') && ! $entry->isLink() && $entry->isDir()) {
+            yield $entry->getFilename();
         }
     }
 }
-//
-// OK, got an array of accounts from the dir, Now connect to the DB and check them
-//
-$conx = mysqli_connect($CONF['database_host'], $CONF['database_user'], $CONF['database_password'], $CONF['database_name']);
-//
-// Is there a problem connecting?
-//
-if (! $conx || mysqli_connect_errno()) {
-    echo "DB connection failed." . mysqli_connect_error() . "\n";
-    die("Problem connecting to the database. ");
-}
 
-//
-// Select all mailboxes to verify against dirs listed in array
-//
-$query = "SELECT * FROM mailbox";
-$result = mysqli_query($conx, $query);
-
-//
-// Query the mailbox table
-//
-if (! $result) {
-    die("Failed to query mailbox table.");
-}
-
-//
-// Fetch the list of results
-//
-while ($row = mysqli_fetch_assoc($result)) {
-    //
-    // Pull apart the maildir field, needed to figure out the directory structure to compare
-    //
-    $strip = explode("/", $row['maildir']);
-    //
-    // Unset the array if it exists. This stops it being erased later.
-    //
-    unset($dir[ $strip[0] ][ $strip[1] ]);
-}
-//
-// If there are results. unset the domain too.
-//
-if (count($dir[$strip[0]]) == 0 and mysqli_num_rows($result) > 0) {
-    unset($dir[$strip[0]]);
-}
-
-//
-// OK, time to clean up. All known users/domains have been removed from the list.
-//
-
-//
-// If the array still exists (incase nothing there)
-//
-if (is_array($dir)) {
-    //
-    // Go through each dir
-    //
-    foreach ($dir as $key => $value) {
-        //
-        // Is this a user array?
-        //
-        if (!is_array($value)) {
-            continue;
+function maildirExists(string $path): bool
+{
+    foreach (['cur', 'new', 'tmp'] as $child) {
+        if (is_link("$path/$child") || ! is_dir("$path/$child")) {
+            return false;
         }
+    }
 
-        //
-        // Go through and nuke the folders
-        //
-        foreach ($value as $user => $value2) {
-            // Nuke.. need any more explanations?
-            $path = $homedir . '/' . $key . '/' . $user;
-            $sieve_path = $homedir . '/.sieve/' . $key . '/' . $user;
-            $sieve_exists = file_exists($sieve_path);
-            // check if user has Sieve filters created
-            if ($MAKE_CHANGES) {
-                deldir($path);
-                if ($sieve_exists) {
-                    deldir($sieve_path);
+    return true;
+}
+
+function archiveMaildir(string $root, string $relative, string $archiveRoot): void
+{
+    $temporary = tempnam($archiveRoot, '.maildir-');
+    if ($temporary === false) {
+        throw new RuntimeException('Cannot create an archive in the requested directory.');
+    }
+    try {
+        if (dirname($temporary) !== $archiveRoot) {
+            throw new RuntimeException('Cannot create an archive in the requested directory.');
+        }
+        process(['/usr/bin/tar', '-czf', $temporary, '-C', $root, '--', $relative]);
+        $archive = $archiveRoot.'/'.str_replace('/', '-', $relative).'-'.basename($temporary).'.tgz';
+        if (! link($temporary, $archive)) {
+            throw new RuntimeException('Cannot publish the Maildir archive.');
+        }
+    } finally {
+        unlink($temporary);
+    }
+}
+
+function cleanup(InputInterface $input, OutputInterface $output): int
+{
+    $root = realpath($input->getArgument('root'));
+    if ($root === false || ! is_dir($root) || dirname($root) === $root) {
+        throw new RuntimeException('Specify the dedicated virtual Maildir root.');
+    }
+    $db = database();
+    $apply = $input->getOption('apply');
+    $layout = $input->getOption('layout') ?? (Config::bool('domain_path') ? 'domain' : 'flat');
+    if (! in_array($layout, ['domain', 'flat'], true)) {
+        throw new RuntimeException('Supported layouts are domain and flat.');
+    }
+    $archiveRoot = null;
+    $archive = $input->getOption('archive');
+    if ($archive !== null) {
+        $archiveRoot = realpath($archive);
+        if ($archiveRoot === false || ! is_dir($archiveRoot) || ! is_writable($archiveRoot)
+            || $archiveRoot === $root || str_starts_with($archiveRoot, $root.'/')) {
+            throw new RuntimeException('The archive directory must exist, be writable and be outside the Maildir root.');
+        }
+    }
+    $filesystem = new Filesystem;
+    $mailboxes = $db->table('mailbox');
+    // Accept both stored trailing-slash conventions, but only clean up a
+    // tree we can identify against at least one registered Maildir.
+    $registered = [];
+    foreach ($mailboxes->pluck('maildir') as $path) {
+        if (! is_string($path) || ! preg_match($layout === 'domain' ? '~^[^/.][^/]*/[^/.][^/]*/?$~D' : '~^[^/.][^/]*/?$~D', $path)) {
+            throw new RuntimeException('Stored Maildir paths differ from the selected layout.');
+        }
+        $registered[rtrim($path, '/')] = true;
+    }
+    $verified = false;
+    foreach ($registered as $relative => $_) {
+        $path = $root.'/'.$relative;
+        if (! is_link($path) && ($layout !== 'domain' || ! is_link(dirname($path))) && maildirExists($path)) {
+            $verified = true;
+            break;
+        }
+    }
+    if (! $verified && $apply) {
+        throw new RuntimeException('No registered Maildir matches this root and layout.');
+    }
+
+    foreach (directories($root) as $directory) {
+        $top = "$root/$directory";
+        $candidates = $layout === 'domain' ? directories($top) : [$directory];
+        foreach ($candidates as $name) {
+            $relative = $layout === 'domain' ? "$directory/$name" : $name;
+            $path = "$root/$relative";
+            if (isset($registered[$relative]) || ! maildirExists($path)) {
+                continue;
+            }
+            if ($apply) {
+                if ($archiveRoot !== null) {
+                    archiveMaildir($root, $relative, $archiveRoot);
                 }
-            } else {
-                echo " - Would recursively delete : $path \n";
-                if ($sieve_exists) {
-                    echo " - Would recursively delete Sieve filters : $sieve_path \n";
+                if ((clone $mailboxes)->whereIn('maildir', [$relative, "$relative/"])->exists()) {
+                    continue;
                 }
+                if (realpath($path) !== $path) {
+                    throw new RuntimeException('A Maildir path changed during cleanup.');
+                }
+                $filesystem->deleteDirectory($path);
+                clearstatcache(true, $path);
+                if (file_exists($path)) {
+                    throw new RuntimeException('Could not fully delete the orphan Maildir.');
+                }
+            }
+            $output->writeln(($apply ? 'Deleted: ' : 'Would delete: ').$path, OutputInterface::OUTPUT_RAW);
+            $sieve = "$root/.sieve/$relative";
+            if ($layout === 'domain' && realpath($sieve) === $sieve && is_dir($sieve)) {
+                if ($apply) {
+                    if ($archiveRoot !== null) {
+                        archiveMaildir($root, ".sieve/$relative", $archiveRoot);
+                    }
+                    $filesystem->deleteDirectory($sieve);
+                    clearstatcache(true, $sieve);
+                    if (file_exists($sieve)) {
+                        throw new RuntimeException('Could not fully delete the orphan Sieve directory.');
+                    }
+                }
+                $output->writeln(($apply ? 'Deleted: ' : 'Would delete: ').$sieve, OutputInterface::OUTPUT_RAW);
             }
         }
     }
+
+    return 0;
 }
 
-echo "Cleanup process completed\n";
+if (PHP_SAPI !== 'cli') {
+    exit(1);
+}
+
+$script = basename($argv[0], '.php');
+$autoload = dirname(__DIR__).'/vendor/autoload.php';
+if (! is_readable($autoload)) {
+    fwrite(STDERR, "Install the project's Composer dependencies first.\n");
+    exit(1);
+}
+
+require $autoload;
+
+$command = new Command($script);
+$command->addOption('apply', null, InputOption::VALUE_NONE, 'Perform the changes shown in the preview.');
+$command->setDescription('Find and optionally delete orphaned Maildirs.')
+    ->addArgument('root', InputArgument::REQUIRED, 'Dedicated Maildir root.')
+    ->addOption('layout', null, InputOption::VALUE_REQUIRED, 'domain or flat. Defaults to the configured domain_path.')
+    ->addOption('archive', null, InputOption::VALUE_REQUIRED, 'Existing directory for compressed backups.');
+$operation = cleanup(...);
+
+$command->setCode(static function (InputInterface $input, OutputInterface $output) use ($operation): int {
+    try {
+        return $operation($input, $output);
+    } catch (QueryException) {
+        $message = 'PostfixAdmin database operation failed.';
+    } catch (RuntimeException $error) {
+        $message = get_class($error) === RuntimeException::class ? $error->getMessage() : 'Maintenance operation failed.';
+    } catch (Throwable) {
+        $message = 'Maintenance operation failed. Check the project configuration and dependencies.';
+    }
+    $output->writeln($message, OutputInterface::OUTPUT_RAW);
+
+    return Command::FAILURE;
+});
+
+$application = new Application;
+$application->addCommand($command);
+$application->setDefaultCommand($script, true);
+exit($application->run());

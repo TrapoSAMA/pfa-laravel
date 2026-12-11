@@ -1,131 +1,110 @@
-# PostfixAdmin integration tools for Laravel
+# PostfixAdmin integration tools
 
-These optional tools run outside the web application. Keep this directory outside the web document root. Review each script for its runtime, paths and permissions before enabling it.
+Run these optional PHP utilities from the root of an installed PFA Laravel
+checkout. The maintenance scripts that use a database read the application's
+connection settings and table mappings, including
+`pfa-config/config.local.php`. Keep `ADDITIONS/` outside the web document root.
 
+## Maintenance
 
-# BEFORE YOU START
+The examples below preview changes. Add `--apply` to make the changes or pass
+`--help` to see all options for a script.
 
+### Clean up orphan Maildirs
 
-**** ALL THESE SCRIPTS ARE CREATED BY THIRD PARTIES ****
-     **** THEY ARE AS IS, USE AT YOUR OWN RISK! ****
+- [cleanupdirs.php](cleanupdirs.php) — Orphan Maildirs and empty orphan domain directories.
+- [pfa_maildir_cleanup.php](pfa_maildir_cleanup.php) — Orphan Maildirs and empty orphan domain directories.
+- [mailbox_remover.php](mailbox_remover.php) — Orphan Maildirs, with a compressed backup required for each deletion.
+- [virtualmaildel.php](virtualmaildel.php) — Orphan Maildirs and corresponding `.sieve/domain/user` directories when using the domain layout.
 
-# ADDITIONS
+- Preview orphan Maildirs with `php ADDITIONS/cleanupdirs.php /home/vmail`.
+- Preview cleanup with backups using `php ADDITIONS/mailbox_remover.php /home/vmail --archive=/var/archive/mailboxes`.
 
-In this directory you will find additional scripts that are build by others.
+Use the dedicated Maildir root. The default layout follows `domain_path`. Override it with `--layout=domain` or `--layout=flat`. Candidates must contain
+`cur`, `new` and `tmp`. Applying changes requires at least one registered
+Maildir to match the selected root and layout. Run cleanup during a
+maintenance window without concurrent provisioning or delivery to the
+candidate directories. Any cleanup script accepts `--archive` with an existing
+directory outside the Maildir root.
 
-## cleanupdirs.pl
+### Manage accounts and aliases
 
-by jared bell <jared at beol dot net>
-Displays a list of mailboxes that need to be deleted
+**[Import mailboxes from CSV](import_users_from_csv.php).** Use headers
+`user,password,domain` and optionally `name`, in any order. The script creates
+missing domains and uses PFA's mailbox settings, password hashing and hooks.
 
-## mailbox_remover.pl
+Try `php ADDITIONS/import_users_from_csv.php users.csv --quota=100 --defaultaliases`.
 
-by Petr Znojemsky
-Deletes all unused mailboxes
+Quota is in MB and defaults to zero. Protect the CSV because it contains
+plaintext passwords. Failed rows produce a nonzero exit status. Successful
+rows remain, and reruns skip existing mailboxes. Previews for new domains
+cannot perform checks that require the domain to exist.
 
-## mkeveryone.pl
+**[Import password hashes from a shadow export](convert-passwd-to-postfixadmin.php).**
+Use a protected file containing only the accounts selected for migration and
+specify an existing active domain.
 
-by Joshua Preston
-Generate an 'everybody' alias for a domain.
+Try `php ADDITIONS/convert-passwd-to-postfixadmin.php example.org /secure/selected.shadow`.
 
-## pfa_maildir_cleanup.pl
-by Stephen Fulton <sfulton at esoteric dot ca>
-Deletes all unused mailboxes
+Supported hashes are MD5-crypt, bcrypt, SHA256-crypt and SHA512-crypt. Verify
+support in your mail server. Locked accounts and empty passwords are skipped.
+Unsupported formats such as yescrypt are counted and return a nonzero exit
+status. Applying the import requires mailbox creation and password hooks to
+be disabled.
 
-##  virtualmaildel.php
+**[Create a domain-wide alias](mkeveryone.php).** The alias points to active
+mailboxes. The default address is `everyone@domain`. Repeat `--ignore` to
+exclude multiple addresses.
 
-by George Vieira <george at citadelcomputer dot com dot au>
-Deletes all unused mailboxes
+Try `php ADDITIONS/mkeveryone.php example.org all@example.org --ignore=service@example.org`.
 
-## Example mailbox / domain scripts for PostfixAdmin
+### Inspect the Postfix queue
 
-See [the hook directory](HOOKS/README.md) for source files and the configuration options they implement.
+**[List or delete queued mail by domain](delete-mailq-by-domain.php).** Run
+with `--list` alone for counts by domain, or add `--domain` to preview deletion
+by exact envelope recipient domain.
 
-- [postfixadmin-mailbox-postcreation.sh](HOOKS/postfixadmin-mailbox-postcreation.sh)
-- [postfixadmin-mailbox-postdeletion.sh](HOOKS/postfixadmin-mailbox-postdeletion.sh)
-- [postfixadmin-domain-postdeletion.sh](HOOKS/postfixadmin-domain-postdeletion.sh)
+Try `php ADDITIONS/delete-mailq-by-domain.php --list --domain=example.org`.
 
-by Troels Arvin <troels@arvin.dk>
+Listing uses `postqueue -j` (Postfix 3.1+). Applying deletion requires
+`postsuper` permissions and `enable_long_queue_ids = yes`. With
+`--include-mixed`, deleting a matching message also removes it for its
+recipients in other domains.
 
-Examples relevant to the optional `mailbox_postcreation_script`,
-`mailbox_postdeletion_script` and `domain_postdeletion_script` configuration
-options.
+## Fetchmail and Vacation
 
-Review and adjust `basedir` and `trashbase` before installing the scripts. Run
-them as the account that owns the Maildirs, not as root. If sudo is required,
-grant the web server permission to run only the exact script as that account;
-never grant access to a generic `mv` command. Install privileged hooks in a
-root-owned directory that is not writable by the web server or mail users.
+- **[Fetchmail](fetchmail.php).** Set `postfixadmin_root` in the INI file or
+  generate it with `--init-config --postfixadmin-root /path/to/pfa-laravel`.
+  Explicit INI database settings take precedence. Use `--check-config` to
+  validate the connection and executable.
+- **[Vacation expiry](vacation-cron.php).** Runs `pfa:vacation-expire` with the
+  project's database connection. Use `--dry-run` to count expired entries.
+- **Virtual Vacation transport.** See the [setup guide](VIRTUAL_VACATION/PHP_README.md).
 
-### Sudoers applies to every enabled hook
+## Hooks and mail server integrations
 
-Sudoers is not specific to the optional Rspamd integration. Every hook enabled
-in `pfa-config/config.local.php` that is invoked through sudo needs its own rule with the
-exact target account and installed script path. For example, after replacing
-the account names and paths to match the local system:
+- **Mailbox and domain hooks.** Find the configuration options and examples
+  for Maildir, Cyrus, Dovecot mail-crypt, Sieve and Roundcube in the
+  [hook directory](HOOKS/README.md).
+- **Permissions.** Set `basedir` and `trashbase` for Maildir hooks and run them
+  as the Maildir owner. For each hook called via sudo, grant only the exact
+  installed script path and target account. Keep privileged scripts in a
+  root-owned location writable only by the administrator.
+- **Rspamd DKIM.** See the installation paths, service accounts and sudoers
+  examples in the [Rspamd DKIM guide](../DOCUMENTS/RSPAMD-DKIM-HOOKS.md).
+- **Quota reporting.** The legacy `quota_usage.pl` utility has been removed.
+  Check scheduled jobs that still call it. See the
+  [Dovecot guide](../DOCUMENTS/DOVECOT.txt), the
+  [Dovecot 2.4 example](../DOCUMENTS/examples/dovecot-2.4-local.conf) or
+  [Cyrus quota reporting](https://github.com/o-m-d/cyrus-quotausage-to-pfa).
+- **Strict MX policy.** The standalone
+  [postfix-strict-mx-policy](https://github.com/TrapoSAMA/postfix-strict-mx-policy)
+  rejects recipient domains without an explicit MX record.
 
-```sudoers
-apache ALL=(courier) NOPASSWD: /usr/local/libexec/postfixadmin/postfixadmin-mailbox-postcreation.sh
-apache ALL=(courier) NOPASSWD: /usr/local/libexec/postfixadmin/postfixadmin-mailbox-postdeletion.sh
-apache ALL=(courier) NOPASSWD: /usr/local/libexec/postfixadmin/postfixadmin-domain-postdeletion.sh
-apache ALL=(dovecot) NOPASSWD: /usr/local/libexec/postfixadmin/postfixadmin-mailbox-postpassword.sh
-```
+## Credits
 
-Only add rules for hooks that are actually configured. If the optional Rspamd
-hooks are installed, their rules extend this base policy. The composite Rspamd
-domain-deletion hook replaces the direct domain-deletion rule; unrelated
-mailbox and Dovecot rules remain in effect. See
-`DOCUMENTS/RSPAMD-DKIM-HOOKS.md` for the complete mapping.
-
-The scripts validate the argument contracts documented in `pfa-config/config.inc.php`.
-Deletion is idempotent: an already absent Maildir is reported as a successful
-no-op so an interrupted hook can be retried safely.
-
-`postfixadmin-mailbox-postpassword.sh` is an example for Dovecot mail-crypt. It
-requires Dovecot 2.3.19 or newer. Its default private-password setting name is
-for Dovecot 2.3; follow the comment in the script when using Dovecot 2.4.
-
-## Optional Rspamd DKIM hooks
-
-- [postfixadmin-rspamd-dkim-postcreation.sh](HOOKS/postfixadmin-rspamd-dkim-postcreation.sh)
-- [postfixadmin-rspamd-dkim-postdeletion.sh](HOOKS/postfixadmin-rspamd-dkim-postdeletion.sh)
-- [postfixadmin-domain-postdeletion-with-rspamd.sh](HOOKS/postfixadmin-domain-postdeletion-with-rspamd.sh)
-
-These examples keep Rspamd DKIM key management separate from the generic
-Maildir hooks and run each operation as its owning service account. See
-`DOCUMENTS/RSPAMD-DKIM-HOOKS.md` for installation, `pfa-config/config.local.php`, sudoers
-and recovery guidance.
-
-
-## Removed quota_usage.pl example
-
-The legacy `quota_usage.pl` example has been removed. It scanned a fixed
-`/home/vmail/domain/user` layout with `du`; its database mode still required
-an obsolete `mailbox.quota_usage` column and wrote a value displayed as MB
-into `quota2.bytes`. Its SQL upsert was MySQL-specific despite advertising
-PostgreSQL support.
-
-If a local cron job or script invokes this example, review that integration
-before upgrading. Removal does not delete locally added database columns or
-change the application's quota display. For Dovecot-backed quota reporting,
-see [the Dovecot configuration guide](../DOCUMENTS/DOVECOT.txt) and the
-[Dovecot 2.4 example](../DOCUMENTS/examples/dovecot-2.4-local.conf).
-
-A future replacement should use the mail server's configured quota backend
-as its source of usage, preserve byte and message units, and support the
-installation's mailbox paths and configured table names. Any optional SQL
-writer should use parameterized, engine-appropriate queries and define safe
-failure and concurrency behavior alongside the mail server's quota updates.
-It should be tested against the supported backends before being distributed;
-no replacement utility is included with this removal.
-
-## Cyrus Quota Usage
-
-See https://github.com/o-m-d/cyrus-quotausage-to-pfa
-
-## Optional strict MX policy service
-
-[postfix-strict-mx-policy](https://github.com/TrapoSAMA/postfix-strict-mx-policy)
-is a standalone Postfix policy service that rejects recipient domains without
-an explicit MX record. This is intentionally stricter than standard SMTP
-implicit-MX delivery; see the project documentation before enabling it.
+Original utilities by Jared Bell (`cleanupdirs`), Stephen Fulton
+(`pfa_maildir_cleanup`), Petr Znojemsky (`mailbox_remover`), George Vieira
+(`virtualmaildel`), Joshua Preston (`mkeveryone`), Simone Piccardi (CSV import)
+and David Goodwin (shadow import). The Maildir hook examples come from
+Troels Arvin.
