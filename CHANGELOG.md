@@ -6,6 +6,7 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ### Changed
 
+- Document contributions, frontend license notices, and migration from PostfixAdmin master and 4.0.
 - Replace the standalone Bootstrap assets and Bootstrap Icons with Tabler and Tabler Icons.
 
 ### Removed

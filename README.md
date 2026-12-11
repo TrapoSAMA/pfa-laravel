@@ -8,68 +8,20 @@ This application ports PostfixAdmin to Laravel and uses the existing PostfixAdmi
 
 ![PFA Laravel administration dashboard](DOCUMENTS/screenshots/admin-welcome.png)
 
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
-
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
-
-## Laravel framework reference
-
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
-
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
-
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
-
-## Learning Laravel
-
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
-
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
-
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
-
-## Agentic Development
-
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
-
-```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
-```
-
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
-
 ## Contributing
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
-
-## Code of Conduct
-
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
-
-## Security Vulnerabilities
-
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+Use the [contribution guide](CONTRIBUTING.md) to report bugs, propose changes,
+or contribute translations.
 
 ## License
 
-PFA Laravel includes code derived from PostfixAdmin and components with their
-own licenses. See [Licensing and third-party notices](LICENSE.md) for the
-inherited GPL notices, third-party licenses, and release requirements.
+PFA Laravel is derived from PostfixAdmin. The
+[licensing and third-party notices](LICENSE.md) describe the applicable
+component licenses and the open compatibility question for combined releases.
 
-## Postfix Admin local demo
+## Install or migrate
+
+See [migration from PostfixAdmin master or 4.0](INSTALL.md#work-with-an-existing-postfixadmin-database) for the required schema revision before switching installations.
 
 Set `PFA_CONFIGURED=true` and set `APP_URL` to the canonical URL of this Laravel app. Recovery links use that URL.
 
@@ -77,12 +29,12 @@ Laravel uses the Postfix Admin connection and schema through its existing handle
 
 The /xmlrpc.php endpoint honors the PFA xmlrpc_enabled setting. Send POST requests with Content-Type text/xml or application/xml and retain Laravel's session cookie after calling login.login. Existing clients must authenticate again when switching to Laravel. Accounts that require TOTP cannot authenticate through XML-RPC.
 
-## Postfix Admin styles
+## Frontend assets
 
-The release ZIP includes prebuilt assets in `public/build/`, including
-Bootstrap 5.3.8, Bootstrap Icons 1.13.1, and the styles from
-`resources/css/postfixadmin.css`. For a source checkout, see the
-[installation guide](INSTALL.md#install-from-source).
+The application uses Tabler 1.4.0 and Tabler Icons 3.34.1 from
+`public/assets/tabler/`. The application CSS and JavaScript are compiled into
+`public/build/` for release ZIPs. See the
+[installation guide](INSTALL.md#install-from-source) for source checkouts.
 
 ## Postfix Admin scripts
 
@@ -95,7 +47,7 @@ Run the scripts with the demo's PHP runtime from the Laravel checkout.
 
 ## Postfix Admin translations
 
-The catalogs in lang/ come from the configured local master tree at 5cc29721 plus its installed broadcast changes. They retain the PFA .lang format and rely on the existing configuration and language hooks. Laravel loads English first, overlays the requested catalog, applies the configured hook, and gives the result to Blade and the PFA handlers.
+The catalogs in `lang/` derive from PostfixAdmin master at `5cc29721` plus the broadcast changes. They retain the PFA .lang format and rely on the existing configuration and language hooks. Laravel loads English first, overlays the requested catalog, applies the configured hook, and gives the result to Blade and the PFA handlers.
 
 ## Postfix Admin model migration
 

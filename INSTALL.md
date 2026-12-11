@@ -201,19 +201,36 @@ database changes separately according to the schema and backup plan.
 
 ## Work with an existing PostfixAdmin database
 
-Schema revision 1859 decodes HTML entities once in existing app-password and
-TOTP-exception descriptions. It is skipped if the shared database already
-records that revision. MySQL and MariaDB require transactional tables for this
-step.
+PFA Laravel reuses the existing PostfixAdmin database. It can replace the
+PostfixAdmin web application after the database and integrations are checked.
+Install PFA Laravel in a separate directory and point it at a backup or clone
+first. Copy the applicable database, table-prefix and hook settings to
+`pfa-config/config.local.php`.
 
-The application reuses the PostfixAdmin schema. Back up the database before
-upgrading it and verify that all consumers of a shared database support the
-target schema. Review the setup screen at /setup.php before starting a
-PostfixAdmin schema upgrade. The setup flow uses the configured setup password.
-The PHP CLI upgrade worker can be run as php scripts/pfa-upgrade.php from the
-project root for an explicitly planned schema update. Use this worker or the
-web setup flow for the PostfixAdmin tables. Laravel's default migrations and
-Composer setup shortcut serve a different schema.
+PFA Laravel 4.1.0-rc.1 and the current branch target schema revision **1860**.
+Open `/setup.php` to read the installed revision. The upgrade starts only when
+you submit **Update schema** with the setup password or run the CLI worker.
+
+| Starting database | Required action |
+| --- | --- |
+| PostfixAdmin [master at `ac6a4db`](https://github.com/postfixadmin/postfixadmin/blob/ac6a4db22fe770dfe06678a527881b6d7a6d399d/public/upgrade.php), revision 1859 | Apply revision 1860. It adds `fetchmail.validation_state`. |
+| PostfixAdmin [4.0 branch at `99784a9`](https://github.com/postfixadmin/postfixadmin/blob/99784a9b0d7ddb5e19a415dfa75b79a3c8c0ac80/public/upgrade.php), revision 1852 or earlier | Upgrade directly with PFA Laravel. The worker applies the pending revisions through 1860 for the configured database engine. |
+| Database already upgraded to 1860 | Skip the schema upgrade. |
+
+Revision 1859 decodes HTML entities once in existing app-password and
+TOTP-exception descriptions. It is skipped when the database already records
+that revision. On MySQL and MariaDB it requires transactional tables.
+
+Back up the database before upgrading it. Run schema maintenance from one
+installation at a time and verify that other consumers support the upgraded
+schema before sharing it. Test the login, mailbox list, and enabled integrations
+on the clone before switching the web URL. Reverting the application files does
+not undo database changes. Restore the database backup if a database rollback
+is required.
+
+For an explicitly planned CLI upgrade, run `php scripts/pfa-upgrade.php` from
+the project root. The setup screen and CLI worker use the bundled PostfixAdmin
+schema revisions.
 
 ## Integrations and maintenance
 
