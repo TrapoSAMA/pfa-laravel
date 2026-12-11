@@ -26,14 +26,14 @@ Distribute the following notices with the current frontend assets.
 
 | Component | Version | License notice |
 | --- | --- | --- |
-| Tabler | 1.4.0 | [MIT](public/assets/tabler/LICENSE) |
+| Tabler | 1.8.2 | [MIT](public/assets/tabler/LICENSE) |
 | Tabler Icons | 3.34.1 | [MIT](public/assets/tabler/LICENSE.icons) |
-| Bootstrap, incorporated in the Tabler bundle | 5.3.7 | [MIT](licenses/bootstrap/5.3.7-LICENSE) |
 | Popper, incorporated in the Tabler JavaScript | 2.11.8 | [MIT](licenses/popper/LICENSE.md) |
 
-The [standalone Bootstrap notice](licenses/bootstrap/LICENSE) and the
-[Bootstrap Icons notice](licenses/bootstrap-icons/LICENSE) are retained for
-earlier releases.
+The [standalone Bootstrap notice](licenses/bootstrap/LICENSE),
+[Bootstrap 5.3.7 notice](licenses/bootstrap/5.3.7-LICENSE) for Tabler 1.4.0,
+and [Bootstrap Icons notice](licenses/bootstrap-icons/LICENSE) are retained
+for earlier builds.
 
 ## Release ZIPs and Composer dependencies
 

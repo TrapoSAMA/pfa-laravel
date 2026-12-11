@@ -9,7 +9,7 @@
     <title>Postfix Admin</title>
     <link rel="icon" href="{{ asset('images/favicon.ico') }}">
     @include('postfixadmin.theme-styles')
-    <script src="{{ asset('assets/tabler/tabler.min.js') }}" defer></script>
+    <script src="{{ asset('assets/tabler/tabler.min.js') }}?v=1.8.2" defer></script>
     @if ($modernNavigation)
         <link rel="stylesheet" href="{{ asset('css/modern-navigation.css') }}?v=5">
     @endif

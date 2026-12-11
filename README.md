@@ -31,7 +31,7 @@ The /xmlrpc.php endpoint honors the PFA xmlrpc_enabled setting. Send POST reques
 
 ## Frontend assets
 
-The application uses Tabler 1.4.0 and Tabler Icons 3.34.1 from
+The application uses Tabler 1.8.2 and Tabler Icons 3.34.1 from
 `public/assets/tabler/`. The application CSS and JavaScript are compiled into
 `public/build/` for release ZIPs. See the
 [installation guide](INSTALL.md#install-from-source) for source checkouts.
