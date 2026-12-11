@@ -8,6 +8,7 @@
   display: flex;
   align-items: flex-start;
   gap: .75rem;
+  font-size: 1.0625rem;
   min-block-size: 100%;
   padding: .875rem;
   border: var(--tblr-border-width) solid var(--tblr-border-color);
@@ -22,4 +23,8 @@
   border-color: var(--tblr-primary);
   background: var(--tblr-tertiary-bg);
   color: var(--tblr-body-color);
+}
+
+.pfa-dashboard-description {
+  font-size: 1rem;
 }

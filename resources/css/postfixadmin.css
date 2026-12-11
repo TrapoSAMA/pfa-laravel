@@ -1,3 +1,25 @@
+/* Keep the main text and standard controls at the original 16 px scale. */
+:root {
+  --tblr-body-font-size: 1rem;
+}
+
+.form-control:not(.form-control-sm, .form-control-lg),
+.form-select:not(.form-select-sm, .form-select-lg) {
+  font-size: 1rem;
+}
+
+.btn:not(.btn-sm, .btn-lg) {
+  --tblr-btn-font-size: 1rem;
+}
+
+.dropdown-menu {
+  --tblr-dropdown-font-size: 1rem;
+}
+
+.table thead th {
+  font-size: .875rem;
+}
+
 /* Sticky footer styles
 -------------------------------------------------- */
 html {

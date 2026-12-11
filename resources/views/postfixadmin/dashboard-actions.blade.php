@@ -1,6 +1,6 @@
 @if (\App\Support\Pfa\Config::bool('modern_ui'))
     @push('styles')
-        <link rel="stylesheet" href="{{ asset('css/modern-dashboard.css') }}?v=2">
+        <link rel="stylesheet" href="{{ asset('css/modern-dashboard.css') }}?v=3">
     @endpush
     <ul class="pfa-dashboard-grid list-unstyled mb-0">
         @foreach ([...$actions, [null, 'pMenu_logout', $logoutDescription ?? null]] as [$target, $title, $description])
@@ -16,7 +16,7 @@
                     <span>
                         <span class="d-block fw-semibold">{{ $labels[$title] }}</span>
                         @if ($description !== null)
-                            <span class="d-block small text-body-secondary">{{ $labels[$description] }}</span>
+                            <span class="pfa-dashboard-description d-block text-body-secondary">{{ $labels[$description] }}</span>
                         @endif
                     </span>
                 @if ($target !== null)

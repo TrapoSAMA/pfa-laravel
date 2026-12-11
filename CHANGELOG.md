@@ -14,6 +14,7 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ### Fixed
 
+- Restore the 16 px base text size and improve the readability of the dashboard tiles.
 - Align alphabetic pagination to the right in the domain and mailbox lists and give it a subtle background.
 
 ## 4.1.0-rc.1 (2026-12-10)
