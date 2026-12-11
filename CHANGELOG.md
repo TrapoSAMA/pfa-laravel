@@ -4,7 +4,7 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ## Unreleased
 
-## 0.1.0-rc.1 (2026-12-10)
+## 4.1.0-rc.1 (2026-12-10)
 
 ### Changed
 
