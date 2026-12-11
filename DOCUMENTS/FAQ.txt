@@ -6,7 +6,7 @@ Frequently Asked Questions:
  - PostfixAdmin is only a web interface for storing configuration settings. 
    It does not (by default!) have the ability to create mail folders on disk. 
    In a normal setup, sending the 'Welcome' email accomplishes this task - 
-   as Courier/Cyrus/etc do it (and have permission to do so)
+   when the mail server creates the mailbox on delivery.
 
 
 2) I've deleted the mailbox from PostfixAdmin, yet it still exists on disk? Why?

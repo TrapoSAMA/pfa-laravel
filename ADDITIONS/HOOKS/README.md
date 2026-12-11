@@ -6,9 +6,9 @@ the local PostfixAdmin configuration. An empty command disables the hook.
 
 | Configuration option | Bundled examples |
 | --- | --- |
-| mailbox_postcreation_script | [Maildir](postfixadmin-mailbox-postcreation.sh), [Cyrus](cyrus/cyrus-mailbox-postcreation.pl) |
-| mailbox_postedit_script | [Cyrus](cyrus/cyrus-mailbox-postedit.pl) |
-| mailbox_postdeletion_script | [Maildir](postfixadmin-mailbox-postdeletion.sh), [Cyrus](cyrus/cyrus-mailbox-postdelete.pl) |
+| mailbox_postcreation_script | [Maildir](postfixadmin-mailbox-postcreation.sh) |
+| mailbox_postedit_script | Installation-specific command |
+| mailbox_postdeletion_script | [Maildir](postfixadmin-mailbox-postdeletion.sh) |
 | mailbox_postpassword_script | [Dovecot mail-crypt](postfixadmin-mailbox-postpassword.sh) |
 | domain_postcreation_script | [Rspamd DKIM](postfixadmin-rspamd-dkim-postcreation.sh) |
 | domain_postedit_script | Installation-specific command |

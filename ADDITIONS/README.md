@@ -104,7 +104,7 @@ recipients in other domains.
 ## Hooks and mail server integrations
 
 - **Mailbox and domain hooks.** Find the configuration options and examples
-  for Maildir, Cyrus, Dovecot mail-crypt, Sieve and Roundcube in the
+  for Maildir, Dovecot mail-crypt, Sieve and Roundcube in the
   [hook directory](HOOKS/README.md).
 - **Permissions.** Set `basedir` and `trashbase` for Maildir hooks and run them
   as the Maildir owner. For each hook called via sudo, grant only the exact
@@ -114,9 +114,8 @@ recipients in other domains.
   examples in the [Rspamd DKIM guide](../DOCUMENTS/RSPAMD-DKIM-HOOKS.md).
 - **Quota reporting.** The legacy `quota_usage.pl` utility has been removed.
   Check scheduled jobs that still call it. See the
-  [Dovecot guide](../DOCUMENTS/DOVECOT.txt), the
-  [Dovecot 2.4 example](../DOCUMENTS/examples/dovecot-2.4-local.conf) or
-  [Cyrus quota reporting](https://github.com/o-m-d/cyrus-quotausage-to-pfa).
+  [Dovecot guide](../DOCUMENTS/DOVECOT.txt) and the
+  [Dovecot 2.4 example](../DOCUMENTS/examples/dovecot-2.4-local.conf).
 - **Strict MX policy.** The standalone
   [postfix-strict-mx-policy](https://github.com/TrapoSAMA/postfix-strict-mx-policy)
   rejects recipient domains without an explicit MX record.

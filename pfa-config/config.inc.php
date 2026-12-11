@@ -700,7 +700,6 @@ $CONF['mailbox_postcreation_script'] = '';
 // Optional: See NOTE above.
 // Script to run after alteration of mailboxes.
 // Parameters: (1) username (2) domain (3) maildir (4) quota
-// Bundled example for Cyrus: ADDITIONS/HOOKS/cyrus/cyrus-mailbox-postedit.pl.
 $CONF['mailbox_postedit_script'] = '';
 
 // Optional: See NOTE above.
