@@ -4,6 +4,15 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ## Unreleased
 
+## 4.1.0-rc.2 (2026-12-12)
+
+### Security
+
+- Update Composer dependencies with security advisories and verify the pinned Composer download before installation.
+- Bind XML-RPC password checks to the authenticated mailbox, limit failed attempts, and apply the password policy to XML-RPC password changes.
+- Require an explicit Fetchmail host and port allowlist for validation and polling. Configure it before upgrading an active runner. Arbitrary Fetchmail options and delivery commands are rejected by the runner.
+- Support authenticated encryption for Fetchmail credentials with a shared key file. Re-save existing credentials after all consumers support the encrypted format.
+
 ## 4.1.0-rc.1 (2026-12-10)
 
 ### Changed

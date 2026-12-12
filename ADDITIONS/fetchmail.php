@@ -33,6 +33,8 @@ const DEFAULTS = [
     'dovecot_deliver' => '/usr/lib/dovecot/deliver',
     'fetchmail_binary' => '/usr/bin/fetchmail',
     'postfixadmin_root' => '',
+    'allowed_endpoints' => '',
+    'password_key_file' => '',
 ];
 
 function arguments(array $argv): array
@@ -167,6 +169,8 @@ function postfixAdminDatabase(string $root): array
     $settings = [
         'db_type' => $type,
         'fetchmail_binary' => (string) ($configuration['fetchmail_binary'] ?? DEFAULTS['fetchmail_binary']),
+        'allowed_endpoints' => (string) ($configuration['fetchmail_allowed_endpoints'] ?? ''),
+        'password_key_file' => (string) ($configuration['fetchmail_password_key_file'] ?? ''),
         'require_validation' => validationRequired($configuration['fetchmail_validation_enabled'] ?? false) ? 'YES' : 'NO',
         'db_table' => (string) ($configuration['database_prefix'] ?? '') . (string) ($mapping['fetchmail'] ?? 'fetchmail'),
     ];
@@ -272,6 +276,9 @@ function validationRequired(mixed $value): bool
 function validateConfig(array $settings): void
 {
     validationRequired($settings['require_validation']);
+    if ($settings['password_key_file'] !== '') {
+        passwordKey($settings['password_key_file']);
+    }
     if (!in_array($settings['db_type'], ['Pg', 'mysql', 'SQLite'], true)) {
         throw new RuntimeException('db_type must be Pg, mysql or SQLite');
     }
@@ -489,6 +496,62 @@ function enabled(mixed $value): bool
     return in_array($value, [true, 1, '1', 't', 'true'], true);
 }
 
+function destinationAllowed(array $rule, string $allowedEndpoints): bool
+{
+    $server = strtolower((string) ($rule['src_server'] ?? ''));
+    $port = (string) ($rule['src_port'] ?? '');
+    if (!preg_match('/\A[a-z0-9-]+(?:\.[a-z0-9-]+)+\z/', $server) || !validPort($port)) {
+        return false;
+    }
+
+    return in_array($server . ':' . (int) $port, array_map('trim', explode(',', strtolower($allowedEndpoints))), true);
+}
+
+function passwordKey(string $path): string
+{
+    if (!extension_loaded('sodium')) {
+        throw new RuntimeException('Fetchmail password encryption requires PHP sodium');
+    }
+    $key = str_starts_with($path, '/') && is_file($path) ? @file_get_contents($path, length: 33) : false;
+    if (!is_string($key) || strlen($key) !== SODIUM_CRYPTO_SECRETBOX_KEYBYTES) {
+        throw new RuntimeException('Fetchmail requires a readable 32-byte password key file');
+    }
+
+    return $key;
+}
+
+function encodePassword(string $password, string $keyFile): string
+{
+    $key = passwordKey($keyFile);
+    $nonce = random_bytes(SODIUM_CRYPTO_SECRETBOX_NONCEBYTES);
+    $encoded = 'enc:v1:' . base64_encode($nonce . sodium_crypto_secretbox($password, $nonce, $key));
+    if (strlen($encoded) > 255) {
+        throw new RuntimeException('Encrypted Fetchmail password exceeds the database field limit');
+    }
+
+    return $encoded;
+}
+
+function decodePassword(string $stored, string $keyFile): string
+{
+    if (!str_starts_with($stored, 'enc:v1:')) {
+        $password = base64_decode($stored, true);
+    } else {
+        $key = passwordKey($keyFile);
+        $payload = base64_decode(substr($stored, 7), true);
+        if ($payload === false || strlen($payload) < SODIUM_CRYPTO_SECRETBOX_NONCEBYTES + SODIUM_CRYPTO_SECRETBOX_MACBYTES) {
+            throw new RuntimeException('Invalid encrypted Fetchmail password');
+        }
+        $nonce = substr($payload, 0, SODIUM_CRYPTO_SECRETBOX_NONCEBYTES);
+        $password = sodium_crypto_secretbox_open(substr($payload, SODIUM_CRYPTO_SECRETBOX_NONCEBYTES), $nonce, $key);
+    }
+    if ($password === false) {
+        throw new RuntimeException('Cannot decode Fetchmail password');
+    }
+
+    return $password;
+}
+
 function fetchmailConfig(array $rule, array $settings, string $password): string
 {
     $protocol = strtoupper((string) $rule['protocol']);
@@ -597,7 +660,11 @@ function run(array $settings): int
                     }
                     $rule = $current;
                 }
-                $password = base64_decode((string) $rule['src_password']);
+                if (!destinationAllowed($rule, $settings['allowed_endpoints']) || !empty($rule['extra_options'])
+                    || !in_array($rule['mda'], [null, '', 'dovecot'], true)) {
+                    throw new RuntimeException('Fetchmail destination or execution options are not authorized');
+                }
+                $password = decodePassword((string) $rule['src_password'], $settings['password_key_file']);
                 [$output, $status] = runFetchmail($settings, fetchmailConfig($rule, $settings, $password));
                 if (!in_array($status, [0, 1], true)) {
                     $output .= ($output === '' ? '' : "\n") . "Fetchmail exit status $status";
@@ -733,19 +800,25 @@ function classifyValidationFailure(int $code, string $diagnostic): string
     return $code >= 0 && $code <= 255 ? $cause . ':' . $code : $cause;
 }
 
-function checkConnection(array $rule, string $binary = '/usr/bin/fetchmail'): string
+function checkConnection(array $rule, string $binary, string $allowedEndpoints, string $keyFile): string
 {
-    if (!in_array(strtoupper((string) $rule['protocol']), ['IMAP', 'POP3'], true)
+    if (!destinationAllowed($rule, $allowedEndpoints)
+        || !in_array(strtoupper((string) $rule['protocol']), ['IMAP', 'POP3'], true)
         || !in_array(strtolower((string) ($rule['src_auth'] ?? '')), ['', 'password', 'any'], true)
         || !empty($rule['extra_options'])
+        || !in_array($rule['mda'] ?? null, [null, '', 'dovecot'], true)
         || (strtoupper((string) $rule['protocol']) === 'POP3' && !empty($rule['src_folder']))) {
         return 'unsupported';
     }
     if (!hasFetchmailBinary($binary) || !function_exists('proc_open')) {
         return 'error';
     }
-    $password = base64_decode((string) $rule['src_password'], true);
-    if ($password === false || $password === '') {
+    try {
+        $password = decodePassword((string) $rule['src_password'], $keyFile);
+    } catch (RuntimeException) {
+        return 'error';
+    }
+    if ($password === '') {
         return 'auth';
     }
     $directory = sys_get_temp_dir() . '/pfa-fetch-check-' . bin2hex(random_bytes(16));

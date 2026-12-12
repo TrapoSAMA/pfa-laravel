@@ -46,6 +46,28 @@ installation uses a different physical table name. The server database account
 needs SELECT and UPDATE on that table. Review `run_dir`, `fetchmail_binary` and
 `dovecot_deliver` for local paths.
 
+### Destination policy and credential encryption
+
+Set `fetchmail_allowed_endpoints` in the shared PostfixAdmin configuration, or
+`allowed_endpoints` in a standalone runner INI. Supply a comma-separated list
+of approved DNS names and explicit ports, for example
+`imap.example.org:993,pop.example.org:995`. Set the source port explicitly on
+each rule. An empty allowlist blocks validation and polling. The policy trusts
+the DNS for approved names. Use an outbound firewall for both the PHP web
+service and the polling process to enforce your network boundary at connection
+time. The runner accepts its built-in Dovecot delivery mode and rejects custom
+MDA commands and raw Fetchmail options.
+
+For authenticated credential encryption, generate a 32-byte binary key
+outside the web root and database backup path. Install PHP sodium and restrict
+key-file reads to the web and polling service accounts. Set
+`fetchmail_password_key_file` in the shared configuration and
+`password_key_file` in a standalone runner INI. Upgrade all consumers of the
+shared Fetchmail table before enabling encryption. Legacy credentials remain
+readable and are encrypted when re-entered and saved. Archive the key
+separately from database backups. The 255-character database field supports
+up to 146 bytes of password data with encryption enabled.
+
 Run `php ADDITIONS/fetchmail.php --check-config --config PATH` as the service
 account. It checks configuration, the Fetchmail executable, the PDO connection
 and the rule-selection query without polling a mailbox or updating a rule.

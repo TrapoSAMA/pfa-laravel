@@ -51,9 +51,7 @@ final class Fetchmail extends AutoNumberedAccount
         $src_protocol_options = ['POP3', 'IMAP', 'POP2', 'ETRN', 'AUTO'];
 
         $extra = Config::intbool('fetchmail_extra_options');
-        if (self::validationEnabled()) {
-            require_once base_path('ADDITIONS/fetchmail.php');
-        }
+        require_once base_path('ADDITIONS/fetchmail.php');
 
         $fields = [
             'id' => AccountField::define(0, 0, 1, 'num', '', '', '', [], 0, 1),
@@ -124,6 +122,14 @@ final class Fetchmail extends AutoNumberedAccount
                 $errors[$field] = Config::lang($error);
             }
         }
+        $keyFile = Config::read_string('fetchmail_password_key_file');
+        if (!isset($errors['src_password']) && isset($values['src_password']) && $keyFile !== '') {
+            try {
+                $values['src_password'] = \PostfixAdmin\Fetchmail\encodePassword(base64_decode($values['src_password'], true), $keyFile);
+            } catch (\RuntimeException) {
+                $errors['src_password'] = Config::lang_f('invalid_value_given', 'src_password');
+            }
+        }
         if (isset($values['poll_time']) && is_numeric($values['poll_time']) && $values['poll_time'] < 1) {
             $errors['poll_time'] = Config::lang_f('must_be_numeric_bigger_than_null', 'poll_time');
         }
@@ -166,7 +172,12 @@ final class Fetchmail extends AutoNumberedAccount
         if ($row === null) {
             return null;
         }
-        $status = \PostfixAdmin\Fetchmail\checkConnection((array) $row, Config::read_string('fetchmail_binary'));
+        $status = \PostfixAdmin\Fetchmail\checkConnection(
+            (array) $row,
+            Config::read_string('fetchmail_binary'),
+            Config::read_string('fetchmail_allowed_endpoints'),
+            Config::read_string('fetchmail_password_key_file'),
+        );
         $values = [
             'validation_state' => $status . ':' . bin2hex(random_bytes(16)),
             'active' => $status === 'ok',

@@ -42,6 +42,7 @@ final class FetchmailTest extends TestCase
             'database_tables' => ['fetchmail' => 'fetch_rules'],
             'fetchmail' => 'YES',
             'fetchmail_extra_options' => 'NO',
+            'fetchmail_allowed_endpoints' => 'pop.example.test:995',
             'fetchmail_struct_hook' => '',
             'emailcheck_resolve_domain' => false,
             'logging' => true,
@@ -258,6 +259,29 @@ final class FetchmailTest extends TestCase
         self::assertStringStartsWith('pending:', $edited['validation_state']);
         self::assertSame(0, (int) $edited['active']);
         self::assertSame(self::SECRET, base64_decode($edited['src_password'], true));
+    }
+
+    public function test_fetchmail_enforces_destination_policy_and_encrypts_credentials(): void
+    {
+        global $CONF;
+        $keyFile = tempnam(sys_get_temp_dir(), 'pfa-fetchmail-key-');
+        self::assertIsString($keyFile);
+        try {
+            file_put_contents($keyFile, random_bytes(32));
+            $CONF['fetchmail_password_key_file'] = $keyFile;
+            \App\Support\Pfa\Config::write('fetchmail_password_key_file', $keyFile);
+            $job = new Fetchmail(1);
+            self::assertTrue($job->create('', $this->formValues())['saved']);
+            $row = db_query_one('SELECT * FROM test_fetch_rules');
+            self::assertStringStartsWith('enc:v1:', $row['src_password']);
+            self::assertSame(self::SECRET, \PostfixAdmin\Fetchmail\decodePassword($row['src_password'], $keyFile));
+            self::assertSame(self::SECRET, \PostfixAdmin\Fetchmail\decodePassword(base64_encode(self::SECRET), $keyFile));
+            self::assertTrue(\PostfixAdmin\Fetchmail\destinationAllowed($row, 'pop.example.test:995'));
+            self::assertFalse(\PostfixAdmin\Fetchmail\destinationAllowed($row, 'pop.example.test:110'));
+            self::assertSame('unsupported', \PostfixAdmin\Fetchmail\checkConnection($row, '/unused', '', $keyFile));
+        } finally {
+            unlink($keyFile);
+        }
     }
 
     /** @return array<string, string> */

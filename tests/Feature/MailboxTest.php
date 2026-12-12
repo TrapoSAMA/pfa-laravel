@@ -108,6 +108,27 @@ final class MailboxTest extends TestCase
         parent::tearDown();
     }
 
+    public function test_xmlrpc_password_operations_share_scope_policy_and_attempt_limits(): void
+    {
+        global $CONF;
+        $CONF['min_password_length'] = 12;
+        $original = 'Original fixture password';
+        $replacement = 'Replacement fixture password 42';
+        $proxy = new \App\Support\XmlRpc\UserProxy(self::OWNER, '192.0.2.1');
+
+        self::assertTrue($proxy->login(self::OWNER, $original));
+        self::assertFalse($proxy->login(self::OTHER, $original));
+        self::assertFalse($proxy->changePassword($original, 'short'));
+        self::assertTrue(app(PostfixAdmin::class)->asActor(
+            self::OWNER, ['user'], fn (): bool => $proxy->changePassword($original, $replacement),
+        ));
+        self::assertTrue($proxy->login(self::OWNER, $replacement));
+
+        \Illuminate\Support\Facades\RateLimiter::increment('pfa-xmlrpc-password-origin:192.0.2.1', 60, 10);
+        self::assertFalse($proxy->login(self::OWNER, $replacement));
+        self::assertFalse($proxy->changePassword($replacement, $original));
+    }
+
     public function test_mailbox_and_alias_writes_roll_back_together_and_keep_limits(): void
     {
         global $CONF;

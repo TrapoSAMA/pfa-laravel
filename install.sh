@@ -37,7 +37,7 @@ unreadable=$(find app config routes resources/views public -type f ! -readable -
 [[ -z "$unreadable" ]] || fail "Application file is unreadable: $unreadable"
 
 download_composer() (
-    composer_url=https://getcomposer.org/download/latest-stable/composer.phar
+    composer_url=https://getcomposer.org/download/2.11.2/composer.phar
     temporary_phar=$(mktemp ./composer.phar.XXXXXX)
     trap 'rm -f -- "$temporary_phar"' EXIT
 
@@ -52,7 +52,9 @@ download_composer() (
         fail 'Install Composer, provide composer.phar, or install curl or wget.'
     fi
 
-    "$php_bin" "$temporary_phar" --version >/dev/null || fail 'Could not run the downloaded Composer PHAR.'
+    "$php_bin" -r 'exit(hash_file("sha256", $argv[1]) === $argv[2] ? 0 : 1);' "$temporary_phar" \
+        dd158c0afd41d15fac89e1b4e47b5d42911fe316c3687cd5edac98319b25d028 ||
+        fail 'The downloaded Composer PHAR does not match the pinned SHA-256 digest.'
     mv -f -- "$temporary_phar" ./composer.phar
 )
 

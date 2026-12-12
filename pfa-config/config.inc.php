@@ -550,13 +550,16 @@ $CONF['logging'] = 'YES';
 // If you don't want fetchmail tab set this to 'NO';
 $CONF['fetchmail'] = 'YES';
 
-// fetchmail_extra_options allows users to specify any fetchmail options and any MDA
-// (it will even accept 'rm -rf /' as MDA!)
-// This should be set to NO, except if you *really* trust *all* your users.
+// Exposes legacy advanced fields. The bundled runner rejects raw options and
+// custom delivery commands. Keep disabled for untrusted administrators.
 $CONF['fetchmail_extra_options'] = 'NO';
 // Enable the built-in connection check in the administration list.
 $CONF['fetchmail_validation_enabled'] = 'NO';
 $CONF['fetchmail_binary'] = '/usr/bin/fetchmail';
+// Comma-separated trusted host:port destinations for validation and polling.
+$CONF['fetchmail_allowed_endpoints'] = '';
+// Absolute path to the shared binary password key outside the web root.
+$CONF['fetchmail_password_key_file'] = '';
 
 // Header
 $CONF['show_header_text'] = 'NO';
@@ -836,7 +839,7 @@ $CONF['site_url'] = null;
 $CONF['modern_ui'] = false;
 
 // Keep the packaged version for release notes before applying local overrides.
-$CONF['version'] = '4.1.0-rc.1';
+$CONF['version'] = '4.1.0-rc.2';
 config(['postfixadmin.package_version' => $CONF['version']]);
 
 // The smtp_active_flag when set to YES enables editing of the smtp_active 

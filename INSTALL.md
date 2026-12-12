@@ -46,7 +46,8 @@ runuser -u apache -- bash ./install.sh
 
 The installer runs Composer with `--no-dev` by default. It uses Composer from
 `PATH`, then a local `composer.phar`. If neither exists, it downloads the
-stable Composer PHAR into the application directory using curl or wget.
+pinned Composer PHAR into the application directory using curl or wget and
+verifies its SHA-256 digest before use.
 That fallback needs HTTPS access to getcomposer.org and write access to the
 application directory. Use `PFA_PHP_BIN` to select the PHP executable for
 the checks, Artisan, and the PHAR.
@@ -207,7 +208,7 @@ Install PFA Laravel in a separate directory and point it at a backup or clone
 first. Copy the applicable database, table-prefix and hook settings to
 `pfa-config/config.local.php`.
 
-PFA Laravel 4.1.0-rc.1 and the current branch target schema revision **1860**.
+PFA Laravel 4.1.0-rc.2 and the current branch target schema revision **1860**.
 Open `/setup.php` to read the installed revision. The upgrade starts only when
 you submit **Update schema** with the setup password or run the CLI worker.
 

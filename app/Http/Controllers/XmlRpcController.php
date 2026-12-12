@@ -56,7 +56,7 @@ final class XmlRpcController
             $server->setClass(new LoginProxy($session, (string) $request->ip()), 'login');
             $result = $server->handle($rpcRequest);
         } else {
-            $server->setClass(new UserProxy($username), 'user');
+            $server->setClass(new UserProxy($username, (string) $request->ip()), 'user');
             $server->setClass(new VacationProxy($username, $vacation), 'vacation');
             $server->setClass(new AliasProxy($username), 'alias');
             $result = $backend->asActor($username, ['user'], fn () => $server->handle($rpcRequest));

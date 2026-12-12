@@ -126,12 +126,17 @@ class Login
      * @return boolean true on success; false on failure
      * @throws \Exception if invalid user, or db update fails.
      */
-    public function changePassword($username, $new_password, $old_password): bool
+    public function changePassword(string $username, string $new_password, string $old_password): bool
     {
         list(/*NULL*/, $domain) = explode('@', $username);
 
         if (!$this->login($username, $old_password)) {
             throw new \Exception(Config::Lang('pPassword_password_current_text_error'));
+        }
+
+        $errors = validate_password($new_password);
+        if ($new_password === '' || $errors !== []) {
+            throw new \InvalidArgumentException((string) ($errors[0] ?? Config::lang('pPassword_password_text_error')));
         }
 
         $set = array(
