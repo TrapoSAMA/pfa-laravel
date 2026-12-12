@@ -8,7 +8,7 @@
 @endif
 
 @section('content')
-    @unless ($modernMailboxes)
+    @unless ($modernMailboxes && $tab === 'mailbox')
     <section id="overview" class="card mb-4">
         <div class="card-header">
             <div class="row align-items-center gy-2">
@@ -231,10 +231,10 @@
 
     @if ($tab === 'all' || $tab === 'mailbox')
         <section id="mailboxes" class="card overflow-hidden">
-            @if ($modernMailboxes)
+            @if ($modernMailboxes && $tab === 'mailbox')
                 @include('postfixadmin.modern-mailbox-toolbar')
             @else
-                <h2 class="card-header text-center fw-bold fs-6 mb-0">{{ $labels['pOverview_mailbox_title'] }}</h2>
+                <h2 id="mailbox-list-heading" class="card-header text-center fw-bold fs-6 mb-0">{{ $labels['pOverview_mailbox_title'] }}</h2>
             @endif
             <div class="card-body">
                 <x-postfixadmin.list-table id="mailbox_table"
@@ -347,7 +347,7 @@
                 @include('postfixadmin.list-pagination', ['pagination' => $mailPagination, 'heading' => $labels['pOverview_mailbox_title'], 'alignEnd' => true])
             </div>
             <div class="card-footer d-flex flex-wrap gap-2">
-                @if (! $modernMailboxes && ($allDomains || ($properties && ($properties['mailboxes'] == 0 || $properties['mailbox_count'] < $properties['mailboxes']))))
+                @if ((! $modernMailboxes || $tab === 'all') && ($allDomains || ($properties && ($properties['mailboxes'] == 0 || $properties['mailbox_count'] < $properties['mailboxes']))))
                     <a class="btn btn-secondary" href="{{ route('postfixadmin.admin.edit', ['table' => 'mailbox', 'domain' => $allDomains ? null : $domain]) }}">
                         <i class="ti ti-circle-plus" aria-hidden="true"></i> {{ $labels['add_mailbox'] }}
                     </a>

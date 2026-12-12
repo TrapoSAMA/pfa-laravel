@@ -6,6 +6,9 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ### Changed
 
+- Let superadmins create a source domain directly from the compact domain alias form, with a shortcut from the domain creation form.
+- Apply the modern mailbox table to the All tab when modern_ui is enabled.
+- Restore the title and add-mailbox button alignment in the modern mailbox toolbar.
 - Match mailbox action spacing to aliases and show mailbox and SMTP status in one column.
 
 ## 4.1.0-rc.2 (2026-12-12)

@@ -245,6 +245,15 @@ final class MailboxTest extends TestCase
         foreach ([false, true] as $modern) {
             $CONF['modern_ui'] = $modern;
             $response = $this->get('/list-virtual.php?domain=allowed.test&tab=mailbox')->assertOk();
+            $overview = $this->get('/list-virtual.php?domain=allowed.test&tab=all')->assertOk();
+            $overview->assertSee('id="overview"', false);
+            if ($modern) {
+                $response->assertSee('class="card-header d-block p-3"', false);
+                $overview->assertSee('aria-labelledby="mailbox-list-heading"', false);
+                $overview->assertSee('class="modern-mailbox-status"', false);
+            } else {
+                $overview->assertDontSee('class="modern-mailbox-status"', false);
+            }
             $document = new \DOMDocument;
             $document->loadHTML($response->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING | LIBXML_NONET);
             $xpath = new \DOMXPath($document);

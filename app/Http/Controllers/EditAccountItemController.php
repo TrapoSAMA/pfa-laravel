@@ -11,6 +11,7 @@ use App\Support\MailboxName;
 use App\Support\Pfa\AccountRecord;
 use App\Support\Pfa\Admin;
 use App\Support\Pfa\Alias;
+use App\Support\Pfa\Domain;
 use App\Support\Pfa\Languages;
 use App\Support\Pfa\Mailbox;
 use App\Support\PostfixAdmin;
@@ -69,7 +70,7 @@ final class EditAccountItemController
         }
 
         if ($table === 'aliasdomain') {
-            return $backend->asActor($username, $roles, fn () => $domainAlias->form($request, $id, $username, $language, $labels));
+            return $backend->asActor($username, $roles, fn () => $domainAlias->form($request, $id, $username, $language, $labels, ! empty($account['superadmin'])));
         }
 
         return $backend->asActor($username, $roles, fn () => $this->handleForm($request, $table, $id, $username, $isAdmin, $language, $labels));
@@ -210,8 +211,22 @@ final class EditAccountItemController
         $canReset = $canEdit && ! $new && $isAdmin && in_array($table, ['mailbox', 'admin'], true) && Config::bool('totp');
         $actionName = $isAdmin ? 'postfixadmin.admin.edit' : 'postfixadmin.mailbox.edit';
         $actionUrl = route($actionName, $id === '' ? ['table' => $table] : ['table' => $table, 'edit' => $id]);
+        $canSwitchToDomainAlias = $new && $isAdmin && $handler instanceof Domain
+            && authentication_has_role('global-admin') && Config::bool('alias_domain');
         if ($request->isMethod('POST')) {
             abort_unless($canEdit, 403);
+
+            if ($request->input('switch_to_domain_alias') === '1') {
+                abort_unless($canSwitchToDomainAlias, 403);
+                $source = $request->input('value.domain') ?? '';
+                abort_unless(is_string($source) && strlen($source) <= 253, 400);
+
+                return redirect()->route('postfixadmin.admin.edit', [
+                    'table' => 'aliasdomain',
+                    'create_domain_alias_source' => '1',
+                    'new_domain_alias_source' => trim($source),
+                ]);
+            }
 
             if ($request->input('reset_totp') === '1') {
                 abort_unless($canReset, 403);
@@ -253,6 +268,7 @@ final class EditAccountItemController
 
         return view('postfixadmin.edit-item', [
             'actionUrl' => $actionUrl,
+            'canSwitchToDomainAlias' => $canSwitchToDomainAlias,
             'backUrl' => $back->getTargetUrl(),
             'canEdit' => $canEdit,
             'canReset' => $canReset,

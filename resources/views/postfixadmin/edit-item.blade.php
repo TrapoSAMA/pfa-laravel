@@ -1,6 +1,12 @@
 {{-- Derived from Postfix Admin templates/editform.tpl, GPL-2.0-or-later. --}}
 @extends('postfixadmin.layout')
 
+@if (($allowNewDomainAliasSource ?? false) || ($canSwitchToDomainAlias ?? false))
+    @push('styles')
+        <link rel="stylesheet" href="{{ asset('css/domain-alias-source.css') }}?v=3">
+    @endpush
+@endif
+
 @section('content')
     @php
         $fetchmailAdmin = $table === 'fetchmail' && request()->routeIs('postfixadmin.admin.edit');
@@ -18,7 +24,7 @@
         $compactCreateForm = ! $fetchmailAdmin && request()->routeIs('postfixadmin.admin.edit')
             && request()->input('edit', '') === ''
             && $table !== 'adminpassword'
-            && \App\Support\Pfa\Config::bool('modern_ui');
+            && ($table === 'aliasdomain' || \App\Support\Pfa\Config::bool('modern_ui'));
     @endphp
 
     <form id="edit_form" class="card" method="post" action="{{ $actionUrl }}">
@@ -44,7 +50,8 @@
             @foreach ($groupFields as $key => $field)
                 @continue(!$field['display_in_form'])
                 @php($value = $values[$key] ?? $field['default'])
-                <div @class(['mb-3' => ! $compactCreateForm && ! $fetchmailAdmin,
+                <div @class(['domain-create-only-field' => ($canSwitchToDomainAlias ?? false) && $key !== 'domain',
+                    'mb-3' => ! $compactCreateForm && ! $fetchmailAdmin,
                     'row gx-0 gx-md-3 gy-1 mb-2' => $compactCreateForm,
                     'col-12' => $fetchmailAdmin,
                     'col-sm-6 col-md-4' => $fetchmailAdmin && ! in_array($key, ['mailbox', 'src_server'], true),])>
@@ -52,7 +59,7 @@
                         'form-label d-block' => ! $compactCreateForm,
                         'mb-1' => $fetchmailAdmin,
                         'form-label col-md-4 col-lg-3 mb-0 pt-md-1' => $compactCreateForm,
-                    ]) for="field-{{ $key }}">{{ html_entity_decode($field['label']) }}</label>
+                    ]) @if ($key === 'alias_domain' && ($allowNewDomainAliasSource ?? false) && $canEdit && $field['editable']) id="domain-alias-source-label" @else for="field-{{ $key }}" @endif>{{ html_entity_decode($field['label']) }}</label>
                     <div @class([
                         'col-md-6 col-sm-8' => ! $compactCreateForm && ! $fetchmailAdmin,
                         'col-md-8 col-lg-7 col-xl-6' => $compactCreateForm,
@@ -76,6 +83,25 @@
                             <input type="hidden" name="value[{{ $key }}]" value="0">
                             <input type="checkbox" id="field-{{ $key }}" name="value[{{ $key }}]" value="1" class="form-check-input"
                                    @checked(in_array($value, [1, '1', true, 't'], true))>
+                        @elseif ($key === 'alias_domain' && ($allowNewDomainAliasSource ?? false))
+                            <input type="checkbox" id="create-domain-alias-source" name="create_domain_alias_source"
+                                   class="form-check-input" value="1" @checked($createDomainAliasSource)>
+                            <label class="form-check-label ms-1" for="create-domain-alias-source">{{ $labels['domain_alias_create_source'] }}</label>
+                            <div class="domain-alias-existing-source mt-2">
+                                <select id="field-{{ $key }}" name="value[{{ $key }}]" class="form-select"
+                                        aria-labelledby="domain-alias-source-label">
+                                    <option value="">{{ $labels['domain_alias_select_source'] }}</option>
+                                    @foreach ($field['options'] as $option)
+                                        <option value="{{ $option }}" @selected((string) $option === (string) $value)>{{ html_entity_decode((string) $option) }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div class="domain-alias-new-source mt-2">
+                                <input type="text" name="new_domain_alias_source" class="form-control" maxlength="253"
+                                       value="{{ $newDomainAliasSource }}" autocapitalize="none" spellcheck="false"
+                                       aria-labelledby="domain-alias-source-label" aria-describedby="domain-alias-origin-help">
+                                <div class="form-text" id="domain-alias-origin-help">{{ $labels['domain_alias_source_help'] }}</div>
+                            </div>
                         @elseif (in_array($field['type'], ['enum', 'enma'], true))
                             <select id="field-{{ $key }}" name="value[{{ $key }}]" class="form-select">
                                 @foreach ($field['options'] as $optionKey => $option)
@@ -119,6 +145,17 @@
                         @endif
                     </div>
                 </div>
+                @if ($key === 'domain' && ($canSwitchToDomainAlias ?? false))
+                    <div @class(['row gx-0 gx-md-3 gy-1 mb-2' => $compactCreateForm, 'mb-3' => ! $compactCreateForm])>
+                        <label for="switch-to-domain-alias" @class([
+                            'form-label d-block' => ! $compactCreateForm,
+                            'form-label col-md-4 col-lg-3 mb-0 pt-md-1' => $compactCreateForm,
+                        ])>{{ $labels['domain_alias_create_instead'] }}</label>
+                        <div @class(['col-md-8 col-lg-7 col-xl-6' => $compactCreateForm, 'col-md-6 col-sm-8' => ! $compactCreateForm])>
+                            <input type="checkbox" id="switch-to-domain-alias" name="switch_to_domain_alias" value="1" class="form-check-input">
+                        </div>
+                    </div>
+                @endif
             @endforeach
                 @if ($fetchmailAdmin)</div>@endif
                 @if ($group === 'connection')</fieldset>@endif
@@ -127,7 +164,13 @@
         <div class="card-footer d-flex justify-content-end">
             <div class="btn-group">
                 @if ($canEdit)
-                    <button type="submit" class="btn btn-primary"><i class="ti ti-pencil" aria-hidden="true"></i> {{ $submit }}</button>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="ti ti-pencil" aria-hidden="true"></i>
+                        <span class="domain-create-submit">{{ $submit }}</span>
+                        @if ($canSwitchToDomainAlias ?? false)
+                            <span class="domain-alias-continue">{{ $labels['domain_alias_continue'] }}</span>
+                        @endif
+                    </button>
                 @endif
                 <a class="btn btn-secondary" href="{{ $backUrl }}">{{ $labels['cancel'] }}</a>
             </div>

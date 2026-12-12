@@ -74,8 +74,8 @@ final class VirtualListController
             $session->put(['pfa.virtual.domain' => $domain, 'pfa.virtual.alias_active' => $active, 'pfa.virtual.tab' => $tab]);
         }
 
-        $modernMailboxes = $tab === 'mailbox' && $modernUiEnabled;
-        $mailboxStatus = $modernMailboxes ? $request->query('mailbox_status') : null;
+        $modernMailboxes = $modernUiEnabled && in_array($tab, ['all', 'mailbox'], true);
+        $mailboxStatus = $modernMailboxes && $tab === 'mailbox' ? $request->query('mailbox_status') : null;
         $mailboxStatus = in_array($mailboxStatus, ['active', 'inactive'], true) ? $mailboxStatus : null;
 
         $size = max(1, (int) Config::read('page_size'));

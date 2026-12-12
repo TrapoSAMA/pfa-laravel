@@ -142,6 +142,98 @@ final class DomainAliasTest extends TestCase
         ], array_map('array_values', db_query_all('SELECT action, data FROM test_log ORDER BY rowid')));
     }
 
+    public function test_only_superadmins_can_create_a_source_from_the_compact_alias_form(): void
+    {
+        global $CONF;
+        $CONF['emailcheck_resolve_domain'] = false;
+        $form = '/edit.php?table=aliasdomain';
+        $values = [
+            'alias_domain' => 'NEW-SOURCE.TEST',
+            'target_domain' => 'target.test',
+            'description' => 'Created together',
+            'active' => '0',
+        ];
+
+        $this->get($form)->assertOk()->assertDontSee('name="create_domain_alias_source"', false);
+        $this->post($form, ['value' => $values])->assertOk()->assertSee('role="alert"', false);
+        self::assertEmpty(db_query_one("SELECT domain FROM test_domain WHERE domain = 'new-source.test'"));
+
+        db_connect()->exec("DELETE FROM test_domain WHERE domain NOT IN ('ALL', 'target.test')");
+        $this->withSession(['pfa.admin.username' => 'global-admin']);
+        $this->get($form)->assertOk()
+            ->assertSee('name="create_domain_alias_source"', false)
+            ->assertSee('name="value[alias_domain]"', false)
+            ->assertSee('value="target.test"', false)
+            ->assertDontSee('name="value[mailboxes]"', false);
+
+        $this->post($form, ['value' => $values])->assertOk()->assertSee('role="alert"', false);
+        $this->post($form, [
+            'value' => $values,
+            'create_domain_alias_source' => '1',
+            'new_domain_alias_source' => $values['alias_domain'],
+        ])->assertRedirect()->assertSessionHas('pfa.admin_messages.success');
+        $alias = db_query_one("SELECT * FROM test_domain_redirect WHERE alias_domain = 'new-source.test'");
+        self::assertSame('target.test', $alias['target_domain']);
+        self::assertSame('Created together', $alias['description']);
+        self::assertSame(0, (int) $alias['active']);
+        self::assertNotEmpty(db_query_one("SELECT domain FROM test_domain WHERE domain = 'new-source.test'"));
+        self::assertEmpty(db_query_one("SELECT address FROM test_alias WHERE domain = 'new-source.test'"));
+    }
+
+    public function test_domain_creation_can_switch_to_an_alias_without_saving_the_domain(): void
+    {
+        global $CONF;
+
+        $form = '/edit.php?table=domain';
+        $input = ['switch_to_domain_alias' => '1', 'value' => ['domain' => 'shortcut.test']];
+
+        $this->post($form, $input)->assertForbidden();
+        $this->withSession(['pfa.admin.username' => 'global-admin']);
+        $this->get($form)->assertOk()
+            ->assertSeeInOrder(['id="field-domain"', 'type="checkbox" id="switch-to-domain-alias"', 'class="domain-create-only-field', 'id="field-default_aliases"'], false)
+            ->assertSee('Create as a domain alias');
+        $response = $this->post($form, $input)->assertRedirect();
+        $this->get($response->headers->get('Location'))->assertOk()
+            ->assertSee('value="1" checked', false)
+            ->assertSee('value="shortcut.test"', false);
+        self::assertEmpty(db_query_one("SELECT domain FROM test_domain WHERE domain = 'shortcut.test'"));
+
+        $CONF['alias_domain'] = false;
+        $this->get($form)->assertOk()->assertDontSee('name="switch_to_domain_alias"', false);
+        $this->post($form, $input)->assertForbidden();
+    }
+
+    public function test_failed_alias_writes_roll_back_new_domain_and_skip_creation_script(): void
+    {
+        global $CONF;
+        $CONF['emailcheck_resolve_domain'] = false;
+        $scriptMarker = $this->database.'.domain-created';
+        $CONF['domain_postcreation_script'] = 'touch '.escapeshellarg($scriptMarker).' && true';
+        $this->withSession(['pfa.admin.username' => 'global-admin']);
+
+        try {
+            $form = '/edit.php?table=aliasdomain';
+            $input = [
+                'create_domain_alias_source' => '1',
+                'new_domain_alias_source' => 'rollback.test',
+                'value' => ['target_domain' => 'missing.test'],
+            ];
+            $this->post($form, $input)->assertOk()->assertSee('role="alert"', false);
+
+            db_connect()->exec("CREATE TRIGGER reject_domain_redirect BEFORE INSERT ON test_domain_redirect BEGIN SELECT RAISE(ABORT, 'fixture'); END");
+            $input['value']['target_domain'] = 'target.test';
+            $this->post($form, $input)->assertOk()->assertSee('role="alert"', false);
+
+            self::assertEmpty(db_query_one("SELECT domain FROM test_domain WHERE domain = 'rollback.test'"));
+            self::assertEmpty(db_query_one("SELECT alias_domain FROM test_domain_redirect WHERE alias_domain = 'rollback.test'"));
+            self::assertFileDoesNotExist($scriptMarker);
+        } finally {
+            if (is_file($scriptMarker)) {
+                unlink($scriptMarker);
+            }
+        }
+    }
+
     public function test_alias_validation_and_admin_scope_apply_before_writing(): void
     {
         db_insert('alias_domain', ['alias_domain' => 'outside.test', 'target_domain' => 'target.test', 'description' => 'Unassigned alias fixture'], throw_exceptions: true);

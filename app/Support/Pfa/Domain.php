@@ -7,6 +7,7 @@ namespace App\Support\Pfa;
 // Form definitions derived from Postfix Admin model/DomainHandler.php. See licenses/postfixadmin.
 
 use App\Support\DomainAliases;
+use Closure;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\QueryException;
 use InvalidArgumentException;
@@ -259,11 +260,13 @@ final class Domain extends AccountRecord
 
     /**
      * Create a domain using the actor and field definitions supplied at construction.
+     * Run any related database write before committing and invoking the creation script.
      *
      * @param  array<string, mixed>  $input
+     * @param  (Closure(): void)|null  $writeRelated
      * @return array{saved: bool, errors: array<array-key, string>, messages: array<string, string>}
      */
-    public function create(string $name, array $input): array
+    public function create(string $name, array $input, ?Closure $writeRelated = null): array
     {
         $domain = $this->initialId($name);
         $errors = $this->new ? $this->writeTargetErrors($name) : [Config::lang_f('edit_not_allowed', $domain)];
@@ -279,7 +282,7 @@ final class Domain extends AccountRecord
 
         $connection = $this->database->connection();
         try {
-            $saved = $connection->transaction(function () use ($domain, $values, $input, $connection): bool {
+            $saved = $connection->transaction(function () use ($domain, $values, $input, $connection, $writeRelated): bool {
                 if (! $this->canManage()) {
                     return false;
                 }
@@ -289,6 +292,9 @@ final class Domain extends AccountRecord
                 }
                 if ($this->wantsDefaultAliases($input)) {
                     $this->insertDefaultAliases($domain);
+                }
+                if ($writeRelated !== null) {
+                    $writeRelated();
                 }
 
                 return true;

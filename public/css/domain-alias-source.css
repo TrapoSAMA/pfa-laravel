@@ -1,0 +1,10 @@
+#create-domain-alias-source:checked ~ .domain-alias-existing-source,
+#create-domain-alias-source:not(:checked) ~ .domain-alias-new-source {
+    display: none;
+}
+
+#edit_form:has(#switch-to-domain-alias:checked) .domain-create-only-field,
+#edit_form:has(#switch-to-domain-alias:checked) .domain-create-submit,
+#edit_form:not(:has(#switch-to-domain-alias:checked)) .domain-alias-continue {
+    display: none;
+}

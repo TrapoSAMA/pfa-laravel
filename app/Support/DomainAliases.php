@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace App\Support;
 
 use App\Support\Pfa\Config;
+use App\Support\Pfa\Domain;
 use DomainException;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\QueryException;
+use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 use PDO;
 
@@ -26,9 +28,9 @@ final class DomainAliases
      * @param  list<string>  $domains
      * @return array<string, Field>
      */
-    public function fields(array $domains, bool $new = false): array
+    public function fields(array $domains, bool $new = false, bool $allowNewSource = false): array
     {
-        [$sources, $targets] = $this->options($domains);
+        [$sources, $targets] = $this->options($domains, $allowNewSource);
 
         return DomainAliasFields::make($new, $sources, $targets);
     }
@@ -216,13 +218,13 @@ final class DomainAliases
      * @param  list<string>  $domains
      * @return array{list<string>, list<string>}
      */
-    public function options(array $domains): array
+    public function options(array $domains, bool $allowNewSource = false): array
     {
         /** @var array<string, string> $aliases */
         $aliases = $this->scoped($domains)->pluck('target_domain', 'alias_domain')->all();
         $targets = array_values(array_diff($domains, array_keys($aliases)));
         $sources = array_values(array_diff($targets, $aliases));
-        if (count($sources) === 1) {
+        if (! $allowNewSource && count($sources) === 1) {
             $targets = array_values(array_diff($targets, $sources));
         }
 
@@ -259,6 +261,37 @@ final class DomainAliases
      * @param  array<string, scalar|null>  $defaults
      * @return array{array<string, string>, array<array-key, string>}
      */
+    public function createWithNewSource(string $actor, array $domains, string $source, array $values, array $defaults): array
+    {
+        if ($source === '' || strlen($source) > 253) {
+            return [[], ['alias_domain' => Config::lang_f('invalid_value_given', 'alias_domain')]];
+        }
+
+        $values['alias_domain'] = $source;
+        $domains[] = $source;
+        $domain = new Domain(1, $actor, database: $this->database);
+        try {
+            $result = $domain->create($source, ['default_aliases' => false], function () use ($domains, $values, $defaults): void {
+                [, $errors] = $this->save($domains, null, $values, $defaults);
+                if ($errors !== []) {
+                    throw ValidationException::withMessages($errors);
+                }
+            });
+        } catch (ValidationException $error) {
+            return [[], array_map(static fn (array $messages): string => $messages[0], $error->errors())];
+        }
+
+        $messages = $result['saved'] ? ['success' => Config::lang_f('pCreate_alias_domain_success', $source)] : [];
+
+        return [$messages, $result['errors']];
+    }
+
+    /**
+     * @param  list<string>  $domains
+     * @param  array<string, string|int>  $values
+     * @param  array<string, scalar|null>  $defaults
+     * @return array{array<string, string>, array<array-key, string>}
+     */
     public function save(array $domains, ?string $id, array $values, array $defaults = []): array
     {
         $new = $id === null;
@@ -269,7 +302,13 @@ final class DomainAliases
                 // Serialize changes that share an endpoint, even when the alias row is new.
                 $target = $values['target_domain'] ?? $defaults['target_domain'] ?? $id;
                 $endpoints = array_intersect($domains, [$id, $target]);
-                $this->database->table('domain')->whereIn('domain', $endpoints)->orderBy('domain')->lockForUpdate()->get(['domain']);
+                $locked = $this->database->table('domain')->whereIn('domain', $endpoints)->orderBy('domain')->lockForUpdate()->pluck('domain')->all();
+                if (in_array($target, $endpoints, true) && ! in_array($target, $locked, true)) {
+                    return ['target_domain' => Config::lang_f('invalid_value_given', 'target_domain')];
+                }
+                if ($new && in_array($id, $endpoints, true) && ! in_array($id, $locked, true)) {
+                    return ['alias_domain' => Config::lang_f('invalid_value_given', 'alias_domain')];
+                }
 
                 $alias = $this->scoped($domains)->where('alias_domain', $id);
                 $exists = (clone $alias)->lockForUpdate()->first(['alias_domain']) !== null;

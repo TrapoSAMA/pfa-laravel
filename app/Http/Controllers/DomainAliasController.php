@@ -21,7 +21,7 @@ final readonly class DomainAliasController
     public function __construct(private DomainAliases $aliases) {}
 
     /** @param array<string, string> $labels */
-    public function form(Request $request, string $id, string $username, string $language, array $labels): RedirectResponse|View
+    public function form(Request $request, string $id, string $username, string $language, array $labels, bool $canCreateDomain): RedirectResponse|View
     {
         $new = $id === '';
         /** @var list<string> $domains */
@@ -32,8 +32,9 @@ final readonly class DomainAliasController
             return $back->with('pfa.admin_errors', ['alias_domain' => Config::lang('alias_domain_does_not_exist')]);
         }
 
-        $fields = $this->aliases->fields($domains, $new);
-        if ($new && empty($fields['alias_domain']['options'])) {
+        $fields = $this->aliases->fields($domains, $new, allowNewSource: $new && $canCreateDomain);
+        $allowNewSource = $new && $canCreateDomain && ($fields['alias_domain']['type'] ?? null) === 'enum';
+        if ($new && ($allowNewSource ? empty($fields['target_domain']['options']) : empty($fields['alias_domain']['options']))) {
             return $back->with('pfa.admin_errors', [Config::lang('pCreate_alias_domain_error4')]);
         }
         $canEdit = $new || ! empty($values['_can_edit']);
@@ -48,6 +49,10 @@ final readonly class DomainAliasController
         }
 
         $errors = [];
+        $sourceInput = $request->isMethod('POST') ? $request->request : $request->query;
+        $createSource = $allowNewSource && $sourceInput->getBoolean('create_domain_alias_source');
+        $newSource = $createSource ? ($sourceInput->get('new_domain_alias_source') ?? '') : '';
+        abort_unless(is_string($newSource), 400);
         $action = $new ? ['table' => 'aliasdomain'] : ['table' => 'aliasdomain', 'edit' => $id];
         if ($request->isMethod('POST')) {
             abort_if(! $canEdit || $request->input('reset_totp') === '1', 403);
@@ -59,9 +64,11 @@ final readonly class DomainAliasController
             }
 
             $defaults = array_intersect_key(array_map(static fn (array $field) => $field['default'], $fields), array_flip(self::PREFILL));
-            [$messages, $errors] = $this->aliases->save($domains, $new ? null : $id, $changes, $defaults);
-            if ($errors === []) {
-                $prefill = $new ? $changes : ['alias_domain' => $id] + $changes;
+            [$messages, $errors] = $createSource
+                ? $this->aliases->createWithNewSource($username, $domains, strtolower(trim($newSource)), $changes, $defaults)
+                : $this->aliases->save($domains, $new ? null : $id, $changes, $defaults);
+            if ($errors === [] || $messages !== []) {
+                $prefill = $createSource ? ['target_domain' => $changes['target_domain'] ?? null] : ($new ? $changes : ['alias_domain' => $id] + $changes);
                 foreach (self::PREFILL as $field) {
                     if (isset($prefill[$field])) {
                         $request->session()->put("pfa.prefill.aliasdomain.$field", $prefill[$field]);
@@ -74,10 +81,13 @@ final readonly class DomainAliasController
         }
 
         return view('postfixadmin.edit-item', [
+            'allowNewDomainAliasSource' => $allowNewSource,
             'actionUrl' => route('postfixadmin.admin.edit', $action),
             'backUrl' => $back->getTargetUrl(),
             'canEdit' => $canEdit,
             'canReset' => false,
+            'createDomainAliasSource' => $createSource,
+            'newDomainAliasSource' => $newSource,
             'errors' => $errors,
             'fields' => $fields,
             'heading' => $labels['pCreate_alias_domain_welcome'],
