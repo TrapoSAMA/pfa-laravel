@@ -4,6 +4,10 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ## Unreleased
 
+### Changed
+
+- Compact the virtual list overview by placing the domain summary, counts, and list navigation in a shared row that wraps on narrow screens.
+
 ## 4.1.0-rc.2 (2026-12-12)
 
 ### Changed

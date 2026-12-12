@@ -10,9 +10,9 @@
 @section('content')
     @unless ($modernMailboxes && $tab === 'mailbox')
     <section id="overview" class="card mb-4">
-        <div class="card-header">
-            <div class="row align-items-center gy-2">
-                <form method="get" action="{{ route('postfixadmin.admin.virtual') }}" class="{{ $dns ? 'col-md-4' : 'col-md-5' }}">
+        <div class="card-body border-bottom py-2">
+            <div class="row align-items-center g-2">
+                <form method="get" action="{{ route('postfixadmin.admin.virtual') }}" class="{{ $dns ? 'col-md-4 col-xl-3' : 'col-md-6' }}">
                     <label for="domain" class="visually-hidden">{{ $labels['domain'] }}</label>
                     <select id="domain" name="domain" class="form-select" data-pfa-domain-picker>
                         <option value="*" @selected($allDomains)>{{ $labels['pViewlog_all_domains'] }}</option>
@@ -24,7 +24,7 @@
                     <noscript><button class="btn btn-secondary" type="submit">{{ $labels['go'] }}</button></noscript>
                 </form>
                 @if ($dns)
-                    <form method="post" action="{{ route('postfixadmin.admin.dns') }}" class="col-md-5 d-flex flex-wrap gap-2 align-items-center">
+                    <form method="post" action="{{ route('postfixadmin.admin.dns') }}" class="col-md-8 col-xl-5 d-flex flex-wrap gap-2 align-items-center">
                         @csrf
                         <input type="hidden" name="domain" value="{{ $domain }}">
                         <button class="btn btn-sm btn-secondary" type="submit" title="{{ $labels['dns_refresh'] }}" aria-label="{{ $labels['dns_refresh'] }}">
@@ -36,7 +36,7 @@
                         <small class="text-muted">{{ $labels['dns_last_check'] }}: {{ $dns['dns_checked'] ?: $labels['dns_not_checked'] }}</small>
                     </form>
                 @endif
-                <form method="get" action="{{ route('postfixadmin.admin.virtual') }}" class="{{ $dns ? 'col-md-3' : 'col-md-5 offset-md-2' }} virtual-search">
+                <form method="get" action="{{ route('postfixadmin.admin.virtual') }}" class="{{ $dns ? 'col-xl-4' : 'col-md-6' }} virtual-search">
                     <input type="hidden" name="domain" value="{{ $domain }}">
                     <input type="hidden" name="tab" value="{{ $tab }}">
                     <input type="hidden" name="alias_active" value="{{ $active }}">
@@ -52,23 +52,24 @@
                 </form>
             </div>
         </div>
-        <div class="card-body text-center">
-            <h1 class="h4">{{ $search === '' ? $labels['pOverview_welcome'].($allDomains ? $labels['pViewlog_all_domains'] : $domain).' :' : $labels['pSearch_welcome'].' '.$search }}</h1>
-            @if ($search === '' && $properties)
-                <ul class="list-unstyled mb-0">
-                    <li>{{ $labels['aliases'] }}: {{ $properties['alias_count'] }} / {{ match (true) { $properties['aliases'] < 0 => $labels['pOverview_disabled'], (int) $properties['aliases'] === 0 => $labels['pOverview_unlimited'], default => $properties['aliases'] } }}</li>
-                    <li>{{ $labels['mailboxes'] }}: {{ $properties['mailbox_count'] }} / {{ match (true) { $properties['mailboxes'] < 0 => $labels['pOverview_disabled'], (int) $properties['mailboxes'] === 0 => $labels['pOverview_unlimited'], default => $properties['mailboxes'] } }}</li>
-                </ul>
-            @endif
-            <hr>
-                    <nav class="d-flex flex-wrap justify-content-center gap-1" aria-label="{{ $labels['show'] }}">
+        <div class="card-body d-flex flex-wrap align-items-center justify-content-between gap-2 py-2">
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <h1 class="h4 mb-0 text-break">{{ $search === '' ? $labels['pOverview_welcome'].($allDomains ? $labels['pViewlog_all_domains'] : $domain).' :' : $labels['pSearch_welcome'].' '.$search }}</h1>
+                @if ($search === '' && $properties)
+                    <ul class="list-unstyled d-flex flex-wrap gap-2 mb-0 small">
+                        <li>{{ $labels['aliases'] }}: {{ $properties['alias_count'] }} / {{ match (true) { $properties['aliases'] < 0 => $labels['pOverview_disabled'], (int) $properties['aliases'] === 0 => $labels['pOverview_unlimited'], default => $properties['aliases'] } }}</li>
+                        <li>{{ $labels['mailboxes'] }}: {{ $properties['mailbox_count'] }} / {{ match (true) { $properties['mailboxes'] < 0 => $labels['pOverview_disabled'], (int) $properties['mailboxes'] === 0 => $labels['pOverview_unlimited'], default => $properties['mailboxes'] } }}</li>
+                    </ul>
+                @endif
+            </div>
+            <nav class="d-flex flex-wrap align-items-center gap-2" aria-label="{{ $labels['show'] }}">
                 @foreach (['all' => 'all', 'mailbox' => 'pOverview_mailbox_title', 'alias' => 'pOverview_alias_title', 'alias_domain' => 'pOverview_alias_domain_title'] as $key => $label)
                     @if ($key !== 'alias_domain' || $domainAliases !== null)
                         @if ($tab === $key)
-                        <strong aria-current="page">{{ $labels[$label] }}</strong>
-                    @else
-                        <a href="{{ route('postfixadmin.admin.virtual', array_replace($params, ['tab' => $key])) }}">{{ $labels[$label] }}</a>
-                    @endif
+                            <strong aria-current="page">{{ $labels[$label] }}</strong>
+                        @else
+                            <a href="{{ route('postfixadmin.admin.virtual', array_replace($params, ['tab' => $key])) }}">{{ $labels[$label] }}</a>
+                        @endif
                     @endif
                 @endforeach
             </nav>
