@@ -238,8 +238,8 @@ final class MailboxTest extends TestCase
         $this->withSession(['pfa.admin.username' => 'scoped-admin', 'pfa.language' => 'en']);
         $labels = app(PostfixAdmin::class)->labels('en');
         $actions = [
-            [$labels['pUsersMenu_vacation'], route('postfixadmin.admin.vacation', ['username' => self::OWNER]), $expectVacation],
-            [$labels['alias'], route('postfixadmin.admin.edit', ['table' => 'alias', 'edit' => self::OWNER]), $expectAlias],
+            [route('postfixadmin.admin.vacation', ['username' => self::OWNER]), $expectVacation],
+            [route('postfixadmin.admin.edit', ['table' => 'alias', 'edit' => self::OWNER]), $expectAlias],
         ];
 
         foreach ([false, true] as $modern) {
@@ -257,25 +257,25 @@ final class MailboxTest extends TestCase
             $cells = $xpath->query('./th | ./td', $row);
             self::assertCount($headers->length, $cells);
 
-            foreach ($actions as [$label, $href, $expected]) {
-                $headerColumns = [];
-                $actionColumns = [];
-                foreach ($headers as $index => $header) {
-                    if (trim($header->textContent) === $label) {
-                        $headerColumns[] = $index;
-                    }
+            $actionHeader = $headers->item($headers->length - 1);
+            self::assertSame($labels['modern_list_actions'], trim($actionHeader->textContent));
+            $actionCell = $cells->item($cells->length - 1);
+            $group = $xpath->query('./div[contains(concat(" ", normalize-space(@class), " "), " gap-1 ")]', $actionCell);
+            self::assertCount(1, $group);
+            $links = $xpath->query('./a', $group->item(0));
+            $expectedLinks = [];
+            foreach ($actions as [$href, $expected]) {
+                if ($expected) {
+                    $expectedLinks[] = $href;
                 }
-                foreach ($cells as $index => $cell) {
-                    foreach ($xpath->query('.//a[@href]', $cell) as $link) {
-                        if ($link->getAttribute('href') === $href) {
-                            $actionColumns[] = $index;
-                        }
-                    }
-                }
-
-                self::assertCount($expected ? 1 : 0, $headerColumns, $label);
-                self::assertSame($headerColumns, $actionColumns, $label);
             }
+            $expectedLinks[] = route('postfixadmin.admin.edit', ['table' => 'mailbox', 'edit' => self::OWNER]);
+
+            self::assertSame($expectedLinks, array_map(
+                static fn (\DOMElement $link): string => $link->getAttribute('href'),
+                iterator_to_array($links),
+            ));
+            self::assertCount($modern ? 2 : 1, $xpath->query('.//form', $group->item(0)));
         }
     }
 

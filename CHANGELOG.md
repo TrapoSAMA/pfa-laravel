@@ -4,6 +4,10 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ## Unreleased
 
+### Changed
+
+- Match mailbox action spacing to aliases and show mailbox and SMTP status in one column.
+
 ## 4.1.0-rc.2 (2026-12-12)
 
 ### Security

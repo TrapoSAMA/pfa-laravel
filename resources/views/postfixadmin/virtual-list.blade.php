@@ -249,17 +249,12 @@
                         @if ($quota)<th scope="col">{{ $labels['pOverview_mailbox_quota'] }}</th>@endif
                         <th scope="col">{{ $labels['last_modified'] }}</th>
                         @if ($expiry)<th scope="col">{{ $labels['password'] }}</th>@endif
-                        <th scope="col">{{ $labels[$modernMailboxes ? 'modern_mailboxes_status' : 'active'] }}</th>
+                        <th scope="col">
+                            {{ $labels[$modernMailboxes ? 'modern_mailboxes_status' : 'active'] }}
+                            @if ($showSmtp)/ {{ $labels['smtp_active'] }}@endif
+                        </th>
                         @if ($showMfa)<th scope="col">{{ $labels['mfa'] }}</th>@endif
-                        @if ($showSmtp)<th scope="col">{{ $labels['smtp_active'] }}</th>@endif
-                        @if ($showVacation)<th scope="col"><span class="visually-hidden">{{ $labels['pUsersMenu_vacation'] }}</span></th>@endif
-                        @if ($editMailboxAlias)<th scope="col"><span class="visually-hidden">{{ $labels['alias'] }}</span></th>@endif
-                        @if ($modernMailboxes)
-                            <th scope="col" class="text-end">{{ $labels['modern_list_actions'] }}</th>
-                        @else
-                            <th scope="col"><span class="visually-hidden">{{ $labels['edit'] }}</span></th>
-                            <th scope="col"><span class="visually-hidden">{{ $labels['del'] }}</span></th>
-                        @endif
+                        <th scope="col" class="text-end">{{ $labels['modern_list_actions'] }}</th>
                     </x-slot:heading>
 
                     @foreach ($mailboxes as $row)
@@ -297,26 +292,29 @@
                                 <td class="text-center">@include('postfixadmin.mailbox-password-expiry')</td>
                             @endif
                             <td>
-                                @if ($modernMailboxes)
-                                    @php($enabled = in_array($row['active'], [1, '1', true, 't'], true))
-                                    <span class="modern-mailbox-status">
-                                        <span @class(['badge rounded-pill', 'text-bg-success' => $enabled, 'text-bg-secondary' => ! $enabled])>
-                                            {{ $labels[$enabled ? 'modern_mailboxes_active' : 'modern_mailboxes_inactive'] }}
+                                <div class="d-inline-flex flex-nowrap align-items-center gap-1">
+                                    @if ($modernMailboxes)
+                                        @php($enabled = in_array($row['active'], [1, '1', true, 't'], true))
+                                        <span class="modern-mailbox-status">
+                                            <span @class(['badge rounded-pill', 'text-bg-success' => $enabled, 'text-bg-secondary' => ! $enabled])>
+                                                {{ $labels[$enabled ? 'modern_mailboxes_active' : 'modern_mailboxes_inactive'] }}
+                                            </span>
+                                            <span class="badge rounded-pill invisible" aria-hidden="true">
+                                                {{ $labels[$enabled ? 'modern_mailboxes_inactive' : 'modern_mailboxes_active'] }}
+                                            </span>
                                         </span>
-                                        <span class="badge rounded-pill invisible" aria-hidden="true">
-                                            {{ $labels[$enabled ? 'modern_mailboxes_inactive' : 'modern_mailboxes_active'] }}
-                                        </span>
-                                    </span>
-                                @else
-                                    @include('postfixadmin.active-status', ['table' => 'mailbox', 'id' => $row['username'], 'field' => 'active', 'status' => $row['active'], 'caption' => $labels['active'], 'useIcon' => true])
-                                @endif
+                                    @else
+                                        @include('postfixadmin.active-status', ['table' => 'mailbox', 'id' => $row['username'], 'field' => 'active', 'status' => $row['active'], 'caption' => $labels['active'], 'useIcon' => true])
+                                    @endif
+                                    @if ($showSmtp)
+                                        @include('postfixadmin.active-status', ['table' => 'mailbox', 'id' => $row['username'], 'field' => 'smtp_active', 'status' => $row['smtp_active'], 'caption' => $labels['smtp_active'], 'useIcon' => true])
+                                    @endif
+                                </div>
                             </td>
                             @if ($showMfa)<td>{{ $labels[$row['mfa'] ? 'YES' : 'NO'] }}</td>@endif
-                            @if ($showSmtp)
-                                <td>@include('postfixadmin.active-status', ['table' => 'mailbox', 'id' => $row['username'], 'field' => 'smtp_active', 'status' => $row['smtp_active'], 'caption' => $labels['smtp_active'], 'useIcon' => true])</td>
-                            @endif
-                            @if ($showVacation)
-                                <td>
+                            <td class="text-end text-nowrap">
+                                <div class="d-inline-flex flex-nowrap align-items-start gap-1">
+                                    @if ($showVacation)
                                     @php($vacationActive = in_array($row['vacation_active'], [1, '1', true, 't'], true))
                                     @php($vacationLabel = $labels[$vacationActive ? 'pOverview_vacation_edit' : 'pOverview_vacation_option'])
                                     <a class="btn btn-sm list-action-icon {{ $vacationActive ? 'btn-warning' : 'btn-info' }}"
@@ -324,35 +322,25 @@
                                        title="{{ $vacationLabel }}" aria-label="{{ $vacationLabel }}">
                                         <i class="ti ti-refresh" aria-hidden="true"></i>
                                     </a>
-                                </td>
-                            @endif
-                            @if ($editMailboxAlias)
-                                <td>
+                                    @endif
+                                    @if ($editMailboxAlias)
                                     <a class="btn btn-sm btn-primary list-action-icon"
                                        href="{{ route('postfixadmin.admin.edit', ['table' => 'alias', 'edit' => $row['username']]) }}"
                                        title="{{ $labels['alias'] }}" aria-label="{{ $labels['alias'] }}">
                                         <i class="ti ti-mail" aria-hidden="true"></i>
                                     </a>
-                                </td>
-                            @endif
-                            <td>
-                                @if ($modernMailboxes)
-                                    <div class="d-flex flex-nowrap justify-content-end gap-2">
-                                @endif
-                                <a class="btn btn-sm {{ $modernMailboxes ? 'btn-outline-secondary' : 'btn-primary' }} list-action-icon"
-                                   href="{{ route('postfixadmin.admin.edit', ['table' => 'mailbox', 'edit' => $row['username']]) }}"
-                                   title="{{ $labels['edit'] }}" aria-label="{{ $labels['edit'] }}">
-                                    <i class="ti ti-pencil" aria-hidden="true"></i>
-                                </a>
-                                @if ($modernMailboxes)
+                                    @endif
+                                    <a class="btn btn-sm {{ $modernMailboxes ? 'btn-outline-secondary' : 'btn-primary' }} list-action-icon"
+                                       href="{{ route('postfixadmin.admin.edit', ['table' => 'mailbox', 'edit' => $row['username']]) }}"
+                                       title="{{ $labels['edit'] }}" aria-label="{{ $labels['edit'] }}">
+                                        <i class="ti ti-pencil" aria-hidden="true"></i>
+                                    </a>
+                                    @if ($modernMailboxes)
                                         @include('postfixadmin.active-status', ['table' => 'mailbox', 'id' => $row['username'], 'field' => 'active', 'status' => $row['active'], 'caption' => $labels['active'], 'useIcon' => true, 'toggleStyle' => true])
-                                        @include('postfixadmin.delete-item', ['table' => 'mailbox', 'id' => $row['username'], 'outline' => true])
-                                    </div>
-                                @endif
+                                    @endif
+                                    @include('postfixadmin.delete-item', ['table' => 'mailbox', 'id' => $row['username'], 'outline' => $modernMailboxes])
+                                </div>
                             </td>
-                            @unless ($modernMailboxes)
-                                <td>@include('postfixadmin.delete-item', ['table' => 'mailbox', 'id' => $row['username']])</td>
-                            @endunless
                         </tr>
                     @endforeach
                 </x-postfixadmin.list-table>
