@@ -6,6 +6,10 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ### Changed
 
+- Refresh nine administration and mail server guides in Markdown. Run `bash DOCUMENTS/examples/postfix-mysql-maps.sh` to generate the [Postfix SQL maps](DOCUMENTS/POSTFIX_CONF.md).
+
+- Move the standalone PHP Fetchmail runner into application code. Update existing cron entries to point to its installed location.
+
 - Compact the virtual list overview by placing the domain summary, counts, and list navigation in a shared row that wraps on narrow screens.
 
 ## 4.1.0-rc.2 (2026-12-12)

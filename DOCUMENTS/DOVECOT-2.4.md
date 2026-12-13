@@ -4,7 +4,7 @@ This document provides a Dovecot 2.4-style SQL configuration baseline for
 PostfixAdmin installations using virtual mailboxes, multi-domain storage, quota,
 LMTP, IMAP, POP3 and optional ManageSieve.
 
-The older `DOCUMENTS/DOVECOT.txt` example is still useful background, but it
+The older [Dovecot guide](DOVECOT.md) example is still useful background, but it
 uses older Dovecot configuration syntax. Dovecot 2.4 also makes password scheme
 compatibility more explicit, so deployments with old hashes should plan the
 migration before changing `default_password_scheme`.

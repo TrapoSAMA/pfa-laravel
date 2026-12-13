@@ -690,7 +690,7 @@ $CONF['recipient_delimiter'] = "";
  *
  * Details about errors from execution should be logged into PHP's error_log. 
  *
- * See also: https://github.com/postfixadmin/postfixadmin/blob/master/DOCUMENTS/FAQ.txt
+ * See also: DOCUMENTS/FAQ.md
  *
  */
 
@@ -767,7 +767,7 @@ $CONF['domain_postdeletion_script'] = '';
 // Optional:
 // Show used quotas from Dovecot dictionary backend in virtual
 // mailbox listing.
-// See: DOCUMENTATION/DOVECOT.txt
+// See: DOCUMENTS/DOVECOT.md
 //      http://wiki.dovecot.org/Quota/Dict
 //
 $CONF['used_quotas'] = 'NO';
@@ -847,7 +847,7 @@ config(['postfixadmin.package_version' => $CONF['version']]);
 // or disable smtp sending for a mailbox separately to other mailbox functions.  
 // This can be useful if you want the ability to stop a user sending email 
 // while still allowing receipt of new mail and reading existing email. 
-// Please refer to DOCUMENTS/DOVECOT.txt for an example of how to configure this.
+// Please refer to DOCUMENTS/DOVECOT.md for an example of how to configure this.
 // The default is NO for backwards compatibility. Only enable this if you
 // have also set up the SQL queries that make use of the smtp_active field
 // in your Dovecot SQL configuration.

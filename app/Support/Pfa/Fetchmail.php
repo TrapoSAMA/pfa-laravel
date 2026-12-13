@@ -51,7 +51,7 @@ final class Fetchmail extends AutoNumberedAccount
         $src_protocol_options = ['POP3', 'IMAP', 'POP2', 'ETRN', 'AUTO'];
 
         $extra = Config::intbool('fetchmail_extra_options');
-        require_once base_path('ADDITIONS/fetchmail.php');
+        require_once __DIR__ . '/FetchmailRunner.php';
 
         $fields = [
             'id' => AccountField::define(0, 0, 1, 'num', '', '', '', [], 0, 1),
@@ -150,7 +150,7 @@ final class Fetchmail extends AutoNumberedAccount
         if (!$enabled && empty($record->validation_state)) {
             return $values;
         }
-        require_once base_path('ADDITIONS/fetchmail.php');
+        require_once __DIR__ . '/FetchmailRunner.php';
         if ($record === null || \PostfixAdmin\Fetchmail\connectionChanged((array) $record, $values)) {
             $values['validation_state'] = \PostfixAdmin\Fetchmail\pendingValidation();
             if ($enabled) {

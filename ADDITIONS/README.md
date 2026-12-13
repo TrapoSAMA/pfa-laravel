@@ -93,7 +93,7 @@ recipients in other domains.
 
 ## Fetchmail and Vacation
 
-- **[Fetchmail](fetchmail.php).** Set `postfixadmin_root` in the INI file or
+- **[Fetchmail](../app/Support/Pfa/FetchmailRunner.php).** Set `postfixadmin_root` in the INI file or
   generate it with `--init-config --postfixadmin-root /path/to/pfa-laravel`.
   Explicit INI database settings take precedence. Use `--check-config` to
   validate the connection and executable.
@@ -114,7 +114,7 @@ recipients in other domains.
   examples in the [Rspamd DKIM guide](../DOCUMENTS/RSPAMD-DKIM-HOOKS.md).
 - **Quota reporting.** The legacy `quota_usage.pl` utility has been removed.
   Check scheduled jobs that still call it. See the
-  [Dovecot guide](../DOCUMENTS/DOVECOT.txt) and the
+  [Dovecot guide](../DOCUMENTS/DOVECOT.md) and the
   [Dovecot 2.4 example](../DOCUMENTS/examples/dovecot-2.4-local.conf).
 - **Strict MX policy.** The standalone
   [postfix-strict-mx-policy](https://github.com/TrapoSAMA/postfix-strict-mx-policy)
