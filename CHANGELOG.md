@@ -6,11 +6,11 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ### Changed
 
+- Distribute the standalone Fetchmail runner as `scripts/fetchmail.php`. Update cron entries that call the old path inside the installation, or copy the standalone script to the polling host and use its installed path. Move the GUI connection check into application code.
+
 - Move recovery code generation and delivery into a shared operation outside the HTTP controller.
 
 - Refresh nine administration and mail server guides in Markdown. Run `bash DOCUMENTS/examples/postfix-mysql-maps.sh` to generate the [Postfix SQL maps](DOCUMENTS/POSTFIX_CONF.md).
-
-- Move the standalone PHP Fetchmail runner into application code. Update existing cron entries to point to its installed location.
 
 - Compact the virtual list overview by placing the domain summary, counts, and list navigation in a shared row that wraps on narrow screens.
 

@@ -93,7 +93,7 @@ recipients in other domains.
 
 ## Fetchmail and Vacation
 
-- **[Fetchmail](../app/Support/Pfa/FetchmailRunner.php).** Set `postfixadmin_root` in the INI file or
+- **[Fetchmail](../scripts/fetchmail.php).** Set `postfixadmin_root` in the INI file or
   generate it with `--init-config --postfixadmin-root /path/to/pfa-laravel`.
   Explicit INI database settings take precedence. Use `--check-config` to
   validate the connection and executable.

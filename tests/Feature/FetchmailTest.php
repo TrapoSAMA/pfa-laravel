@@ -80,6 +80,11 @@ final class FetchmailTest extends TestCase
         parent::tearDown();
     }
 
+    public function test_standalone_fetchmail_script_matches_the_application_runner(): void
+    {
+        self::assertFileEquals(base_path('app/Support/Pfa/FetchmailRunner.php'), base_path('scripts/fetchmail.php'));
+    }
+
     public function test_direct_operations_keep_credentials_compatible_and_enforce_mailbox_scope(): void
     {
         $new = new Fetchmail(1, 'scoped-admin');
