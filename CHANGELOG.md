@@ -6,6 +6,8 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ### Changed
 
+- Move recovery code generation and delivery into a shared operation outside the HTTP controller.
+
 - Refresh nine administration and mail server guides in Markdown. Run `bash DOCUMENTS/examples/postfix-mysql-maps.sh` to generate the [Postfix SQL maps](DOCUMENTS/POSTFIX_CONF.md).
 
 - Move the standalone PHP Fetchmail runner into application code. Update existing cron entries to point to its installed location.
