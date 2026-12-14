@@ -91,7 +91,7 @@ final class MailboxNameTest extends TestCase
             'quota' => 4096, 'active' => false,
         ], throw_exceptions: true);
 
-        $this->withSession(['pfa.admin.username' => 'test-admin', 'pfa.language' => 'en']);
+        $this->withPortalSession(['pfa.admin.username' => 'test-admin', 'pfa.language' => 'en']);
 
         foreach ([
             [['active' => '1'], [self::OWNER]],
@@ -155,7 +155,7 @@ final class MailboxNameTest extends TestCase
     public function test_existing_form_navigation_and_hook_limits_in_both_layouts(): void
     {
         global $CONF;
-        $this->withSession(['pfa.mailbox.username' => self::OWNER, 'pfa.language' => 'en']);
+        $this->withPortalSession(['pfa.mailbox.username' => self::OWNER, 'pfa.language' => 'en']);
         foreach ([false, true] as $modern) {
             $CONF['modern_ui'] = $modern;
             $this->get('/users/main.php')->assertOk()->assertSee('table=mailboxname');
@@ -170,7 +170,7 @@ final class MailboxNameTest extends TestCase
         $this->post(self::EDIT, ['value' => ['name' => ['invalid']]])->assertBadRequest();
         $this->get('/users/edit.php?table=mailboxname&edit='.self::OTHER)->assertRedirect('/users/main.php');
         $this->get('/users/edit.php?table=mailboxname')->assertForbidden();
-        $this->withSession(['pfa.admin.username' => 'test-admin'])->get('/edit.php?table=mailboxname&edit='.self::OWNER)->assertForbidden();
+        $this->withPortalSession(['pfa.admin.username' => 'test-admin'])->get('/edit.php?table=mailboxname&edit='.self::OWNER)->assertForbidden();
 
         $CONF['mailbox_struct_hook'] = static function (array $fields): array {
             $fields['name']['label'] = 'Custom display name';
@@ -186,7 +186,7 @@ final class MailboxNameTest extends TestCase
         $this->get(self::EDIT)->assertRedirect('/users/main.php');
         $CONF['edit_mailbox_name'] = 'YES';
         db_execute('UPDATE test_accounts SET active = ? WHERE username = ?', [false, self::OWNER], true);
-        $this->get(self::EDIT)->assertForbidden();
+        $this->get(self::EDIT)->assertRedirect('/users/login.php')->assertSessionMissing('pfa.mailbox');
     }
 
     public function test_postedit_script_keeps_argument_order_and_failure_is_a_warning(): void

@@ -235,7 +235,7 @@ final class MailboxTest extends TestCase
             db_update('admin', 'username', 'scoped-admin', ['superadmin' => true]);
         }
 
-        $this->withSession(['pfa.admin.username' => 'scoped-admin', 'pfa.language' => 'en']);
+        $this->withPortalSession(['pfa.admin.username' => 'scoped-admin', 'pfa.language' => 'en']);
         $labels = app(PostfixAdmin::class)->labels('en');
         $actions = [
             [route('postfixadmin.admin.vacation', ['username' => self::OWNER]), $expectVacation],
@@ -288,6 +288,51 @@ final class MailboxTest extends TestCase
         }
     }
 
+    public function test_earlier_mailbox_sessions_require_sign_in_after_password_change(): void
+    {
+        $original = 'Original fixture password';
+        $password = 'Changed fixture password123!';
+        $login = ['fUsername' => self::OWNER, 'fPassword' => $original];
+        $this->post('/users/login.php', $login)->assertRedirect('/users/main.php');
+        $earlier = session('pfa.mailbox');
+
+        $this->post('/users/login.php', $login)->assertRedirect('/users/main.php');
+        $this->post('/users/password.php', [
+            'fPassword_current' => $original, 'fPassword' => $password, 'fPassword2' => $password,
+        ])->assertRedirect('/users/main.php');
+
+        $this->get('/users/main.php')->assertRedirect('/users/login.php')->assertSessionMissing('pfa.mailbox');
+        $this->withSession(['pfa.mailbox' => $earlier])
+            ->post('/users/edit.php?table=alias&edit='.self::OWNER)
+            ->assertRedirect('/users/login.php')->assertSessionMissing('pfa.mailbox');
+        $this->post('/users/login.php', ['fUsername' => self::OWNER, 'fPassword' => $password])
+            ->assertRedirect('/users/main.php');
+        $this->get('/users/main.php')->assertOk();
+    }
+
+    public function test_admin_session_uses_current_privileges_and_requires_an_active_account(): void
+    {
+        $username = 'scoped-admin';
+        $password = 'Admin fixture password123!';
+        db_update('admin', 'username', $username, ['password' => pacrypt($password), 'superadmin' => true]);
+        $this->post('/login.php', ['fUsername' => $username, 'fPassword' => $password])->assertRedirect('/main.php');
+        $state = session('pfa.admin');
+        $this->get('/list.php?table=admin')->assertOk();
+
+        db_update('admin', 'username', $username, ['superadmin' => false]);
+        $this->get('/list.php?table=admin')->assertRedirect('/main.php');
+        $this->get('/edit.php?table=admin')->assertRedirect('/main.php');
+        $this->getJson('/list.php?table=admin')->assertForbidden();
+        $this->get('/main.php')->assertOk();
+
+        db_update('admin', 'username', $username, ['active' => false]);
+        $this->get('/main.php')->assertRedirect('/login.php')->assertSessionMissing('pfa.admin');
+
+        db_execute('DELETE FROM '.table_by_key('admin').' WHERE username = ?', [$username]);
+        $this->withSession(['pfa.admin' => $state])
+            ->get('/main.php')->assertRedirect('/login.php')->assertSessionMissing('pfa.admin');
+    }
+
     public function test_web_overview_forms_smtp_mfa_and_recovery_use_the_same_mailbox(): void
     {
         global $CONF;
@@ -301,7 +346,7 @@ final class MailboxTest extends TestCase
         self::assertNull($mailboxes->find(self::OTHER));
         self::assertSame([$username], array_keys($mailboxes->search(['active' => '1'], [], 1, 0)));
         $edit = '/edit.php?table=mailbox&edit='.rawurlencode($username);
-        $this->withSession($auth);
+        $this->withPortalSession($auth);
         foreach ([false, true] as $modern) {
             $CONF['modern_ui'] = $modern;
             $this->get('/list.php?table=mailbox')->assertOk()->assertSee($username)->assertDontSee(self::OTHER);
@@ -321,6 +366,8 @@ final class MailboxTest extends TestCase
         $this->post($edit, ['reset_totp' => '1'])->assertRedirect($edit);
         self::assertNull(db_query_one('SELECT totp_secret FROM test_managed_mailboxes WHERE username = ?', [$username])['totp_secret']);
 
+        $this->post('/users/login.php', ['fUsername' => $username, 'fPassword' => 'Original fixture password'])
+            ->assertRedirect('/users/main.php');
         $code = 'Synthetic mailbox recovery token';
         db_update('mailbox', 'username', $username, ['token' => pacrypt($code), 'token_validity' => date('Y-m-d H:i:s', time() + 600)]);
         $password = 'Recovered fixture password123!';
@@ -328,6 +375,7 @@ final class MailboxTest extends TestCase
             'fUsername' => $username, 'fCode' => $code, 'fPassword' => $password, 'fPassword2' => $password,
         ])->assertRedirect('/users/login.php');
         self::assertTrue((new Login('mailbox'))->login($username, $password));
+        $this->get('/users/main.php')->assertRedirect('/users/login.php')->assertSessionMissing('pfa.mailbox');
         app(PostfixAdmin::class)->labels('en');
         self::assertFalse((new Mailbox)->recover($username, $code, '', $password, $password)['success']);
 
@@ -341,7 +389,7 @@ final class MailboxTest extends TestCase
         }
 
         $newAddress = 'web-create@allowed.test';
-        $this->withSession($auth)->post('/edit.php?table=mailbox', ['value' => [
+        $this->withPortalSession($auth)->post('/edit.php?table=mailbox', ['value' => [
             'local_part' => 'web-create', 'domain' => 'allowed.test', 'quota' => '10',
             'password' => $password, 'password2' => $password,
             'welcome_mail' => $mailpit === false ? '0' : '1',

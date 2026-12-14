@@ -123,7 +123,7 @@ final class DkimKeysTest extends TestCase
         }
         db_insert('dkim', ['domain_name' => 'outside.test', 'selector' => 'one', 'description' => 'Outside key'], throw_exceptions: true);
 
-        $this->withSession(['pfa.admin.username' => 'scoped-admin', 'pfa.language' => 'en', 'pfa.virtual.domain' => 'allowed.test']);
+        $this->withPortalSession(['pfa.admin.username' => 'scoped-admin', 'pfa.language' => 'en', 'pfa.virtual.domain' => 'allowed.test']);
         $list = '/list.php?table=dkim';
         $filtered = $list.'&search[description]=Visible&searchmode[description]=CONT';
         foreach ([false, true] as $modern) {
@@ -157,7 +157,7 @@ final class DkimKeysTest extends TestCase
 
         $CONF['dkim_all_admins'] = 'NO';
         $this->get($list)->assertForbidden();
-        $this->withSession(['pfa.admin.username' => 'global-admin']);
+        $this->withPortalSession(['pfa.admin.username' => 'global-admin']);
         $this->get($list.'&reset_search=1&search[domain_name]=outside.test')->assertOk();
         $this->get($list.'&search[domain_name]=outside.test')->assertOk()->assertSee('Outside key');
         $CONF['dkim_all_admins'] = 'YES';
@@ -224,7 +224,7 @@ final class DkimKeysTest extends TestCase
         ] as [$author, $key]) {
             db_insert('dkim_signing', ['author' => $author, 'dkim_id' => $key], throw_exceptions: true);
         }
-        $this->withSession(['pfa.admin.username' => 'scoped-admin', 'pfa.language' => 'en', 'pfa.virtual.domain' => 'allowed.test']);
+        $this->withPortalSession(['pfa.admin.username' => 'scoped-admin', 'pfa.language' => 'en', 'pfa.virtual.domain' => 'allowed.test']);
         $list = '/list.php?table=dkimsigning';
         foreach ([false, true] as $modern) {
             $CONF['modern_ui'] = $modern;

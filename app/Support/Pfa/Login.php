@@ -27,7 +27,14 @@ class Login
      */
     public function login(string $username, string $password): bool
     {
-        $query = "SELECT password FROM {$this->key_table} WHERE username = :username AND active = :active";
+        return $this->verifiedAccount($username, $password) !== null;
+    }
+
+    /** @return array{username: string, password: string, superadmin?: bool|int|string}|null */
+    public function verifiedAccount(string $username, string $password): ?array
+    {
+        $role = $this->table === 'admin' ? ', superadmin' : '';
+        $query = "SELECT username, password$role FROM {$this->key_table} WHERE username = :username AND active = :active";
 
         $values = ['username' => $username, 'active' => true];
 
@@ -41,9 +48,9 @@ class Login
             } catch (\Exception $e) {
                 error_log(__FILE__ . " - error while trying to call pacrypt() (1): " . $e->getMessage());
                 $_ = hash_equals("not", "comparable");
-                return false; // just refuse to login?
+                return null;
             }
-            return hash_equals($row['password'], $crypt_password);
+            return hash_equals($row['password'], $crypt_password) ? $row : null;
         }
 
         // try and be near constant time regardless of whether the db user exists or not
@@ -54,7 +61,9 @@ class Login
             error_log(__FILE__ . " - error trying to call pacrypt() (2): " . $e->getMessage());
         }
 
-        return hash_equals('not', 'comparable');
+        hash_equals('not', 'comparable');
+
+        return null;
     }
 
     /**

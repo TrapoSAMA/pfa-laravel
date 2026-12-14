@@ -4,6 +4,10 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ## Unreleased
 
+### Security
+
+- Require a fresh web sign-in after an account password changes or is reset, and reject sessions for deleted or disabled accounts. Existing sessions will need to sign in again after upgrading. When an administrator loses global privileges, requests denied by the current permissions return the browser to the administration home page.
+
 ### Changed
 
 - Distribute the standalone Fetchmail runner as `scripts/fetchmail.php`. Update cron entries that call the old path inside the installation, or copy the standalone script to the polling host and use its installed path. Move the GUI connection check into application code.

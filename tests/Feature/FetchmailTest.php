@@ -152,7 +152,7 @@ final class FetchmailTest extends TestCase
         $outside = new Fetchmail(1);
         self::assertTrue($outside->create('', ['mailbox' => self::OTHER, 'src_user' => 'Outside source'] + $this->formValues())['saved']);
 
-        $this->withSession(['pfa.admin.username' => 'scoped-admin', 'pfa.language' => 'en', 'pfa.virtual.domain' => 'allowed.test']);
+        $this->withPortalSession(['pfa.admin.username' => 'scoped-admin', 'pfa.language' => 'en', 'pfa.virtual.domain' => 'allowed.test']);
         $form = '/edit.php?table=fetchmail';
         $list = '/list.php?table=fetchmail';
         foreach ([false, true] as $modern) {
@@ -219,7 +219,7 @@ final class FetchmailTest extends TestCase
         chmod($binary, 0700);
         $CONF['fetchmail_validation_enabled'] = 'YES';
         $CONF['fetchmail_binary'] = $binary;
-        $this->withSession(['pfa.admin.username' => 'scoped-admin', 'pfa.language' => 'en']);
+        $this->withPortalSession(['pfa.admin.username' => 'scoped-admin', 'pfa.language' => 'en']);
         $form = '/edit.php?table=fetchmail';
         $list = '/list.php?table=fetchmail';
         $this->post($form, ['value' => $this->formValues()])->assertRedirect($list);

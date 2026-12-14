@@ -69,7 +69,7 @@ final class DomainAliasTest extends TestCase
         }
         db_insert('domain_admins', ['username' => 'global-admin', 'domain' => 'ALL'], ['created'], true);
 
-        $this->withSession([
+        $this->withPortalSession([
             'pfa.admin.username' => 'domain-admin',
             'pfa.language' => 'en',
             'pfa.virtual.domain' => 'target.test',
@@ -159,7 +159,7 @@ final class DomainAliasTest extends TestCase
         self::assertEmpty(db_query_one("SELECT domain FROM test_domain WHERE domain = 'new-source.test'"));
 
         db_connect()->exec("DELETE FROM test_domain WHERE domain NOT IN ('ALL', 'target.test')");
-        $this->withSession(['pfa.admin.username' => 'global-admin']);
+        $this->withPortalSession(['pfa.admin.username' => 'global-admin']);
         $this->get($form)->assertOk()
             ->assertSee('name="create_domain_alias_source"', false)
             ->assertSee('name="value[alias_domain]"', false)
@@ -188,7 +188,7 @@ final class DomainAliasTest extends TestCase
         $input = ['switch_to_domain_alias' => '1', 'value' => ['domain' => 'shortcut.test']];
 
         $this->post($form, $input)->assertForbidden();
-        $this->withSession(['pfa.admin.username' => 'global-admin']);
+        $this->withPortalSession(['pfa.admin.username' => 'global-admin']);
         $this->get($form)->assertOk()
             ->assertSeeInOrder(['id="field-domain"', 'type="checkbox" id="switch-to-domain-alias"', 'class="domain-create-only-field', 'id="field-default_aliases"'], false)
             ->assertSee('Create as a domain alias');
@@ -209,7 +209,7 @@ final class DomainAliasTest extends TestCase
         $CONF['emailcheck_resolve_domain'] = false;
         $scriptMarker = $this->database.'.domain-created';
         $CONF['domain_postcreation_script'] = 'touch '.escapeshellarg($scriptMarker).' && true';
-        $this->withSession(['pfa.admin.username' => 'global-admin']);
+        $this->withPortalSession(['pfa.admin.username' => 'global-admin']);
 
         try {
             $form = '/edit.php?table=aliasdomain';
@@ -268,9 +268,11 @@ final class DomainAliasTest extends TestCase
         self::assertCount(2, db_query_all('SELECT * FROM test_domain_redirect'));
         self::assertSame([], db_query_all('SELECT * FROM test_log'));
 
-        $this->withSession(['pfa.admin.username' => 'global-admin'])->get($list)->assertOk()->assertSee('Unassigned alias fixture');
-        $this->withSession(['pfa.admin.username' => 'disabled-admin'])->get($create)->assertForbidden();
-        $this->withSession(['pfa.admin_pending' => true])->get($create)->assertRedirect('/login-mfa.php');
+        $this->withPortalSession(['pfa.admin.username' => 'global-admin'])->get($list)->assertOk()->assertSee('Unassigned alias fixture');
+        $this->withPortalSession(['pfa.admin.username' => 'disabled-admin'])->get($create)->assertRedirect('/login.php');
+        $this->withPortalSession(['pfa.admin.username' => 'global-admin']);
+        $pending = session()->pull('pfa.admin');
+        $this->withSession(['pfa.admin_pending' => $pending])->get($create)->assertRedirect('/login-mfa.php');
     }
 
     public function test_generic_list_preserves_search_pagination_export_and_admin_scope(): void
@@ -310,7 +312,7 @@ final class DomainAliasTest extends TestCase
         self::assertSame(['other.test'], array_keys($inactive->viewData('rows')));
         $this->get($list.'&reset_search=1')->assertOk()->assertSee('Shared source');
 
-        $this->withSession(['pfa.admin.username' => 'global-admin']);
+        $this->withPortalSession(['pfa.admin.username' => 'global-admin']);
         $this->get($list.'&search[alias_domain]=outside.test')->assertOk()->assertSee('Shared outside');
         $this->get($list.'&username=domain-admin&search[alias_domain]=outside.test')->assertOk()->assertDontSee('Shared outside');
     }

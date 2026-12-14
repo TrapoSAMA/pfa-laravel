@@ -145,7 +145,7 @@ final class TotpExceptionTest extends TestCase
     public function test_web_preserves_both_forms_and_revokes_only_authorized_rows(): void
     {
         global $CONF;
-        $this->withSession(['pfa.admin.username' => 'scoped-admin', 'pfa.mailbox.username' => self::OWNER, 'pfa.language' => 'en']);
+        $this->withPortalSession(['pfa.admin.username' => 'scoped-admin', 'pfa.mailbox.username' => self::OWNER, 'pfa.language' => 'en']);
         $url = '/totp-exceptions.php';
         foreach ([false, true] as $modern) {
             $CONF['modern_ui'] = $modern;

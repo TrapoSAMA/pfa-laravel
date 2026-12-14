@@ -124,7 +124,7 @@ final class AliasTest extends TestCase
         self::assertNull($aliases->find('news@outside.test'));
         self::assertSame(['news@allowed.test'], array_keys($aliases->search(['active' => 1], [], 1, 0)));
 
-        $this->withSession(['pfa.admin.username' => 'scoped-admin', 'pfa.virtual.domain' => 'allowed.test', 'pfa.language' => 'en']);
+        $this->withPortalSession(['pfa.admin.username' => 'scoped-admin', 'pfa.virtual.domain' => 'allowed.test', 'pfa.language' => 'en']);
         $url = '/list.php?table=alias&search%5Bactive%5D=1';
         $this->get($url)->assertOk()->assertSee('news@allowed.test')->assertDontSee('old@allowed.test')->assertDontSee('news@outside.test');
         $csv = $this->get($url.'&output=csv')->assertOk()->streamedContent();
@@ -153,7 +153,7 @@ final class AliasTest extends TestCase
         self::assertTrue($proxy->update(['second@outside.test'], 'remote_only'));
         self::assertFalse($proxy->hasStoreAndForward());
 
-        $this->withSession(['pfa.admin.username' => 'scoped-admin', 'pfa.mailbox.username' => $owner, 'pfa.virtual.domain' => 'allowed.test', 'pfa.language' => 'en']);
+        $this->withPortalSession(['pfa.admin.username' => 'scoped-admin', 'pfa.mailbox.username' => $owner, 'pfa.virtual.domain' => 'allowed.test', 'pfa.language' => 'en']);
         foreach ([false, true] as $modern) {
             $CONF['modern_ui'] = $modern;
             $this->get('/edit.php?table=alias')->assertOk()->assertSee('value[localpart]', false);

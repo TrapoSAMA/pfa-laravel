@@ -104,7 +104,6 @@ final class AdminPasswordTest extends TestCase
     {
         global $CONF;
         $url = '/edit.php?table=adminpassword&edit='.rawurlencode(self::OTHER);
-        $this->withSession(['pfa.admin.username' => self::ADMIN, 'pfa.language' => 'en']);
         $login = new Login('admin');
         $message = app(PostfixAdmin::class)->labels('en')['pPassword_password_current_text_error'];
         $current = self::CURRENT;
@@ -112,6 +111,7 @@ final class AdminPasswordTest extends TestCase
 
         foreach ([false, true] as $mode) {
             $CONF['modern_ui'] = $mode;
+            $this->post('/login.php', ['fUsername' => self::ADMIN, 'fPassword' => $current, 'lang' => 'en'])->assertRedirect('/main.php');
             $this->get($url)->assertOk()->assertSee('value[oldpass]', false)->assertSee(self::ADMIN)->assertDontSee(self::OTHER);
             $this->post($url, ['value' => ['oldpass' => 'wrong', 'password' => $next, 'password2' => $next]])
                 ->assertOk()->assertSee($message)->assertDontSee($next);
@@ -119,9 +119,11 @@ final class AdminPasswordTest extends TestCase
                 ->assertRedirect('/main.php')->assertSessionHas('pfa.admin_messages.success');
             self::assertTrue($login->login(self::ADMIN, $next));
             self::assertTrue($login->login(self::OTHER, self::CURRENT));
+            $this->get($url)->assertRedirect('/login.php')->assertSessionMissing('pfa.admin');
             [$current, $next] = [$next, $current];
         }
 
+        $this->post('/login.php', ['fUsername' => self::ADMIN, 'fPassword' => $current, 'lang' => 'en'])->assertRedirect('/main.php');
         $this->post($url, ['reset_totp' => '1'])->assertForbidden();
     }
 }

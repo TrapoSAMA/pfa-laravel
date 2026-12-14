@@ -144,11 +144,11 @@ final class AdminTest extends TestCase
         global $CONF;
         $list = '/list.php?table=admin';
         $edit = '/edit.php?table=admin&edit='.rawurlencode(self::OTHER);
-        $this->withSession(['pfa.admin.username' => self::OTHER, 'pfa.language' => 'en']);
+        $this->withPortalSession(['pfa.admin.username' => self::OTHER, 'pfa.language' => 'en']);
         $this->get($edit)->assertForbidden();
         $this->get($list)->assertForbidden();
 
-        $this->withSession(['pfa.admin.username' => self::ADMIN, 'pfa.language' => 'en']);
+        $this->withPortalSession(['pfa.admin.username' => self::ADMIN, 'pfa.language' => 'en']);
         foreach ([false, true] as $modern) {
             $CONF['modern_ui'] = $modern;
             $this->get($list)->assertOk()->assertSee(self::OTHER);
@@ -169,7 +169,7 @@ final class AdminTest extends TestCase
         self::assertTrue((new Login('admin'))->login(self::OTHER, self::NEXT));
         self::assertFalse((new Admin)->recover(self::OTHER, $code, '', self::CURRENT, self::CURRENT)['success']);
 
-        $this->withSession(['pfa.admin.username' => self::ADMIN, 'pfa.language' => 'en']);
+        $this->withPortalSession(['pfa.admin.username' => self::ADMIN, 'pfa.language' => 'en']);
         $CONF['totp'] = 'YES';
         db_update('admin', 'username', self::OTHER, ['totp_secret' => 'TESTFIXTURE']);
         $this->get($edit)->assertOk()->assertSee('reset_totp')->assertDontSee('TESTFIXTURE');

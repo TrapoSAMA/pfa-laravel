@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Support\PortalSession;
 use App\Support\PostfixAdmin;
 use Config;
 use Illuminate\Http\RedirectResponse;
@@ -66,7 +67,8 @@ final class LoginController
         }
 
         $login = new Login($portal);
-        if ($username === '' || ! is_string($password) || ! $login->login($username, $password)) {
+        $account = $username !== '' && is_string($password) ? $login->verifiedAccount($username, $password) : null;
+        if ($account === null) {
             RateLimiter::hit($key, 60);
             error_log(sprintf(
                 'PostfixAdmin %s login failed (username: %s, ip_address: %s)',
@@ -81,20 +83,22 @@ final class LoginController
         RateLimiter::clear($key);
         $request->session()->regenerate(true);
 
-        if ((new TotpPf($portal, $login))->usesTOTP($username)) {
-            $request->session()->put("pfa.{$portal}_pending", $username);
+        $state = PortalSession::fromAccount($account);
+        if ((new TotpPf($portal, $login))->usesTOTP($state['username'])) {
+            $request->session()->put("pfa.{$portal}_pending", $state);
 
             return redirect()->route("postfixadmin.$portal.mfa");
         }
 
-        return $this->complete($request, $username);
+        return $this->complete($request, $state);
     }
 
     public function mfa(Request $request): RedirectResponse|View
     {
         $portal = $this->portal($request);
         $this->checkSchema();
-        $username = $request->session()->get("pfa.{$portal}_pending");
+        $state = $request->session()->get("pfa.{$portal}_pending");
+        $username = $state['username'] ?? null;
 
         if (! is_string($username) || ! Config::bool('totp')) {
             $request->session()->forget("pfa.{$portal}_pending");
@@ -117,7 +121,8 @@ final class LoginController
     {
         $portal = $this->portal($request);
         $this->checkSchema();
-        $username = $request->session()->get("pfa.{$portal}_pending");
+        $state = $request->session()->get("pfa.{$portal}_pending");
+        $username = $state['username'] ?? null;
 
         if (! is_string($username) || ! Config::bool('totp')) {
             $request->session()->forget("pfa.{$portal}_pending");
@@ -144,7 +149,7 @@ final class LoginController
 
         RateLimiter::clear($key);
 
-        return $this->complete($request, $username);
+        return $this->complete($request, $state);
     }
 
     public function endSession(Request $request): RedirectResponse
@@ -166,21 +171,14 @@ final class LoginController
         abort_unless($this->backend->hasSupportedSchema(), 503);
     }
 
-    private function complete(Request $request, string $username): RedirectResponse
+    /** @param array{username: string, credential: string, was_superadmin: bool} $state */
+    private function complete(Request $request, array $state): RedirectResponse
     {
         $portal = $this->portal($request);
-        $table = table_by_key($portal);
-        $admin = db_query_one(
-            "SELECT username FROM $table WHERE username = :username AND active = :active",
-            ['username' => $username, 'active' => true],
-        );
-
         $request->session()->forget("pfa.{$portal}_pending");
-        abort_unless(isset($admin['username']), 403);
+        abort_if(PortalSession::current($portal, $state) === null, 403);
         $request->session()->regenerate(true);
-        $request->session()->put("pfa.$portal", [
-            'username' => $admin['username'],
-        ]);
+        $request->session()->put("pfa.$portal", $state);
 
         return redirect()->route("postfixadmin.$portal.main");
     }

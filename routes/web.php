@@ -31,6 +31,7 @@ use App\Http\Controllers\AdminPreferenceController;
 use App\Http\Controllers\AdminSendMailController;
 use App\Http\Controllers\AdminUpdateController;
 use App\Http\Middleware\PostfixAdminHeaders;
+use App\Http\Middleware\ValidatePortalSession;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Route;
@@ -51,7 +52,7 @@ Route::get('/images/index.php', function (): RedirectResponse {
 Route::get('/users', fn (): RedirectResponse => redirect()->route('postfixadmin.mailbox.login'));
 Route::get('/users/index.php', fn (): RedirectResponse => redirect()->route('postfixadmin.mailbox.login'));
 
-Route::middleware(PostfixAdminHeaders::class)->group(function (): void {
+Route::middleware([PostfixAdminHeaders::class, ValidatePortalSession::class])->group(function (): void {
     Route::match(['get', 'post'], '/setup.php', SetupController::class)->name('postfixadmin.setup');
     Route::get('/upgrade.php', fn (): RedirectResponse => redirect()->route('postfixadmin.setup'));
     Route::post('/upgrade.php', SchemaUpgradeController::class)->name('postfixadmin.upgrade');
@@ -61,7 +62,7 @@ Route::middleware(PostfixAdminHeaders::class)->group(function (): void {
     Route::get('/login.php', [LoginController::class, 'show'])->name('postfixadmin.admin.login');
     Route::post('/login.php', [LoginController::class, 'authenticate']);
     Route::get('/login-mfa.php', [LoginController::class, 'mfa'])->name('postfixadmin.admin.mfa');
-    Route::post('/login-mfa.php', [LoginController::class, 'confirmMfa']);
+    Route::post('/login-mfa.php', [LoginController::class, 'confirmMfa'])->name('postfixadmin.admin.mfa.confirm');
     Route::post('/logout', [LoginController::class, 'endSession'])->name('postfixadmin.admin.logout');
     Route::get('/main.php', AdminMainController::class)->name('postfixadmin.admin.main');
     Route::match(['get', 'post'], '/list.php', AccountListController::class)->name('postfixadmin.admin.list');
@@ -91,11 +92,11 @@ Route::middleware(PostfixAdminHeaders::class)->group(function (): void {
     Route::match(['get', 'post'], '/viewlog.php', AdminLogController::class)->name('postfixadmin.admin.log');
 });
 
-Route::prefix('users')->middleware(PostfixAdminHeaders::class)->name('postfixadmin.mailbox.')->group(function (): void {
+Route::prefix('users')->middleware([PostfixAdminHeaders::class, ValidatePortalSession::class])->name('postfixadmin.mailbox.')->group(function (): void {
     Route::get('/login.php', [LoginController::class, 'show'])->name('login');
     Route::post('/login.php', [LoginController::class, 'authenticate']);
     Route::get('/login-mfa.php', [LoginController::class, 'mfa'])->name('mfa');
-    Route::post('/login-mfa.php', [LoginController::class, 'confirmMfa']);
+    Route::post('/login-mfa.php', [LoginController::class, 'confirmMfa'])->name('mfa.confirm');
     Route::post('/logout', [LoginController::class, 'endSession'])->name('logout');
     Route::post('/delete.php', DeleteAccountItemController::class)->name('delete');
     Route::match(['get', 'post'], '/edit.php', EditAccountItemController::class)->name('edit');

@@ -121,7 +121,7 @@ final class VacationTest extends TestCase
     {
         global $CONF;
         $owner = self::OWNER;
-        $this->withSession(['pfa.admin.username' => 'scoped-admin', 'pfa.mailbox.username' => $owner, 'pfa.language' => 'en']);
+        $this->withPortalSession(['pfa.admin.username' => 'scoped-admin', 'pfa.mailbox.username' => $owner, 'pfa.language' => 'en']);
         $this->get('/vacation.php?username='.rawurlencode(self::OTHER))->assertForbidden();
         $this->get('/vacation.php?username='.rawurlencode($owner))->assertOk()->assertSee('fSubject');
         $url = '/users/vacation.php';

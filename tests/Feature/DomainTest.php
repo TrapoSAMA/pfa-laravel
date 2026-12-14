@@ -214,7 +214,7 @@ final class DomainTest extends TestCase
     {
         global $CONF;
         $list = '/list.php?table=domain';
-        $this->withSession(['pfa.admin.username' => 'scoped-admin', 'pfa.virtual.domain' => 'outside.test', 'pfa.language' => 'en']);
+        $this->withPortalSession(['pfa.admin.username' => 'scoped-admin', 'pfa.virtual.domain' => 'outside.test', 'pfa.language' => 'en']);
         foreach ([false, true] as $modern) {
             $CONF['modern_ui'] = $modern;
             $this->get($list)->assertOk()->assertSee('allowed.test')->assertDontSee('outside.test')
@@ -233,7 +233,7 @@ final class DomainTest extends TestCase
         }
         $this->post('/domain-smtp.php', ['domain' => 'outside.test', 'enabled' => '0'])->assertForbidden();
         $this->post('/domain-smtp.php', ['domain' => 'allowed.test', 'enabled' => '0'])->assertRedirect($list);
-        $this->withSession(['pfa.admin.username' => 'global-admin']);
+        $this->withPortalSession(['pfa.admin.username' => 'global-admin']);
         $this->get('/edit.php?table=domain')->assertOk()->assertSee('value[domain]', false);
         $this->get('/edit.php?table=domain&edit=allowed.test')->assertOk()->assertSee('value[password_expiry]', false);
         $this->post('/edit.php?table=domain', ['value' => ['domain' => 'web-created.example.test', 'default_aliases' => '0']])
