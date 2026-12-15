@@ -415,18 +415,19 @@ final class Rules
         }
         $options = [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION];
         if ($driver === 'mysql' && filter_var($settings['db_use_ssl'], FILTER_VALIDATE_BOOL)) {
+            $mysqlAttributePrefix = class_exists(\Pdo\Mysql::class) ? \Pdo\Mysql::class . '::ATTR_' : PDO::class . '::MYSQL_ATTR_';
             foreach ([
-                PDO::MYSQL_ATTR_SSL_KEY => 'db_ssl_key',
-                PDO::MYSQL_ATTR_SSL_CERT => 'db_ssl_cert',
-                PDO::MYSQL_ATTR_SSL_CA => 'db_ssl_ca',
-                PDO::MYSQL_ATTR_SSL_CAPATH => 'db_ssl_ca_path',
-                PDO::MYSQL_ATTR_SSL_CIPHER => 'db_ssl_cipher',
+                constant($mysqlAttributePrefix . 'SSL_KEY') => 'db_ssl_key',
+                constant($mysqlAttributePrefix . 'SSL_CERT') => 'db_ssl_cert',
+                constant($mysqlAttributePrefix . 'SSL_CA') => 'db_ssl_ca',
+                constant($mysqlAttributePrefix . 'SSL_CAPATH') => 'db_ssl_ca_path',
+                constant($mysqlAttributePrefix . 'SSL_CIPHER') => 'db_ssl_cipher',
             ] as $option => $key) {
                 if ($settings[$key] !== '') {
                     $options[$option] = $settings[$key];
                 }
             }
-            $options[PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT] = filter_var($settings['db_ssl_verify_server_cert'], FILTER_VALIDATE_BOOL);
+            $options[constant($mysqlAttributePrefix . 'SSL_VERIFY_SERVER_CERT')] = filter_var($settings['db_ssl_verify_server_cert'], FILTER_VALIDATE_BOOL);
         }
         try {
             $this->database = new PDO($dsn, $settings['db_username'], $settings['db_password'], $options);

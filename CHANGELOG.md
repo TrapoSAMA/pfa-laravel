@@ -18,6 +18,10 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 - Compact the virtual list overview by placing the domain summary, counts, and list navigation in a shared row that wraps on narrow screens.
 
+### Fixed
+
+- Fix PHP 8.5 deprecation notices when the application, Fetchmail, or Vacation connects to MySQL over TLS.
+
 ## 4.1.0-rc.2 (2026-12-12)
 
 ### Changed
