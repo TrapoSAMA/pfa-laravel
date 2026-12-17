@@ -289,6 +289,136 @@ final class FetchmailTest extends TestCase
         }
     }
 
+    public function test_mailbox_portal_is_opt_in_and_scopes_every_operation_to_the_signed_in_owner(): void
+    {
+        global $CONF;
+        $this->withPortalSession(['pfa.mailbox.username' => self::OWNER, 'pfa.admin.username' => 'scoped-admin', 'pfa.language' => 'en']);
+        $list = '/users/list.php?table=fetchmail';
+        $form = '/users/edit.php?table=fetchmail';
+        $this->get($list)->assertForbidden();
+        $this->get($form)->assertForbidden();
+        foreach (['user_fetchmail' => 'YES', 'fetchmail_validation_enabled' => 'YES'] as $name => $value) {
+            $CONF[$name] = $value;
+            \App\Support\Pfa\Config::write($name, $value);
+        }
+        $this->get($form)->assertOk()->assertDontSee('name="value[mailbox]"', false)
+            ->assertSee('js/fetchmail.js', false)->assertSee('/users/list.php?table=fetchmail', false);
+        $this->post($form, ['value' => ['mailbox' => self::OTHER] + $this->formValues()])->assertRedirect($list);
+        $row = db_query_one('SELECT * FROM test_fetch_rules');
+        self::assertSame(self::OWNER, $row['mailbox']);
+        self::assertSame('allowed.test', $row['domain']);
+        $id = (string) $row['id'];
+        $this->get($list)->assertOk()->assertSee('/users/validate-fetchmail.php', false)->assertSee('fixture user');
+        $this->get('/users/list.php?table=domain')->assertForbidden();
+        $this->post('/users/editactive.php', ['table' => 'fetchmail', 'id' => $id, 'active' => '1'])->assertRedirect($list);
+        self::assertSame(0, (int) db_query_one('SELECT active FROM test_fetch_rules')['active']);
+        db_insert('mailbox', ['username' => 'peer@allowed.test', 'domain' => 'allowed.test', 'local_part' => 'peer', 'name' => 'Peer',
+            'maildir' => 'allowed.test/peer/', 'password' => 'unused'], throw_exceptions: true);
+        foreach (['peer@allowed.test', self::OTHER] as $mailbox) {
+            self::assertTrue((new Fetchmail(1, $mailbox, 0))->create('', ['src_user' => $mailbox] + $this->formValues())['saved']);
+        }
+        $peer = (string) db_query_one("SELECT id FROM test_fetch_rules WHERE mailbox = 'peer@allowed.test'")['id'];
+        $this->get($list.'&username=scoped-admin')->assertDontSee('peer@allowed.test')->assertDontSee(self::OTHER);
+        self::assertStringNotContainsString('peer@allowed.test', $this->get($list.'&output=csv')->streamedContent());
+        $this->post('/users/validate-fetchmail.php', ['id' => $peer])->assertForbidden();
+        $this->post($form.'&edit='.$peer, ['value' => ['src_user' => 'changed']])->assertRedirect($list);
+        $this->post('/users/delete.php', ['table' => 'fetchmail', 'delete' => $peer])->assertRedirect($list);
+        self::assertSame('peer@allowed.test', db_query_one('SELECT src_user FROM test_fetch_rules WHERE id = ?', [$peer])['src_user']);
+        $this->get('/list.php?table=fetchmail')->assertOk()->assertSee('peer@allowed.test')->assertSee('fixture user')->assertDontSee(self::OTHER);
+        db_insert('admin', ['username' => 'global-admin', 'password' => 'unused', 'superadmin' => 1], throw_exceptions: true);
+        db_insert('domain_admins', ['username' => 'global-admin', 'domain' => 'ALL'], ['created'], true);
+        $this->withPortalSession(['pfa.admin.username' => 'global-admin', 'pfa.mailbox.username' => self::OWNER, 'pfa.language' => 'en']);
+        $this->get('/list.php?table=fetchmail')->assertOk()->assertSee('peer@allowed.test')->assertSee('fixture user')->assertSee(self::OTHER);
+        $this->post('/users/delete.php', ['table' => 'fetchmail', 'delete' => $id])->assertRedirect($list);
+        self::assertNull(db_query_one('SELECT id FROM test_fetch_rules WHERE id = ?', [$id]));
+    }
+
+    public function test_oauth_web_checks_getmail_before_redirect_and_rejects_replay(): void
+    {
+        global $CONF;
+        $file = $this->database.'.json';
+        $binary = $this->database.'.getmail';
+        $key = $this->database.'.key';
+        $this->beforeApplicationDestroyed(static function () use ($file, $binary, $key): void {
+            @unlink($file);
+            @unlink($binary);
+            @unlink($key);
+        });
+        file_put_contents($key, random_bytes(32));
+        file_put_contents($file, json_encode([
+            'callback' => 'https://example.test/fetchmail-oauth.php', 'token_dir' => dirname($key),
+            'microsoft' => ['client_id' => 'id', 'client_secret' => 'secret'],
+        ]));
+        foreach (['fetchmail_validation_enabled' => 'YES', 'getmail_binary' => $binary,
+            'fetchmail_allowed_endpoints' => 'outlook.office365.com:993', 'fetchmail_oauth_file' => $file,
+            'fetchmail_password_key_file' => $key] as $name => $value) {
+            $CONF[$name] = $value;
+            \App\Support\Pfa\Config::write($name, $value);
+        }
+        $this->withPortalSession(['pfa.admin.username' => 'scoped-admin', 'pfa.language' => 'en']);
+        $this->get('/edit.php?table=fetchmail')->assertOk()->assertSee('data-oauth-hosts="outlook.office365.com"', false);
+        $this->post('/edit.php?table=fetchmail', ['value' => [
+            'protocol' => 'IMAP', 'src_server' => 'outlook.office365.com', 'src_port' => '0',
+            'src_user' => 'user@example.test', 'src_password' => '',
+        ] + $this->formValues()])->assertRedirect('/list.php?table=fetchmail');
+        $row = db_query_one("SELECT * FROM test_fetch_rules WHERE domain = 'allowed.test'");
+        self::assertSame('oauth:pending', $row['src_password']);
+        $id = (string) $row['id'];
+        $this->post('/validate-fetchmail.php', compact('id'))->assertSessionHas('pfa.admin_errors',
+            ['getmail6 is missing or cannot run. Contact the administrator.']);
+        file_put_contents($binary, "#!/bin/sh\necho 'getmail 5.1'\n");
+        chmod($binary, 0700);
+        self::assertFalse(\PostfixAdmin\Fetchmail\hasGetmail6($binary));
+        file_put_contents($binary, "#!/bin/sh\necho 'getmail 6.18.13'\n");
+        $response = $this->post('/validate-fetchmail.php', compact('id'));
+        $url = $response->headers->get('Location');
+        self::assertSame('login.microsoftonline.com', parse_url($url, PHP_URL_HOST));
+        parse_str(parse_url($url, PHP_URL_QUERY), $query);
+        self::assertStringContainsString('IMAP.AccessAsUser.All', $query['scope']);
+        $this->get('/fetchmail-oauth.php?state=bad')->assertForbidden();
+        $this->get('/fetchmail-oauth.php?state='.$query['state'])->assertForbidden();
+        self::assertSame(0, (int) db_query_one('SELECT active FROM test_fetch_rules WHERE id = ?', [$id])['active']);
+        self::assertSame(['getmail6 missing or not executable', 2],
+            \PostfixAdmin\Fetchmail\pollOAuth(['getmail_binary' => '/missing/getmail'], $row));
+    }
+
+    public function test_oauth_credentials_are_bound_to_the_rule_and_delivery_cleans_temporary_files(): void
+    {
+        require_once app_path('Support/Pfa/FetchmailRunner.php');
+        $dir = $this->database.'.tokens';
+        mkdir($dir, 0700);
+        $client = ['token_dir' => $dir];
+        $rule = ['id' => 1, 'src_user' => 'owner@example.test', 'mailbox' => self::OWNER,
+            'src_server' => 'imap.gmail.com', 'protocol' => 'IMAP', 'usessl' => 1, 'src_port' => 993,
+            'keep' => 1, 'fetchall' => 0, 'src_password' => 'oauth:'.bin2hex(random_bytes(24))];
+        $key = random_bytes(32);
+        $binary = $dir.'/getmail';
+        $token = $dir.'/token';
+        $path = \PostfixAdmin\Fetchmail\oauthPath($client, $rule);
+        try {
+            \PostfixAdmin\Fetchmail\storeRefresh($client, $rule, $key, 'fixture-refresh');
+            self::assertStringNotContainsString('fixture-refresh', file_get_contents($path));
+            self::assertSame('fixture-refresh', \PostfixAdmin\Fetchmail\readRefresh($client, $rule, $key));
+            $config = \PostfixAdmin\Fetchmail\getmailConfig($rule, [], $token);
+            self::assertStringContainsString('imap_search = UNSEEN', $config);
+            self::assertStringContainsString('delete = false', $config);
+            file_put_contents($binary, <<<'SH'
+#!/bin/sh
+test "$1" = --getmaildir && test "$3" = --rcfile && test "$(cat "$2/token")" = fixture-access && grep -q 'use_xoauth2 = true' "$4"
+SH);
+            chmod($binary, 0700);
+            self::assertSame(['getmail6 OK', 0], \PostfixAdmin\Fetchmail\deliverOAuth($binary, $dir, $token, $config, 'fixture-access'));
+            self::assertFileDoesNotExist($token);
+            self::assertFileDoesNotExist($token.'.rc');
+            $this->expectException(\RuntimeException::class);
+            \PostfixAdmin\Fetchmail\readRefresh($client, ['mailbox' => self::OTHER] + $rule, $key);
+        } finally {
+            @unlink($path);
+            @unlink($binary);
+            @rmdir($dir);
+        }
+    }
+
     /** @return array<string, string> */
     private function formValues(): array
     {

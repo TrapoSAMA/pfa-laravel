@@ -71,12 +71,12 @@
                         <div class="d-flex flex-wrap align-items-center gap-1">
                             @if (!empty($row['_can_edit']) && $id !== null)
                                 <a class="btn btn-sm btn-outline-secondary list-action-icon" title="{{ $labels['edit'] }}" aria-label="{{ $labels['edit'] }}"
-                                   href="{{ route('postfixadmin.admin.edit', ['table' => $table, 'edit' => $id]) }}">
+                                   href="{{ route((request()->routeIs('postfixadmin.mailbox.*') ? 'postfixadmin.mailbox.' : 'postfixadmin.admin.') . 'edit', ['table' => $table, 'edit' => $id]) }}">
                                     <i class="ti ti-pencil" aria-hidden="true"></i>
                                 </a>
                             @endif
                             @if ($fetchmailValidation && !empty($row['_can_edit']) && $id !== null)
-                                <form method="post" action="{{ route('postfixadmin.admin.fetchmail.validate') }}">
+                                <form method="post" action="{{ route((request()->routeIs('postfixadmin.mailbox.*') ? 'postfixadmin.mailbox.' : 'postfixadmin.admin.') . 'fetchmail.validate') }}">
                                     @csrf
                                     <input type="hidden" name="id" value="{{ $id }}">
                                     <button type="submit" class="btn btn-sm btn-outline-secondary">{{ $labels['pFetchmail_validate_connection'] }}</button>
@@ -88,7 +88,7 @@
                                 {{ $labels['pFetchmail_details'] }}
                             </button>
                             @if (!empty($row['_can_delete']) && $id !== null)
-                                <form method="post" action="{{ route('postfixadmin.admin.delete') }}"
+                                <form method="post" action="{{ route((request()->routeIs('postfixadmin.mailbox.*') ? 'postfixadmin.mailbox.' : 'postfixadmin.admin.') . 'delete') }}"
                                       data-delete-confirm="{{ sprintf($labels['confirm_delete_fetchmail'], $row['mailbox'] ?? $id) }}">
                                     @csrf
                                     <input type="hidden" name="table" value="{{ $table }}">

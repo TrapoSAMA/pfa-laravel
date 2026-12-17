@@ -115,7 +115,7 @@ final class PortalNavigation
     private static function mailboxMenu(string $username): array
     {
         return self::orderedMenu(array_column(self::mailboxActions($username), 0, 1), [
-            'pUsersMenu_vacation', 'pUsersMenu_edit_alias', 'pUsersMenu_edit_name',
+            'pUsersMenu_vacation', 'pUsersMenu_edit_alias', 'pUsersMenu_edit_name', 'pMenu_fetchmail',
             ...self::mailboxSecurityMenu(),
         ]);
     }
@@ -227,6 +227,9 @@ final class PortalNavigation
     {
         $actions = [];
 
+        if (\App\Support\Pfa\Fetchmail::userEnabled()) {
+            $actions[] = [route('postfixadmin.mailbox.list', ['table' => 'fetchmail']), 'pMenu_fetchmail', 'pUsersMain_fetchmail'];
+        }
         if (app(Vacation::class)->supported()) {
             $onVacation = $showVacationStatus && app(Vacation::class)->isAway($username);
             $actions[] = [route('postfixadmin.mailbox.vacation'), 'pUsersMenu_vacation', $onVacation ? 'pUsersMain_vacationSet' : 'pUsersMain_vacation'];

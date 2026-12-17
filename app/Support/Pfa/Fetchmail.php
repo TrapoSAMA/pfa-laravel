@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Support\Pfa;
 
+use PostfixAdmin\Fetchmail as Mail;
 use Illuminate\Database\Query\Builder;
 
 final class Fetchmail extends AutoNumberedAccount
@@ -45,12 +46,32 @@ final class Fetchmail extends AutoNumberedAccount
     /** @var list<string> */
     private array $mailboxes = [];
 
+    public static function userEnabled(): bool
+    {
+        return Config::bool('fetchmail') && Config::bool('user_fetchmail');
+    }
+
+    protected function mayAccess(): bool
+    {
+        if ($this->administratorPortal) {
+            return parent::mayAccess();
+        }
+
+        return self::userEnabled() && $this->actor !== ''
+            && $this->database->table('mailbox')->where('username', $this->actor)->where('active', true)->exists();
+    }
+
+    public function webformConfig(): array
+    {
+        return parent::webformConfig() + ['user_hardcoded_field' => self::userEnabled() ? 'mailbox' : ''];
+    }
+
     protected function recordFields(): array
     {
         $src_auth_options = ['password', 'kerberos_v5', 'kerberos', 'kerberos_v4', 'gssapi', 'cram-md5', 'otp', 'ntlm', 'msn', 'ssh', 'any'];
         $src_protocol_options = ['POP3', 'IMAP', 'POP2', 'ETRN', 'AUTO'];
 
-        $extra = Config::intbool('fetchmail_extra_options');
+        $extra = $this->administratorPortal ? Config::intbool('fetchmail_extra_options') : 0;
         require_once __DIR__ . '/FetchmailRunner.php';
 
         $fields = [
@@ -80,7 +101,12 @@ final class Fetchmail extends AutoNumberedAccount
             'modified' => AccountField::define(0, 0, 1, 'ts', 'last_modified', ''),
         ];
 
-        if ($this->domains !== []) {
+        if (!$this->administratorPortal) {
+            $this->mailboxes = [$this->actor];
+            $fields['mailbox']['default'] = $this->actor;
+            $fields['mailbox']['display_in_form'] = 0;
+            $fields['mailbox']['editable'] = 0;
+        } elseif ($this->domains !== []) {
             $handler = new Mailbox(0, $this->actor);
             $rows = $handler->search();
             $this->mailboxes = array_keys($rows);
@@ -96,12 +122,26 @@ final class Fetchmail extends AutoNumberedAccount
 
     protected function scope(): Builder
     {
-        return $this->database->table('fetchmail')->whereIn('domain', $this->domains);
+        $query = $this->database->table('fetchmail');
+
+        return $this->administratorPortal
+            ? $query->whereIn('domain', $this->domains)
+            : $query->where('mailbox', $this->actor);
     }
 
     protected function validateOperation(array &$values, array &$errors): void
     {
-        if ($this->new || array_key_exists('mailbox', $values)) {
+        if (!$this->administratorPortal) {
+            $values['mailbox'] = $this->actor;
+            $values['domain'] = explode('@', $this->actor, 2)[1] ?? '';
+            foreach (['mda', 'extra_options', 'sslcertpath', 'sslfingerprint'] as $option) {
+                if ($this->new) {
+                    $values[$option] = '';
+                } else {
+                    unset($values[$option]);
+                }
+            }
+        } elseif ($this->new || array_key_exists('mailbox', $values)) {
             $mailbox = $values['mailbox'] ?? null;
             $domain = is_string($mailbox) ? (explode('@', $mailbox)[1] ?? '') : '';
             if (! in_array($mailbox, $this->mailboxes, true) || ! in_array($domain, $this->domains, true)) {
@@ -117,13 +157,25 @@ final class Fetchmail extends AutoNumberedAccount
                 $errors['src_server'] = $message;
             }
         }
+        if (isset($values['protocol'], $values['usessl'], $values['src_port']) && (int) $values['src_port'] === 0
+            && in_array($values['protocol'], ['POP3', 'IMAP'], true)) {
+            $ssl = Mail\enabled($values['usessl']);
+            $values['src_port'] = $values['protocol'] === 'IMAP' ? ($ssl ? 993 : 143) : ($ssl ? 995 : 110);
+        }
+        if (Mail\oauthProvider($values) !== null && in_array(strtolower($values['src_server']), self::oauthHosts(), true)) {
+            if ($this->new) {
+                $values['src_password'] = 'oauth:pending';
+            } else {
+                unset($values['src_password']);
+            }
+        }
         foreach (['src_user' => 'pFetchmail_user_missing', 'src_password' => 'pFetchmail_password_missing'] as $field => $error) {
             if (array_key_exists($field, $values) && $values[$field] === '') {
                 $errors[$field] = Config::lang($error);
             }
         }
         $keyFile = Config::read_string('fetchmail_password_key_file');
-        if (!isset($errors['src_password']) && isset($values['src_password']) && $keyFile !== '') {
+        if (!isset($errors['src_password']) && isset($values['src_password']) && $keyFile !== '' && $values['src_password'] !== 'oauth:pending') {
             try {
                 $values['src_password'] = \PostfixAdmin\Fetchmail\encodePassword(base64_decode($values['src_password'], true), $keyFile);
             } catch (\RuntimeException) {
@@ -135,6 +187,25 @@ final class Fetchmail extends AutoNumberedAccount
         }
     }
 
+    /** @return list<string> */
+    public static function oauthHosts(): array
+    {
+        $file = Config::read_string('fetchmail_oauth_file');
+        if (!self::validationEnabled() || !str_starts_with($file, '/')) {
+            return [];
+        }
+        $settings = json_decode((string) @file_get_contents($file), true);
+        $hosts = [];
+        foreach (['imap.gmail.com', 'imap.googlemail.com', 'outlook.office365.com'] as $host) {
+            $rule = ['src_server' => $host, 'protocol' => 'IMAP', 'usessl' => true, 'src_port' => 993];
+            if (isset($settings[Mail\oauthProvider($rule)]) && Mail\destinationAllowed($rule, Config::read_string('fetchmail_allowed_endpoints'))) {
+                $hosts[] = $host;
+            }
+        }
+
+        return $hosts;
+    }
+
     public static function validationEnabled(): bool
     {
         return Config::bool('fetchmail_validation_enabled');
@@ -143,6 +214,21 @@ final class Fetchmail extends AutoNumberedAccount
     protected function prepareWrite(int|string|null $id, array $values): ?array
     {
         $enabled = self::validationEnabled();
+        if (!$this->administratorPortal) {
+            $existing = $id === null ? [] : (array) $this->scope()->where('id', $id)->first();
+            $rule = array_replace($existing, $values);
+            if ($existing !== [] && !isset($values['src_password'])
+                && Mail\connectionChanged($existing, array_intersect_key($values, array_flip(['src_server', 'src_port', 'protocol', 'usessl', 'src_user'])))) {
+                if (!in_array(strtolower($rule['src_server']), self::oauthHosts(), true) || Mail\oauthProvider($rule) === null) {
+                    return null;
+                }
+                $values['src_password'] = 'oauth:pending';
+            }
+            if (!Mail\destinationAllowed($rule, Config::read_string('fetchmail_allowed_endpoints'))
+                || !in_array(strtoupper($rule['protocol']), ['IMAP', 'POP3'], true)) {
+                return null;
+            }
+        }
         if (!$enabled && $id === null) {
             return $values;
         }
@@ -151,6 +237,18 @@ final class Fetchmail extends AutoNumberedAccount
             return $values;
         }
         require_once __DIR__ . '/FetchmailRunner.php';
+        if ($record !== null && str_starts_with((string) $record->src_password, 'oauth:')) {
+            if (!$enabled) {
+                return null;
+            }
+            if (Mail\oauthProvider(array_replace((array) $record, $values)) !== null) {
+                unset($values['src_password']);
+            } elseif (empty($values['src_password'])) {
+                return null;
+            } else {
+                $this->discardToken((array) $record);
+            }
+        }
         if ($record === null || \PostfixAdmin\Fetchmail\connectionChanged((array) $record, $values)) {
             $values['validation_state'] = \PostfixAdmin\Fetchmail\pendingValidation();
             if ($enabled) {
@@ -165,12 +263,82 @@ final class Fetchmail extends AutoNumberedAccount
 
     public function validateConnection(string $id): ?string
     {
+        $result = $this->authorizeConnection($id);
+
+        return is_array($result) ? 'pending' : $result;
+    }
+
+    public function authorizeConnection(string $id, ?array $flow = null, string $code = ''): array|string|null
+    {
         if (!self::validationEnabled() || empty($this->find($id)['_can_edit'])) {
             return null;
         }
         $row = $this->scope()->where('id', $id)->first();
         if ($row === null) {
             return null;
+        }
+        $rule = (array) $row;
+        $file = Config::read_string('fetchmail_oauth_file');
+        $provider = Mail\oauthProvider($rule);
+        $marked = str_starts_with($row->src_password, 'oauth:');
+        if ($flow !== null && ($flow['version'] !== $row->validation_state || $flow['provider'] !== $provider)) {
+            return 'pending';
+        }
+        if ($provider !== null && $file !== '' && ($marked || in_array(strtolower($row->src_server), self::oauthHosts(), true))) {
+            if (!Mail\destinationAllowed($rule, Config::read_string('fetchmail_allowed_endpoints'))) {
+                return 'unsupported';
+            }
+            if (!Mail\hasGetmail6(Config::read_string('getmail_binary') ?: '/usr/bin/getmail')) {
+                return 'getmail_missing';
+            }
+            try {
+                $client = Mail\oauthSettings($file, $provider);
+                $key = Mail\passwordKey(Config::read_string('fetchmail_password_key_file'));
+                Mail\getmailConfig($rule, ['dovecot_deliver' => '/usr/lib/dovecot/deliver'], '/tmp/check');
+                if (!function_exists('curl_init') || !in_array('imaps', curl_version()['protocols'], true)) {
+                    return 'oauth_config';
+                }
+            } catch (\RuntimeException) {
+                return 'oauth_config';
+            }
+            $oauth = new FetchmailOAuth($client['client_id'], $client['client_secret'], $client['callback'], $provider, $client['token']);
+            if ($flow === null) {
+                $state = bin2hex(random_bytes(32));
+                $verifier = bin2hex(random_bytes(32));
+
+                return [
+                    'url' => $oauth->authorizationUrl($row->src_user, $state, $verifier),
+                    'flow' => compact('state', 'verifier', 'provider', 'id') + ['version' => $row->validation_state, 'expires' => time() + 600],
+                ];
+            }
+            if ($code === '') {
+                return 'oauth_retry';
+            }
+            try {
+                $tokens = $oauth->exchange($code, $flow['verifier'], $row->src_user);
+                if (!$oauth->checkMailbox($rule, $tokens['access_token'])) {
+                    return 'oauth_retry';
+                }
+                $rule['src_password'] = 'oauth:'.bin2hex(random_bytes(24));
+                Mail\storeRefresh($client, $rule, $key, $tokens['refresh_token']);
+            } catch (\Throwable) {
+                return 'oauth_retry';
+            }
+            $saved = $this->scope()->where('id', $id)->where('validation_state', $row->validation_state)->update([
+                'src_password' => $rule['src_password'], 'validation_state' => 'ok:'.bin2hex(random_bytes(16)), 'active' => true,
+            ]);
+            if (!$saved) {
+                @unlink(Mail\oauthPath($client, $rule));
+                return 'pending';
+            }
+            if ($marked && $row->src_password !== 'oauth:pending') {
+                @unlink(Mail\oauthPath($client, (array) $row));
+            }
+
+            return 'ok';
+        }
+        if ($marked || $flow !== null) {
+            return 'oauth_config';
         }
         $status = \PostfixAdmin\Fetchmail\checkConnection(
             (array) $row,
@@ -192,6 +360,25 @@ final class Fetchmail extends AutoNumberedAccount
         $domain = $values['domain'] ?? '';
 
         return is_string($domain) ? $domain : '';
+    }
+
+    protected function beforeDelete(int|string $id): void
+    {
+        $this->discardToken((array) $this->scope()->where('id', $id)->first());
+    }
+
+    private function discardToken(array $rule): void
+    {
+        if (!preg_match('/^oauth:[a-f0-9]{48}$/D', $rule['src_password'] ?? '')) {
+            return;
+        }
+        try {
+            $client = Mail\oauthSettings(Config::read_string('fetchmail_oauth_file'), Mail\oauthProvider($rule) ?? '');
+            $path = Mail\oauthPath($client, $rule);
+            $this->database->connection()->afterCommit(static fn () => @unlink($path));
+        } catch (\RuntimeException) {
+            error_log('Fetchmail OAuth credential cleanup requires administrator attention');
+        }
     }
 
     protected function deleteAudit(array $row): array

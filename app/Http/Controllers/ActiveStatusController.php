@@ -15,13 +15,15 @@ final class ActiveStatusController
     public function __invoke(Request $request, PostfixAdmin $backend, DomainAliasController $domainAlias): RedirectResponse
     {
         $session = $request->session();
-        if ($session->has('pfa.admin_pending')) {
-            return redirect()->route('postfixadmin.admin.mfa');
+        $mailboxPortal = $request->routeIs('postfixadmin.mailbox.*');
+        $portal = $mailboxPortal ? 'mailbox' : 'admin';
+        if ($session->has("pfa.{$portal}_pending")) {
+            return redirect()->route("postfixadmin.$portal.mfa");
         }
 
-        $username = $session->get('pfa.admin.username');
+        $username = $session->get("pfa.$portal.username");
         if (! is_string($username)) {
-            return redirect()->route('postfixadmin.admin.login');
+            return redirect()->route("postfixadmin.$portal.login");
         }
 
         $table = $request->input('table');
@@ -34,20 +36,24 @@ final class ActiveStatusController
         abort_if($table !== 'aliasdomain' && ! in_array($active, ['0', '1', 0, 1], true), 400);
 
         abort_unless($backend->hasSupportedSchema(), 503);
-        $admin = $backend->activeAdmin($username);
+        abort_unless(!$mailboxPortal || ($table === 'fetchmail' && \App\Support\Pfa\Fetchmail::userEnabled()), 403);
+        $admin = $mailboxPortal ? $backend->activeMailbox($username) : $backend->activeAdmin($username);
         abort_if($admin === null, 403);
         $backend->labels($session->get('pfa.language', Languages::check_language(false)));
         $roles = ! empty($admin['superadmin']) ? ['admin', 'global-admin'] : ['admin'];
+        if ($mailboxPortal) {
+            $roles = ['user'];
+        }
 
         if ($table === 'aliasdomain') {
             return $backend->asActor($admin['username'], $roles, fn () => $domainAlias->toggle($request, $id, $admin['username'], $active));
         }
 
-        return $backend->asActor($admin['username'], $roles, function () use ($request, $table, $id, $field, $active, $admin): RedirectResponse {
+        return $backend->asActor($admin['username'], $roles, function () use ($request, $mailboxPortal, $table, $id, $field, $active, $admin): RedirectResponse {
             $class = PostfixAdmin::HANDLERS[$table];
-            $handler = new $class(0, $admin['username']);
+            $handler = new $class(0, $admin['username'], $mailboxPortal ? 0 : 1);
             $form = $handler->webformConfig();
-            abort_unless(authentication_has_role($form['required_role']), 403);
+            abort_unless($mailboxPortal || authentication_has_role($form['required_role']), 403);
             $struct = $handler->getStruct();
             abort_unless(isset($struct[$field]), 400);
 
@@ -61,7 +67,7 @@ final class ActiveStatusController
                 $messages = $result['messages'];
             }
 
-            return HandlerNavigation::back($request, $form['listview'] ?? '', $table)->with([
+            return HandlerNavigation::back($request, $form['listview'] ?? '', $table, !$mailboxPortal)->with([
                 'pfa.admin_errors' => $errors,
                 'pfa.admin_messages' => $messages,
             ]);

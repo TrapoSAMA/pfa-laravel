@@ -194,3 +194,86 @@ message to the remote inbox and leave it unread. Exit code `3` means the
 remote server rejected authentication. See the
 [Fetchmail exit codes](https://www.fetchmail.info/fetchmail-man.html#EXIT-CODES)
 for the other statuses.
+
+## Mailbox self-service
+
+Mailbox access is disabled by default. To enable it, set the following in
+config.local.php and replace the example endpoint with an approved server.
+
+~~~php
+$CONF['fetchmail'] = 'YES';
+$CONF['user_fetchmail'] = 'YES';
+$CONF['fetchmail_validation_enabled'] = 'YES';
+$CONF['fetchmail_allowed_endpoints'] = 'imap.example.org:993';
+~~~
+
+The mailbox portal shows Fetchmail on the dashboard and menu. A signed-in
+user can create, validate, edit, pause, resume, export and remove rules for
+their own destination mailbox. The server sets the destination from the
+session. Domain administrators manage rules in their assigned domains.
+Global administrators can view all domains. Ownership follows the destination
+mailbox regardless of who created the rule. Disabling user_fetchmail removes
+self-service access and leaves existing scheduled rules intact.
+
+Use IMAP or POP3 and an allowed server and port. Port zero selects the
+protocol default with or without TLS. Both portals hide the password for a
+configured OAuth endpoint. Save the rule and select Validate connection.
+The existing cron and database schema serve both portals.
+
+## Optional OAuth for IMAP
+
+Enable this only on a Laravel-managed poller. Older PHP and Perl runners cannot
+interpret the OAuth references stored in src_password. Do not run them against
+these rules. No schema migration is needed. Keep the standard Fetchmail binary
+installed. Run getmail6 as an unprivileged account with access to local sendmail
+or the configured Dovecot delivery executable. This implementation uses the
+Debian/Ubuntu CA bundle at /etc/ssl/certs/ca-certificates.crt.
+
+Register a web application for each provider in use. Register the exact external
+HTTPS callback URL including any installation prefix. Grant delegated IMAP
+access and offline access. Google additionally uses verified email identity.
+Configure the following in config.local.php, merging the endpoints with the
+existing allowlist. Restrict outbound traffic to authorized destinations.
+
+~~~php
+$CONF['fetchmail_validation_enabled'] = 'YES';
+$CONF['fetchmail_allowed_endpoints'] = 'imap.gmail.com:993,outlook.office365.com:993';
+$CONF['fetchmail_password_key_file'] = '/etc/postfixadmin/fetchmail.key';
+$CONF['fetchmail_oauth_file'] = '/etc/postfixadmin/fetchmail-oauth.json';
+$CONF['getmail_binary'] = '/usr/bin/getmail';
+~~~
+
+Example JSON outside the web root, readable only by the web and polling accounts:
+
+~~~json
+{
+  "callback": "https://mail.example.org/postfixadmin/fetchmail-oauth.php",
+  "token_dir": "/var/lib/postfixadmin/oauth",
+  "google": {"client_id": "REPLACE", "client_secret": "REPLACE"},
+  "microsoft": {"client_id": "REPLACE", "client_secret": "REPLACE"}
+}
+~~~
+
+The web and cron processes need the same private, writable token directory and
+the same 32-byte password key. Keep encrypted credential files readable by
+both accounts, including after renewal. Keep the key separate from backups.
+A standalone INI must set oauth_file, getmail_binary, password_key_file,
+allowed_endpoints and require_validation = "YES". Use a private persistent
+run_dir for getmail delivery history. Install PHP sodium and cURL with IMAPS.
+
+Run **php scripts/fetchmail.php --check-dependencies** to check the installed
+getmail major version. It is optional when OAuth is disabled. With the OAuth
+file configured, IMAP over TLS on port 993 at imap.gmail.com, imap.googlemail.com
+or outlook.office365.com uses the corresponding provider during validation.
+Include every permitted endpoint explicitly. Leave the password empty for new
+OAuth rules. Existing password rules retain their polling method until a
+successful OAuth conversion. Use the remote email address as username.
+
+**Validate connection** checks getmail6 before redirecting. The provider handles
+MFA. Return in the same browser session within ten minutes. Only successful
+IMAP authentication activates a new rule. The scheduled poll rechecks getmail6
+and refreshes the token without browser interaction. A revoked grant pauses
+the rule until validation succeeds again. Temporary failures are retried on the
+next eligible poll. The normal setting searches UNSEEN and tracks downloaded
+messages. Fetch all with keep enabled can deliver duplicates on successive runs.
+Test first with a dedicated mailbox and keep enabled.

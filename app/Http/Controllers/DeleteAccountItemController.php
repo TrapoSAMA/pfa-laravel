@@ -28,7 +28,7 @@ final class DeleteAccountItemController
         $table = $request->input('table');
         $id = $request->input('delete');
         abort_unless(is_string($table) && PostfixAdmin::supportsWebTable($table) && ! in_array($table, ['adminpassword', 'mailboxname'], true) && is_string($id) && $id !== '', 400);
-        abort_if($mailboxPortal && $table !== 'totpexception', 403);
+        abort_if($mailboxPortal && !in_array($table, ['totpexception', 'fetchmail'], true), 403);
         abort_unless($backend->hasSupportedSchema(), 503);
 
         if ($mailboxPortal) {

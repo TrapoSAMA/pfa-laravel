@@ -32,6 +32,8 @@ const DEFAULTS = [
     'run_dir' => '/var/lock/fetchmail',
     'dovecot_deliver' => '/usr/lib/dovecot/deliver',
     'fetchmail_binary' => '/usr/bin/fetchmail',
+    'oauth_file' => '',
+    'getmail_binary' => '/usr/bin/getmail',
     'postfixadmin_root' => '',
     'allowed_endpoints' => '',
     'password_key_file' => '',
@@ -169,6 +171,8 @@ function postfixAdminDatabase(string $root): array
     $settings = [
         'db_type' => $type,
         'fetchmail_binary' => (string) ($configuration['fetchmail_binary'] ?? DEFAULTS['fetchmail_binary']),
+        'oauth_file' => (string) ($configuration['fetchmail_oauth_file'] ?? ''),
+        'getmail_binary' => (string) ($configuration['getmail_binary'] ?? DEFAULTS['getmail_binary']),
         'allowed_endpoints' => (string) ($configuration['fetchmail_allowed_endpoints'] ?? ''),
         'password_key_file' => (string) ($configuration['fetchmail_password_key_file'] ?? ''),
         'require_validation' => validationRequired($configuration['fetchmail_validation_enabled'] ?? false) ? 'YES' : 'NO',
@@ -345,6 +349,13 @@ function checkDependencies(string $path): int
                 ? in_array($driver, $drivers, true)
                 : array_intersect(['mysql', 'pgsql', 'sqlite'], $drivers) !== [],
     ];
+    if ($settings['oauth_file'] !== '') {
+        $checks['getmail6: ' . $settings['getmail_binary']] = hasGetmail6($settings['getmail_binary']);
+    }
+    if ($settings['oauth_file'] === '') {
+        $optional = hasGetmail6($settings['getmail_binary']) ? 'OK' : 'MISSING';
+        fwrite(STDOUT, "$optional getmail6 (optional, OAuth disabled): " . $settings['getmail_binary'] . "\n");
+    }
     $ready = $configReady;
     foreach ($checks as $label => $passed) {
         fwrite(STDOUT, ($passed ? 'OK ' : 'FAILED ') . $label . "\n");
@@ -473,7 +484,7 @@ final class Rules
         if ($this->requireValidation && $status === 3 && $validationState !== null) {
             // Authentication was revoked since the last successful validation.
             $sql .= ', active = FALSE, validation_state = :failed_state WHERE id = :id AND validation_state = :previous_state';
-            $values['failed_state'] = 'auth:' . bin2hex(random_bytes(16));
+            $values['failed_state'] = (str_starts_with($output, 'OAuth authorization required') ? 'oauth_retry:' : 'auth:') . bin2hex(random_bytes(16));
             $values['previous_state'] = $validationState;
         } else {
             $sql .= ' WHERE id = :id';
@@ -633,6 +644,194 @@ function runFetchmail(array $settings, string $configuration): array
     }
 }
 
+function hasGetmail6(string $path): bool
+{
+    if (!hasFetchmailBinary($path) || !function_exists('proc_open')) {
+        return false;
+    }
+    $process = @proc_open([$path, '--version'], [['file', '/dev/null', 'r'], ['pipe', 'w'], ['redirect', 1]], $pipes);
+    if (!is_resource($process)) {
+        return false;
+    }
+    $deadline = microtime(true) + 4;
+    stream_set_blocking($pipes[1], false);
+    do {
+        $status = proc_get_status($process);
+        if (!$status['running']) {
+            break;
+        }
+        usleep(20000);
+    } while (microtime(true) < $deadline);
+    if ($status['running']) {
+        proc_terminate($process, 9);
+    }
+    $line = fgets($pipes[1], 128);
+    fclose($pipes[1]);
+    proc_close($process);
+
+    return $status['exitcode'] === 0 && preg_match('/^getmail\s+6\.\d+/i', (string) $line) === 1;
+}
+
+function oauthProvider(array $rule): ?string
+{
+    if (strtoupper($rule['protocol'] ?? '') !== 'IMAP' || !enabled($rule['usessl'] ?? false)
+        || (string) ($rule['src_port'] ?? '') !== '993') {
+        return null;
+    }
+
+    return match (strtolower($rule['src_server'] ?? '')) {
+        'imap.gmail.com', 'imap.googlemail.com' => 'google',
+        'outlook.office365.com' => 'microsoft',
+        default => null,
+    };
+}
+
+function oauthSettings(string $file, string $provider): array
+{
+    if (!str_starts_with($file, '/')) {
+        throw new RuntimeException('An absolute OAuth configuration path is required');
+    }
+    $config = json_decode((string) @file_get_contents($file), true);
+    $client = $config[$provider] ?? [];
+    $dir = $config['token_dir'] ?? '';
+    if (!is_string($dir) || !str_starts_with($dir, '/') || !is_dir($dir) || !is_writable($dir)
+        || !is_string($client['client_id'] ?? null) || empty($client['client_id'])
+        || !is_string($client['client_secret'] ?? null) || empty($client['client_secret'])
+        || !is_string($config['callback'] ?? null) || !str_starts_with($config['callback'], 'https://')) {
+        throw new RuntimeException('Check the Fetchmail OAuth configuration');
+    }
+
+    return [
+        'client_id' => $client['client_id'], 'client_secret' => $client['client_secret'],
+        'callback' => $config['callback'], 'token_dir' => $dir,
+        'token' => $provider === 'google' ? 'https://oauth2.googleapis.com/token'
+            : 'https://login.microsoftonline.com/common/oauth2/v2.0/token',
+    ];
+}
+
+function oauthPath(array $client, array $rule): string
+{
+    if (!preg_match('/^oauth:[a-f0-9]{48}$/D', $rule['src_password'])) {
+        throw new RuntimeException('OAuth authorization required');
+    }
+
+    return $client['token_dir'] . '/' . substr($rule['src_password'], 6);
+}
+
+function storeRefresh(array $client, array $rule, string $key, string $refresh): void
+{
+    $path = oauthPath($client, $rule);
+    $nonce = random_bytes(SODIUM_CRYPTO_SECRETBOX_NONCEBYTES);
+    $data = json_encode([$rule['id'], $rule['src_server'], $rule['src_user'], $rule['mailbox'], $refresh], JSON_THROW_ON_ERROR);
+    $blob = $nonce . sodium_crypto_secretbox($data, $nonce, $key);
+    $tmp = $path . '.' . bin2hex(random_bytes(12));
+    if (@file_put_contents($tmp, $blob) !== strlen($blob) || !@rename($tmp, $path)) {
+        @unlink($tmp);
+        throw new RuntimeException('Cannot store OAuth credentials');
+    }
+}
+
+function readRefresh(array $client, array $rule, string $key): string
+{
+    $blob = (string) @file_get_contents(oauthPath($client, $rule));
+    $n = SODIUM_CRYPTO_SECRETBOX_NONCEBYTES;
+    $data = strlen($blob) > $n ? sodium_crypto_secretbox_open(substr($blob, $n), substr($blob, 0, $n), $key) : false;
+    $saved = json_decode((string) $data, true);
+    if (!$saved || (string) $saved[0] !== (string) $rule['id'] || $saved[1] !== $rule['src_server']
+        || $saved[2] !== $rule['src_user'] || $saved[3] !== $rule['mailbox']) {
+        throw new RuntimeException('OAuth authorization required');
+    }
+
+    return $saved[4];
+}
+
+function getmailConfig(array $rule, array $settings, string $tokenPath): string
+{
+    $folder = ($rule['src_folder'] ?? '') ?: 'INBOX';
+    $address = '/^[a-z0-9_.+][a-z0-9_.+-]*@[a-z0-9.-]+$/iD';
+    $dovecot = ($rule['mda'] ?? '') === 'dovecot';
+    $delivery = $dovecot ? $settings['dovecot_deliver'] : '/usr/sbin/sendmail';
+    if (!oauthProvider($rule) || !preg_match($address, $rule['src_user']) || !preg_match($address, $rule['mailbox'])
+        || !preg_match('~^[a-zA-Z0-9_./ -]+$~D', $folder) || !preg_match('~^/[a-zA-Z0-9_./-]+$~D', $tokenPath)
+        || !preg_match('~^/[a-zA-Z0-9_./-]+$~D', $delivery) || !empty($rule['extra_options'])
+        || !in_array($rule['mda'] ?? '', ['', 'dovecot'], true) || !empty($rule['sslfingerprint']) || !empty($rule['sslcertpath'])) {
+        throw new RuntimeException('Unsupported OAuth rule settings');
+    }
+    $arg = $dovecot ? '-d' : '--';
+    $delete = enabled($rule['keep']) ? 'false' : 'true';
+    $search = enabled($rule['fetchall']) ? '' : "imap_search = UNSEEN\n";
+    $all = enabled($rule['fetchall']) ? 'true' : 'false';
+
+    return "[retriever]\ntype = SimpleIMAPSSLRetriever\nserver = {$rule['src_server']}\nport = 993\n"
+        . "username = {$rule['src_user']}\nuse_xoauth2 = true\npassword_command = ('/bin/cat', '$tokenPath')\n"
+        . "ca_certs = /etc/ssl/certs/ca-certificates.crt\nmailboxes = ('$folder',)\n"
+        . $search . "[destination]\ntype = MDA_external\npath = $delivery\narguments = ('$arg', '{$rule['mailbox']}')\n"
+        . "[options]\nread_all = $all\ndelete = $delete\n";
+}
+
+function pollOAuth(array $settings, array $rule): array
+{
+    if (!hasGetmail6($settings['getmail_binary'])) {
+        return ['getmail6 missing or not executable', 2];
+    }
+    $provider = oauthProvider($rule);
+    if (!$provider || !str_starts_with($rule['validation_state'] ?? '', 'ok:') || !$settings['oauth_file']
+        || !function_exists('curl_init')) {
+        return ['Check OAuth configuration and validation', 2];
+    }
+    $client = oauthSettings($settings['oauth_file'], $provider);
+    $key = passwordKey($settings['password_key_file']);
+    $refresh = readRefresh($client, $rule, $key);
+    $dir = $settings['run_dir'] . '/getmail-' . (int) $rule['id'] . '-' . substr(hash('sha256', $rule['src_server'] . ':' . $rule['src_user']), 0, 16);
+    if (!is_dir($dir) && !@mkdir($dir, 0700)) {
+        throw new RuntimeException('Cannot create getmail state directory');
+    }
+    if (is_link($dir) || (fileperms($dir) & 0077) !== 0) {
+        throw new RuntimeException('getmail state directory must be private');
+    }
+    $token = $dir . '/' . bin2hex(random_bytes(16));
+    $configuration = getmailConfig($rule, $settings, $token);
+    $curl = curl_init($client['token']);
+    curl_setopt_array($curl, [
+        CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 20,
+        CURLOPT_POSTFIELDS => http_build_query([
+            'grant_type' => 'refresh_token', 'refresh_token' => $refresh,
+            'client_id' => $client['client_id'], 'client_secret' => $client['client_secret'],
+        ]),
+    ]);
+    $response = json_decode((string) curl_exec($curl), true);
+    if (($response['error'] ?? '') === 'invalid_grant') {
+        @unlink(oauthPath($client, $rule));
+        return ['OAuth authorization required', 3];
+    }
+    $access = $response['access_token'] ?? null;
+    if (curl_getinfo($curl, CURLINFO_RESPONSE_CODE) !== 200 || !is_string($access) || $access === '') {
+        return ['OAuth renewal failed', 2];
+    }
+    if (is_string($response['refresh_token'] ?? null) && $response['refresh_token'] !== '') {
+        storeRefresh($client, $rule, $key, $response['refresh_token']);
+    }
+    return deliverOAuth($settings['getmail_binary'], $dir, $token, $configuration, $access);
+}
+
+function deliverOAuth(string $binary, string $dir, string $token, string $configuration, #[\SensitiveParameter] string $access): array
+{
+    $rc = $token . '.rc';
+    $mask = umask(0077);
+    try {
+        if (file_put_contents($token, $access) !== strlen($access) || file_put_contents($rc, $configuration) !== strlen($configuration)) {
+            throw new RuntimeException('Cannot prepare getmail credentials');
+        }
+        $process = proc_open([$binary, '--getmaildir', $dir, '--rcfile', $rc],
+            [['file', '/dev/null', 'r'], ['file', '/dev/null', 'w'], ['file', '/dev/null', 'w']], $pipes);
+        return is_resource($process) && proc_close($process) === 0 ? ['getmail6 OK', 0] : ['getmail6 polling failed', 2];
+    } finally {
+        umask($mask);
+        @unlink($token);
+        @unlink($rc);
+    }
+}
+
 function run(array $settings): int
 {
     $lock = @fopen($settings['run_dir'] . '/fetchmail-php.lock', 'c');
@@ -664,6 +863,16 @@ function run(array $settings): int
                 if (!destinationAllowed($rule, $settings['allowed_endpoints']) || !empty($rule['extra_options'])
                     || !in_array($rule['mda'], [null, '', 'dovecot'], true)) {
                     throw new RuntimeException('Fetchmail destination or execution options are not authorized');
+                }
+                if (str_starts_with((string) $rule['src_password'], 'oauth:')) {
+                    [$output, $status] = pollOAuth($settings, $rule);
+                    $rules->recordAttempt($id, $output, $status, $rule['validation_state'] ?? null);
+                    if ($status !== 0) {
+                        $result = 1;
+                        syslog(LOG_ERR, "Rule $id: $output");
+                        fwrite(STDERR, "Rule $id: $output\n");
+                    }
+                    continue;
                 }
                 $password = decodePassword((string) $rule['src_password'], $settings['password_key_file']);
                 [$output, $status] = runFetchmail($settings, fetchmailConfig($rule, $settings, $password));
@@ -712,6 +921,9 @@ function main(array $argv): int
         }
         $settings = loadConfig($options['config']);
         if ($options['mode'] === 'check-config') {
+            if ($settings['oauth_file'] !== '' && !hasGetmail6($settings['getmail_binary'])) {
+                throw new RuntimeException('getmail6 missing or not executable: ' . $settings['getmail_binary']);
+            }
             (new Rules($settings))->due(checkOnly: true);
             fwrite(STDOUT, "Configuration, database query and Fetchmail executable validated.\n");
 
@@ -765,7 +977,7 @@ function pendingValidation(): string
     return 'pending:' . bin2hex(random_bytes(16));
 }
 
-const VALIDATION_OUTCOMES = ['ok', 'auth', 'app_password', 'web_login', 'tls', 'network', 'dns', 'refused', 'unreachable', 'protocol', 'server', 'unsupported', 'timeout', 'error'];
+const VALIDATION_OUTCOMES = ['ok', 'getmail_missing', 'oauth_config', 'oauth_retry', 'auth', 'app_password', 'web_login', 'tls', 'network', 'dns', 'refused', 'unreachable', 'protocol', 'server', 'unsupported', 'timeout', 'error'];
 
 function validationLabel(string $state): string
 {

@@ -39,7 +39,7 @@ final class EditAccountItemController
         $table = $request->input('table');
         $id = $request->input('edit', '');
         abort_unless(is_string($table) && PostfixAdmin::supportsWebTable($table) && is_string($id), 400);
-        abort_if(! $isAdmin && ! in_array($table, ['alias', 'mailboxname', 'totpexception'], true), 403);
+        abort_if(! $isAdmin && ! in_array($table, ['alias', 'mailboxname', 'totpexception', 'fetchmail'], true), 403);
         abort_unless($backend->hasSupportedSchema(), 503);
 
         if ($isAdmin) {
@@ -179,7 +179,7 @@ final class EditAccountItemController
         $back = HandlerNavigation::back($request, $form['listview'] ?? '', $table, $isAdmin);
         abort_unless($isAdmin ? authentication_has_role($form['required_role']) : ! empty($form['user_hardcoded_field']), 403);
         abort_if(! empty($form['disable_edit_form']), 404);
-        abort_if(! $isAdmin && $new && $table !== 'totpexception', 403);
+        abort_if(! $isAdmin && $new && !in_array($table, ['totpexception', 'fetchmail'], true), 403);
 
         $values = [];
         $errors = [];

@@ -1,5 +1,5 @@
 @php($enabled = in_array($status, [1, '1', true, 't'], true))
-<form method="post" action="{{ route('postfixadmin.admin.active') }}">
+<form method="post" action="{{ route((request()->routeIs('postfixadmin.mailbox.*') ? 'postfixadmin.mailbox.' : 'postfixadmin.admin.') . 'active') }}">
     @csrf
     <input type="hidden" name="table" value="{{ $table }}">
     <input type="hidden" name="id" value="{{ $id }}">

@@ -9,9 +9,9 @@
 
 @section('content')
     @php
-        $fetchmailAdmin = $table === 'fetchmail' && request()->routeIs('postfixadmin.admin.edit');
+        $fetchmailForm = $table === 'fetchmail';
         $fieldGroups = ['general' => $fields];
-        if ($fetchmailAdmin) {
+        if ($fetchmailForm) {
             $connectionOrder = array_fill_keys(['src_server', 'protocol', 'usessl', 'src_port', 'sslcertck', 'sslcertpath', 'sslfingerprint'], null);
             $connectionFields = array_replace(array_intersect_key($connectionOrder, $fields), array_intersect_key($fields, $connectionOrder));
             $mailboxField = array_intersect_key($fields, ['mailbox' => true]);
@@ -21,7 +21,7 @@
                 'general' => array_diff_key($fields, $mailboxField, $connectionFields),
             ];
         }
-        $compactCreateForm = ! $fetchmailAdmin && request()->routeIs('postfixadmin.admin.edit')
+        $compactCreateForm = ! $fetchmailForm && request()->routeIs('postfixadmin.admin.edit')
             && request()->input('edit', '') === ''
             && $table !== 'adminpassword'
             && ($table === 'aliasdomain' || \App\Support\Pfa\Config::bool('modern_ui'));
@@ -41,27 +41,30 @@
             @foreach ($fieldGroups as $group => $groupFields)
                 @continue($groupFields === [])
                 @if ($group === 'connection')
-                    <fieldset class="mb-3" data-fetchmail-connection>
+                    <fieldset class="mb-3" data-fetchmail-connection data-oauth-hosts="{{ implode(',', \App\Support\Pfa\Fetchmail::oauthHosts()) }}">
                         <legend class="h6 mb-2">{{ $labels['pFetchmail_connection'] ?? 'Connection' }}</legend>
                         <div class="row g-2">
-                @elseif ($fetchmailAdmin)
+                @elseif ($fetchmailForm)
                     <div class="row g-2 mb-3">
                 @endif
             @foreach ($groupFields as $key => $field)
                 @continue(!$field['display_in_form'])
                 @php($value = $values[$key] ?? $field['default'])
-                <div @class(['domain-create-only-field' => ($canSwitchToDomainAlias ?? false) && $key !== 'domain',
-                    'mb-3' => ! $compactCreateForm && ! $fetchmailAdmin,
+                @if ($fetchmailForm && $key === 'src_password')
+                    <div class="col-12 small text-body-secondary" data-oauth-hint hidden>{{ $labels['pFetchmail_oauth_hint'] }}</div>
+                @endif
+                <div @if ($fetchmailForm && $key === 'src_password') data-password-field @endif @class(['domain-create-only-field' => ($canSwitchToDomainAlias ?? false) && $key !== 'domain',
+                    'mb-3' => ! $compactCreateForm && ! $fetchmailForm,
                     'row gx-0 gx-md-3 gy-1 mb-2' => $compactCreateForm,
-                    'col-12' => $fetchmailAdmin,
-                    'col-sm-6 col-md-4' => $fetchmailAdmin && ! in_array($key, ['mailbox', 'src_server'], true),])>
+                    'col-12' => $fetchmailForm,
+                    'col-sm-6 col-md-4' => $fetchmailForm && ! in_array($key, ['mailbox', 'src_server'], true),])>
                     <label @class([
                         'form-label d-block' => ! $compactCreateForm,
-                        'mb-1' => $fetchmailAdmin,
+                        'mb-1' => $fetchmailForm,
                         'form-label col-md-4 col-lg-3 mb-0 pt-md-1' => $compactCreateForm,
                     ]) @if ($key === 'alias_domain' && ($allowNewDomainAliasSource ?? false) && $canEdit && $field['editable']) id="domain-alias-source-label" @else for="field-{{ $key }}" @endif>{{ html_entity_decode($field['label']) }}</label>
                     <div @class([
-                        'col-md-6 col-sm-8' => ! $compactCreateForm && ! $fetchmailAdmin,
+                        'col-md-6 col-sm-8' => ! $compactCreateForm && ! $fetchmailForm,
                         'col-md-8 col-lg-7 col-xl-6' => $compactCreateForm,
                     ])>
                         @if ($field['type'] === 'totp')
@@ -127,7 +130,7 @@
                             <textarea class="form-control" id="field-{{ $key }}" name="value[{{ $key }}]" rows="8">{{ is_array($value) ? implode("\n", $value) : $value }}</textarea>
                         @else
                             <input type="text" class="form-control" id="field-{{ $key }}" name="value[{{ $key }}]"
-                                   @if ($fetchmailAdmin && $key === 'src_folder' && $field['type'] === 'text')
+                                   @if ($fetchmailForm && $key === 'src_folder' && $field['type'] === 'text')
                                        placeholder="{{ $labels['pFetchmail_folder_example'] }}" aria-describedby="fetchmail-folder-help"
                                    @endif
                                    @if ($group === 'connection' && $key === 'src_port' && $field['type'] === 'num')
@@ -135,12 +138,12 @@
                                    @endif
                                    value="{{ is_array($value) ? '' : $value }}">
                         @endif
-                        @if ($fetchmailAdmin && $key === 'src_folder' && $field['type'] === 'text')
+                        @if ($fetchmailForm && $key === 'src_folder' && $field['type'] === 'text')
                             <div class="form-text" id="fetchmail-folder-help">{{ $labels['pFetchmail_folder_help'] }}</div>
                         @endif
                         @if ($group === 'connection' && $key === 'src_port')
                             <div class="form-text" id="fetchmail-port-help">{!! nl2br(e(html_entity_decode($field['desc'])), false) !!}<span data-fetchmail-default-port></span></div>
-                        @elseif ($field['desc'] !== '' && (! $fetchmailAdmin || $key !== 'src_folder' || $field['desc'] !== ($labels['pFetchmail_desc_src_folder'] ?? '')))
+                        @elseif ($field['desc'] !== '' && (! $fetchmailForm || $key !== 'src_folder' || $field['desc'] !== ($labels['pFetchmail_desc_src_folder'] ?? '')))
                             <div class="form-text">{!! nl2br(e(html_entity_decode($field['desc'])), false) !!}</div>
                         @endif
                     </div>
@@ -157,7 +160,7 @@
                     </div>
                 @endif
             @endforeach
-                @if ($fetchmailAdmin)</div>@endif
+                @if ($fetchmailForm)</div>@endif
                 @if ($group === 'connection')</fieldset>@endif
             @endforeach
         </div>
@@ -176,27 +179,8 @@
             </div>
         </div>
     </form>
-    @if ($fetchmailAdmin && $fieldGroups['connection'] !== [])
-    <script>
-        (() => {
-            const connection = document.querySelector('[data-fetchmail-connection]');
-            const protocol = connection.querySelector('[name="value[protocol]"]');
-            const ssl = connection.querySelector('[name="value[usessl]"][type="checkbox"]');
-            const hint = connection.querySelector('[data-fetchmail-default-port]');
-            if (!protocol || !ssl || !hint) {
-                return;
-            }
-
-            const update = () => {
-                const defaults = { POP3: [110, 995], IMAP: [143, 993] };
-                const port = defaults[protocol.value.toUpperCase()]?.[ssl.checked ? 1 : 0];
-                hint.textContent = port ? ' (0 → ' + port + ')' : '';
-            };
-            protocol.addEventListener('change', update);
-            ssl.addEventListener('change', update);
-            update();
-        })();
-    </script>
+    @if ($fetchmailForm && $fieldGroups['connection'] !== [])
+    <script defer src="{{ asset('js/fetchmail.js') }}"></script>
     @endif
     @if ($table === 'alias' && !empty($fields['goto_default']['options']['stored']))
         <form method="post" action="{{ route('postfixadmin.admin.preference.delete') }}" class="mt-3" data-delete-confirm="{{ $labels['alias_goto_default_delete_confirm'] }}">

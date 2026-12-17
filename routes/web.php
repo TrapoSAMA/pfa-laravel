@@ -72,6 +72,7 @@ Route::middleware([PostfixAdminHeaders::class, ValidatePortalSession::class])->g
     Route::post('/delete-inactive.php', DeleteInactiveAliasesController::class)->name('postfixadmin.admin.delete_inactive');
     Route::match(['get', 'post'], '/edit.php', EditAccountItemController::class)->name('postfixadmin.admin.edit');
     Route::post('/editactive.php', ActiveStatusController::class)->name('postfixadmin.admin.active');
+    Route::get('/fetchmail-oauth.php', ValidateFetchmailController::class)->name('postfixadmin.admin.fetchmail.callback');
     Route::post('/validate-fetchmail.php', ValidateFetchmailController::class)->name('postfixadmin.admin.fetchmail.validate');
     Route::match(['get', 'post'], '/totp.php', TotpSettingsController::class)->name('postfixadmin.admin.totp');
     Route::match(['get', 'post'], '/password-change.php', RecoveredPasswordController::class)->name('postfixadmin.admin.password_change');
@@ -98,6 +99,10 @@ Route::prefix('users')->middleware([PostfixAdminHeaders::class, ValidatePortalSe
     Route::get('/login-mfa.php', [LoginController::class, 'mfa'])->name('mfa');
     Route::post('/login-mfa.php', [LoginController::class, 'confirmMfa'])->name('mfa.confirm');
     Route::post('/logout', [LoginController::class, 'endSession'])->name('logout');
+    Route::match(['get', 'post'], '/list.php', AccountListController::class)->name('list');
+    Route::post('/editactive.php', ActiveStatusController::class)->name('active');
+    Route::post('/validate-fetchmail.php', ValidateFetchmailController::class)->name('fetchmail.validate');
+    Route::get('/fetchmail-oauth.php', ValidateFetchmailController::class)->name('fetchmail.callback');
     Route::post('/delete.php', DeleteAccountItemController::class)->name('delete');
     Route::match(['get', 'post'], '/edit.php', EditAccountItemController::class)->name('edit');
     Route::get('/main.php', MailboxMainController::class)->name('main');

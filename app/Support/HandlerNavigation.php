@@ -23,6 +23,9 @@ final class HandlerNavigation
         if ($target === 'totp-exceptions.php') {
             return redirect()->route($admin ? 'postfixadmin.admin.totp_exceptions' : 'postfixadmin.mailbox.totp_exceptions');
         }
+        if (!$admin && $table === 'fetchmail') {
+            return redirect()->route('postfixadmin.mailbox.list', ['table' => $table]);
+        }
         if ($target === 'users/main.php' || ! $admin) {
             return redirect()->route('postfixadmin.mailbox.main');
         }

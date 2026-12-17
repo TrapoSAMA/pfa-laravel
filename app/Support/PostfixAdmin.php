@@ -9,6 +9,14 @@ use RuntimeException;
 
 final class PostfixAdmin
 {
+    public function activeMailbox(string $username): ?array
+    {
+        $table = table_by_key('mailbox');
+
+        return db_query_one("SELECT username FROM $table WHERE username = :username AND active = :active",
+            ['username' => $username, 'active' => true]);
+    }
+
     public const HANDLERS = [
         'admin' => Pfa\Admin::class,
         'alias' => Pfa\Alias::class,

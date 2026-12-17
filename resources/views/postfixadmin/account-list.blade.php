@@ -13,7 +13,7 @@
             <div class="card-header p-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
                 <h1 id="domain-list-heading" class="h3 mb-0">{{ $labels['pAdminMenu_list_domain'] }}</h1>
                 @if ($createLabel !== null)
-                    <a class="btn btn-primary" href="{{ route('postfixadmin.admin.edit', ['table' => $table]) }}">
+                    <a class="btn btn-primary" href="{{ route((request()->routeIs('postfixadmin.mailbox.*') ? 'postfixadmin.mailbox.' : 'postfixadmin.admin.') . 'edit', ['table' => $table]) }}">
                         <i class="ti ti-plus" aria-hidden="true"></i> {{ $createLabel }}
                     </a>
                 @endif
@@ -22,7 +22,7 @@
         @if (count($admins) > 1 || $dnsEnabled)
             <div class="card-header d-flex align-items-center gap-2 flex-wrap">
                 @if (count($admins) > 1)
-                    <form method="get" action="{{ route('postfixadmin.admin.list') }}" class="d-flex gap-2">
+                    <form method="get" action="{{ route((request()->routeIs('postfixadmin.mailbox.*') ? 'postfixadmin.mailbox.' : 'postfixadmin.admin.') . 'list') }}" class="d-flex gap-2">
                         <input type="hidden" name="table" value="{{ $table }}">
                         <label class="visually-hidden" for="username">{{ $labels['admin'] }}</label>
                         <select id="username" name="username" class="form-select form-select-sm w-auto">
@@ -45,12 +45,12 @@
                         </button>
                     </form>
                     @if ($dnsCount > 0)
-                        <a class="btn btn-sm btn-danger" href="{{ route('postfixadmin.admin.list', ['table' => 'domain', 'username' => $params['username'] ?? null, 'search' => ['dns_active' => 0]]) }}">
+                        <a class="btn btn-sm btn-danger" href="{{ route((request()->routeIs('postfixadmin.mailbox.*') ? 'postfixadmin.mailbox.' : 'postfixadmin.admin.') . 'list', ['table' => 'domain', 'username' => $params['username'] ?? null, 'search' => ['dns_active' => 0]]) }}">
                             <i class="ti ti-alert-triangle" aria-hidden="true"></i> DNS ({{ $dnsCount }})
                         </a>
                     @endif
                     @if ((string) ($params['search']['dns_active'] ?? '') === '0')
-                        <a class="btn btn-sm btn-outline-secondary" href="{{ route('postfixadmin.admin.list', ['table' => 'domain', 'username' => $params['username'] ?? null, 'reset_search' => 1]) }}"
+                        <a class="btn btn-sm btn-outline-secondary" href="{{ route((request()->routeIs('postfixadmin.mailbox.*') ? 'postfixadmin.mailbox.' : 'postfixadmin.admin.') . 'list', ['table' => 'domain', 'username' => $params['username'] ?? null, 'reset_search' => 1]) }}"
                            title="{{ $labels['cancel'] }}" aria-label="{{ $labels['cancel'] }}"><i class="ti ti-x" aria-hidden="true"></i></a>
                     @endif
                     <small class="text-muted">{{ $labels['dns_oldest_check'] }}: {{ $dnsOldest ?: $labels['dns_not_checked'] }}</small>
@@ -142,7 +142,7 @@
                             @endif
                             @if (!empty($row['_can_edit']) && isset($row[$idField]))
                                 <a class="btn btn-sm {{ $modernDomains ? 'btn-outline-secondary' : 'btn-primary' }} list-action-icon"
-                                   href="{{ route('postfixadmin.admin.edit', ['table' => $table, 'edit' => $row[$idField]]) }}"
+                                   href="{{ route((request()->routeIs('postfixadmin.mailbox.*') ? 'postfixadmin.mailbox.' : 'postfixadmin.admin.') . 'edit', ['table' => $table, 'edit' => $row[$idField]]) }}"
                                    title="{{ $labels['edit'] }}" aria-label="{{ $labels['edit'] }}">
                                     <i class="ti ti-pencil" aria-hidden="true"></i>
                                 </a>
@@ -175,11 +175,11 @@
         <div class="card-footer">
             <div class="btn-group">
                 @if (! $modernDomains && $createLabel !== null)
-                    <a class="btn btn-secondary" href="{{ route('postfixadmin.admin.edit', ['table' => $table]) }}">
+                    <a class="btn btn-secondary" href="{{ route((request()->routeIs('postfixadmin.mailbox.*') ? 'postfixadmin.mailbox.' : 'postfixadmin.admin.') . 'edit', ['table' => $table]) }}">
                         <i class="ti ti-circle-plus" aria-hidden="true"></i> {{ $createLabel }}
                     </a>
                 @endif
-                <a class="btn btn-secondary" href="{{ route('postfixadmin.admin.list', $params + ['output' => 'csv', 'domain' => '']) }}">
+                <a class="btn btn-secondary" href="{{ route((request()->routeIs('postfixadmin.mailbox.*') ? 'postfixadmin.mailbox.' : 'postfixadmin.admin.') . 'list', $params + ['output' => 'csv', 'domain' => '']) }}">
                     <i class="ti ti-external-link" aria-hidden="true"></i> {{ $labels['download_csv'] }}
                 </a>
             </div>

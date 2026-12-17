@@ -22,31 +22,37 @@ final class AccountListController
     public function __invoke(Request $request, PostfixAdmin $backend, DomainAliases $domainAliases): RedirectResponse|StreamedResponse|View
     {
         $session = $request->session();
-        if ($session->has('pfa.admin_pending')) {
-            return redirect()->route('postfixadmin.admin.mfa');
+        $mailboxPortal = $request->routeIs('postfixadmin.mailbox.*');
+        $portal = $mailboxPortal ? 'mailbox' : 'admin';
+        if ($session->has("pfa.{$portal}_pending")) {
+            return redirect()->route("postfixadmin.$portal.mfa");
         }
-        $username = $session->get('pfa.admin.username');
+        $username = $session->get("pfa.$portal.username");
         if (! is_string($username)) {
-            return redirect()->route('postfixadmin.admin.login');
+            return redirect()->route("postfixadmin.$portal.login");
         }
 
         $table = $request->query('table');
         abort_unless(is_string($table) && PostfixAdmin::supportsWebTable($table) && ! in_array($table, ['adminpassword', 'mailboxname'], true), 404);
         abort_unless($backend->hasSupportedSchema(), 503);
-        $admin = $backend->activeAdmin($username);
+        abort_unless(!$mailboxPortal || ($table === 'fetchmail' && \App\Support\Pfa\Fetchmail::userEnabled()), 403);
+        $admin = $mailboxPortal ? $backend->activeMailbox($username) : $backend->activeAdmin($username);
         abort_if($admin === null, 403);
 
-        $global = (bool) $admin['superadmin'];
+        $global = !empty($admin['superadmin']);
         $language = $session->get('pfa.language', Languages::check_language(false));
         $labels = $backend->labels($language);
         $roles = $global ? ['admin', 'global-admin'] : ['admin'];
+        if ($mailboxPortal) {
+            $roles = ['user'];
+        }
 
-        return $backend->asActor($admin['username'], $roles, function () use ($request, $table, $admin, $global, $labels, $language, $domainAliases): StreamedResponse|View {
+        return $backend->asActor($admin['username'], $roles, function () use ($request, $mailboxPortal, $table, $admin, $global, $labels, $language, $domainAliases): StreamedResponse|View {
             $selected = $admin['username'];
             $class = PostfixAdmin::HANDLERS[$table] ?? null;
-            $handler = $class === null ? null : new $class(0, $selected);
+            $handler = $class === null ? null : new $class(0, $selected, $mailboxPortal ? 0 : 1);
             $config = $handler?->webformConfig() ?? ['required_role' => 'admin', 'create_button' => 'add_alias_domain'];
-            abort_unless(authentication_has_role($config['required_role']), 403);
+            abort_unless($mailboxPortal || authentication_has_role($config['required_role']), 403);
 
             $admins = [];
             if ($global && $config['required_role'] !== 'global-admin') {
@@ -55,13 +61,13 @@ final class AccountListController
                 if (is_string($requested) && in_array($requested, $admins, true) && $requested !== $selected) {
                     $selected = $requested;
                     if ($class !== null) {
-                        $handler = new $class(0, $selected);
+                        $handler = new $class(0, $selected, $mailboxPortal ? 0 : 1);
                         $config = $handler->webformConfig();
                     }
                 }
             }
 
-            $key = "pfa.list.$table";
+            $key = $mailboxPortal ? "pfa.mailbox.list.$table" : "pfa.list.$table";
             $search = $request->query('search', $request->session()->get("$key.search", []));
             $modes = $request->query('searchmode', $request->session()->get("$key.modes", []));
             $search = is_array($search) ? array_filter($search, static fn ($value): bool => is_scalar($value) && $value !== '') : [];

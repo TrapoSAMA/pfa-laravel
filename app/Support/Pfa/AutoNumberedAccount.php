@@ -21,6 +21,8 @@ abstract class AutoNumberedAccount extends AccountRecord
         return $values;
     }
 
+    protected function beforeDelete(int|string $id): void {}
+
     protected function afterDelete(int|string $id): void {}
 
     /** @param array<string, mixed> $values */
@@ -134,7 +136,11 @@ abstract class AutoNumberedAccount extends AccountRecord
         try {
             $deleted = $this->database->connection()->transaction(function () use ($id): ?array {
                 $row = $this->mayAccess() ? $this->lockedRecord($id, '_can_delete') : null;
-                if ($row === null || $this->scope()->where('id', $id)->delete() !== 1) {
+                if ($row === null) {
+                    return null;
+                }
+                $this->beforeDelete($id);
+                if ($this->scope()->where('id', $id)->delete() !== 1) {
                     return null;
                 }
                 $this->afterDelete($id);
@@ -174,7 +180,7 @@ abstract class AutoNumberedAccount extends AccountRecord
         return empty($row[$permission]) ? null : $row;
     }
 
-    private function mayAccess(): bool
+    protected function mayAccess(): bool
     {
         if (! $this->administratorPortal) {
             return false;

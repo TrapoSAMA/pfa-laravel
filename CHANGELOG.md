@@ -4,6 +4,13 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ## Unreleased
 
+## 4.1.0-rc.3 (2026-12-16)
+
+### Added
+
+- Add optional mailbox self-service for Fetchmail with `user_fetchmail` (default `NO`). Users manage only their own destination. Domain administrators retain access to their domains and global administrators to all rules. Both forms hide the password for configured OAuth endpoints.
+- Add optional IMAP OAuth validation for Google and Microsoft, encrypted refresh tokens and automatic getmail6 polling. Report missing getmail6 before authorization and during scheduled polling. Password rules continue using Fetchmail.
+
 ### Security
 
 - Require a fresh web sign-in after an account password changes or is reset, and reject sessions for deleted or disabled accounts. Existing sessions will need to sign in again after upgrading. When an administrator loses global privileges, requests denied by the current permissions return the browser to the administration home page.
