@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Usage: ./install.sh [--dev|--prepare]
+# Usage: ./install.sh [--dev]
 # Install locked production dependencies by default. Use --dev to include development dependencies.
 set -euo pipefail
 
@@ -11,18 +11,14 @@ fail() {
     exit 1
 }
 
-prepare=false
 dependency_options=(--no-dev)
 case "$#" in
     0) ;;
     1)
-        case "$1" in
-            --dev) dependency_options=() ;;
-            --prepare) prepare=true ;;
-            *) fail 'Usage: ./install.sh [--dev|--prepare]' ;;
-        esac
+        [[ "$1" == --dev ]] || fail 'Usage: ./install.sh [--dev]'
+        dependency_options=()
         ;;
-    *) fail 'Usage: ./install.sh [--dev|--prepare]' ;;
+    *) fail 'Usage: ./install.sh [--dev]' ;;
 esac
 unset COMPOSER_NO_DEV
 
@@ -71,16 +67,18 @@ fi
 
 "${composer_command[@]}" install --no-interaction "${dependency_options[@]}"
 
-if [[ "$prepare" == true ]]; then
-    if [[ -e .env || -L .env ]]; then
-        printf 'Keeping existing .env and APP_KEY unchanged.\n'
-    else
-        [[ -r .env.example ]] || fail 'Missing or unreadable .env.example'
-        (umask 077; set -C; cat .env.example > .env)
-        "$php_bin" artisan key:generate --no-interaction
-        grep -q '^APP_KEY=base64:.' .env || fail 'Check APP_KEY in .env before continuing. See INSTALL.md.'
-    fi
-    printf 'Preparation complete. Follow INSTALL.md to configure the URL, database and schema, then run bash ./install.sh.\n'
+if [[ ! -e .env && ! -L .env ]]; then
+    [[ -r .env.example ]] || fail 'Missing or unreadable .env.example'
+    (umask 077; set -C; cat .env.example > .env)
+    "$php_bin" artisan key:generate --no-interaction
+    grep -q '^APP_KEY=base64:.' .env || fail 'Check APP_KEY in .env before continuing. See INSTALL.md.'
+    cat <<'NEXT'
+Created .env with a new APP_KEY. Setup is still required.
+1. Customize .env (APP_URL, APP_TIMEZONE) and create pfa-config/config.local.php with your database settings and password hashing method.
+2. Set $CONF['configured'] = true; and PFA_CONFIGURED=true, then run php artisan config:clear.
+3. Open /setup.php in your browser to configure the setup password, initialize the schema and create the first global administrator.
+4. Run bash ./install.sh again to verify the installation. See INSTALL.md for details.
+NEXT
     exit 0
 fi
 

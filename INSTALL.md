@@ -15,13 +15,16 @@ containing `artisan` as the deployment account. Use Bash, PHP 8.3, 8.4 or 8.5
 See [installer requirements](#run-the-installer) for Composer options.
 
 ```sh
-bash ./install.sh --prepare
+bash ./install.sh
 ```
 
 This installs production dependencies and prepares Laravel's runtime
 directories. If `.env` is absent, the installer copies `.env.example` with
 owner-only permissions and generates `APP_KEY`. It preserves an existing
-`.env` byte for byte. Preparation leaves the database untouched.
+`.env` byte for byte. On first run the installer stops after creating the file so you can customize
+it and complete Setup in your browser. With an existing `.env` the same command
+installs dependencies from the lock file, clears Laravel caches and checks the
+installation. Neither path applies database revisions automatically.
 
 ### 2. Configure the environment and web server
 
@@ -52,6 +55,7 @@ $CONF['database_host'] = 'localhost';
 $CONF['database_name'] = 'postfix';
 $CONF['database_user'] = 'postfix';
 $CONF['database_password'] = 'REPLACE_WITH_DATABASE_PASSWORD';
+$CONF['encrypt'] = 'php_crypt';
 $CONF['configured'] = true;
 ```
 
@@ -61,6 +65,15 @@ and allow PHP to write to the file and its directory. Omit host, username and
 password for SQLite. Review `database_port`, `database_prefix` and
 `database_tables` in `pfa-config/config.inc.php` if you need overrides.
 Keep database credentials, SMTP delivery settings and hooks in the local PHP file.
+
+Review these settings before creating accounts:
+
+| Setting | Where to set it | Purpose |
+| --- | --- | --- |
+| `APP_KEY` | `.env` | Laravel encryption key generated on first install. Preserve it on upgrades. |
+| `$CONF['encrypt']` | `pfa-config/config.local.php` | [Password hashing method](DOCUMENTS/HASHING.md). Match the mail server and any existing installation before saving passwords. |
+| `$CONF['setup_password']` | `pfa-config/config.local.php` | Paste the hash generated in step 4 to authorize maintenance. |
+| `$CONF['fetchmail_password_key_file']` | `pfa-config/config.local.php` | Path to the separate key file if using [Fetchmail encryption](DOCUMENTS/FETCHMAIL.md). |
 
 Set `PFA_CONFIGURED=true` in `.env`. Clear cached configuration and confirm
 the effective time zone.
@@ -76,8 +89,7 @@ php artisan config:clear && php artisan config:show app.timezone
    twice. Save the generated hash as `$CONF['setup_password']` in
    `pfa-config/config.local.php` using single quotes. Reload Setup.
 2. Confirm the database connection. For a new database, enter the setup
-   password and select **Update schema**. Alternatively, run
-   `php scripts/pfa-upgrade.php` once from the application root.
+   password and select **Update schema**.
    Confirm that Setup reports the [target revision](#work-with-an-existing-postfixadmin-database).
 3. Under **Add a global administrator**, enter the setup password, the
    administrator email address and a separate account password twice.

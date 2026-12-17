@@ -22,8 +22,8 @@ component licenses and the open compatibility question for combined releases.
 ## Install or migrate
 
 For a [new installation](INSTALL.md#install-from-a-release-zip), start with
-`bash ./install.sh --prepare`. Configure the generated `.env` and local PHP
-settings, initialize the schema and create the first administrator. Then run
+`bash ./install.sh`. Configure the generated `.env` and local PHP
+settings. Open `/setup.php` in your browser to initialize the schema and create the first administrator. Then run
 `bash ./install.sh` to verify the installation.
 
 See [migration from PostfixAdmin master or 4.0](INSTALL.md#work-with-an-existing-postfixadmin-database) for the required schema revision before switching installations.

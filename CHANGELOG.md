@@ -6,7 +6,7 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ### Added
 
-- Run `bash ./install.sh --prepare` to install production dependencies and create a private `.env` with a new application key on first install. The HTTPS template disables debugging and keeps Redis optional. Existing environment files are preserved.
+- Run `bash ./install.sh` to install production dependencies and create a private `.env` with a new application key on first install. The HTTPS template disables debugging and keeps Redis optional. Existing environment files are preserved.
 
 - Configure the application time zone with `APP_TIMEZONE`. New installations use UTC. Existing installations without this setting use PHP's default time zone. Set `APP_TIMEZONE=UTC` on upgrade to keep the previous behavior.
 
