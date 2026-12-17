@@ -2,24 +2,102 @@
 
 ## Install from a release ZIP
 
-Extract the ZIP into a separate directory on the target server. It includes
-the compiled assets, `composer.json` and `composer.lock`. Install PHP 8.3,
-8.4 or 8.5, Composer, and the PDO driver for your PostfixAdmin backend.
+Use these steps for a **new installation**. For an upgrade, preserve the
+existing `.env`, `APP_KEY`, `pfa-config/config.local.php` and hooks. Follow
+the [upgrade checklist](DOCUMENTS/UPGRADE.md) before touching a shared database.
 
-From the installation directory, install the production dependencies:
+### 1. Prepare the application
 
-~~~sh
-composer install --no-dev --no-interaction
-~~~
+Extract the release ZIP into a separate directory. It contains the compiled
+assets and Composer lock file. Run the following commands from the directory
+containing `artisan` as the deployment account. Use Bash, PHP 8.3, 8.4 or 8.5
+(CLI and web), and the PDO driver for MySQL/MariaDB, PostgreSQL or SQLite.
+See [installer requirements](#run-the-installer) for Composer options.
 
-For a new installation, copy `.env.example` to `.env`, configure `APP_URL`,
-set `APP_DEBUG=false` and run `php artisan key:generate`. Keep the existing
-application key on upgrades.
+```sh
+bash ./install.sh --prepare
+```
 
-Follow the database configuration and web server steps below. Point the web
-server at `public/` and give the application account write access to `storage/`
-and `bootstrap/cache/`. Review the existing PostfixAdmin schema before running
-an upgrade.
+This installs production dependencies and prepares Laravel's runtime
+directories. If `.env` is absent, the installer copies `.env.example` with
+owner-only permissions and generates `APP_KEY`. It preserves an existing
+`.env` byte for byte. Preparation leaves the database untouched.
+
+### 2. Configure the environment and web server
+
+- Edit `.env` next to `artisan`. Replace `APP_URL` with the actual public
+  HTTPS URL, including any subdirectory. Password recovery uses this URL.
+  Check `APP_TIMEZONE` and leave `PFA_CONFIGURED=false` until step 3.
+  See the [complete template](#configure-env) for logging, sessions and Redis.
+- Verify that `APP_KEY` is populated. If you manually copied the template
+  for a **new** installation and the key is empty, run `php artisan key:generate`.
+  On an upgrade, restore the original key from your backup.
+- Serve only `public/` over HTTPS. Restrict access to Setup during installation.
+  The template requires HTTPS for session cookies. Give the PHP service write
+  access to `storage/` and `bootstrap/cache/`. Both CLI and web accounts must
+  be able to read `.env` and `pfa-config/config.local.php`. See the
+  [Apache example](#rocky-linux-and-apache-httpd) for permissions and routing.
+
+### 3. Connect PostfixAdmin
+
+Create an empty database and an account able to create and update its schema.
+For a populated database, first read [existing database guidance](#work-with-an-existing-postfixadmin-database).
+Create `pfa-config/config.local.php` with the connection details. This example
+uses MySQL or MariaDB. Replace the placeholders before continuing.
+
+```php
+<?php
+$CONF['database_type'] = 'mysqli';
+$CONF['database_host'] = 'localhost';
+$CONF['database_name'] = 'postfix';
+$CONF['database_user'] = 'postfix';
+$CONF['database_password'] = 'REPLACE_WITH_DATABASE_PASSWORD';
+$CONF['configured'] = true;
+```
+
+For PostgreSQL use `pgsql`. For SQLite use `sqlite` and set `database_name`
+to the absolute path of an empty file outside the web root. Create it first
+and allow PHP to write to the file and its directory. Omit host, username and
+password for SQLite. Review `database_port`, `database_prefix` and
+`database_tables` in `pfa-config/config.inc.php` if you need overrides.
+Keep database credentials, SMTP delivery settings and hooks in the local PHP file.
+
+Set `PFA_CONFIGURED=true` in `.env`. Clear cached configuration and confirm
+the effective time zone.
+
+```sh
+php artisan config:clear && php artisan config:show app.timezone
+```
+
+### 4. Initialize the schema and create the first administrator
+
+1. Open `/setup.php` under the configured application URL. Select
+   **Generate setup_password hash** after entering a unique setup password
+   twice. Save the generated hash as `$CONF['setup_password']` in
+   `pfa-config/config.local.php` using single quotes. Reload Setup.
+2. Confirm the database connection. For a new database, enter the setup
+   password and select **Update schema**. Alternatively, run
+   `php scripts/pfa-upgrade.php` once from the application root.
+   Confirm that Setup reports the [target revision](#work-with-an-existing-postfixadmin-database).
+3. Under **Add a global administrator**, enter the setup password, the
+   administrator email address and a separate account password twice.
+   See the [administrator guide](DOCUMENTS/SUPERADMIN.md) for details.
+
+### 5. Verify the installation
+
+```sh
+bash ./install.sh
+```
+
+Check for `passed the installation checks`. Sign in at `/login.php` with
+the administrator account and open the domain list. If login returns to
+the form, verify HTTPS, the cookie settings and session directory permissions.
+Review `storage/logs/` and the PHP service logs for errors. Keep Setup restricted
+and back up both local configuration files with the database. Review
+[integrations and maintenance](#integrations-and-maintenance) before enabling
+scheduled jobs.
+
+### Updating an existing installation
 
 When updating by extracting the ZIP over an existing installation, clear
 Laravel's compiled Blade views after replacing the files. Run this from the
@@ -59,29 +137,11 @@ PostfixAdmin schema. It leaves Redis, sessions, and database records untouched.
 
 ## Install from source
 
-Use PHP 8.3, 8.4, or 8.5 with the PDO driver for the selected PostfixAdmin
-backend. Follow the same initial configuration steps as for a ZIP. Before
-running the installer, place the prebuilt `public/build/` directory for the
-checkout revision in `public/`. For a release tag, use that tag's release ZIP
-as the source of these assets. For a development checkout, include Composer
-development dependencies:
-
-~~~sh
-./install.sh --dev
-~~~
-
-Set APP_URL to the deployment URL. Create pfa-config/config.local.php to
-override the defaults in pfa-config/config.inc.php. Configure the existing
-PostfixAdmin database there with the database_type, database_host,
-database_user, database_password, database_name and, when needed,
-database_port, database_prefix and database_tables settings. Use database_type
-mysqli for the local MySQL deployment. Keep the file private and readable by
-the web and CLI service accounts. Set the PostfixAdmin configured flag in pfa-config/config.local.php and
-PFA_CONFIGURED in .env once configuration is in place.
-
-For a fresh SQLite install, create the file specified by `database_name`
-before running setup. Give the application account write access to the
-file and its containing directory.
+Use the [same installation sequence](#install-from-a-release-zip) with
+a matching prebuilt `public/build/` directory in the checkout before opening
+Setup. For a release tag, copy those assets from the corresponding release ZIP.
+For development dependencies, use `bash ./install.sh --dev` in step 5.
+Review the production defaults before using a local HTTP development server.
 
 The official version is defined in `pfa-config/config.inc.php`.
 To override the displayed version, set `$CONF['version']` in
@@ -103,8 +163,9 @@ The setting does not require database changes or an asset rebuild.
 
 ## Configure .env
 
-Copy .env.example to .env next to artisan. This example uses HTTPS with
-file-backed sessions and cache.
+The first installation uses the following [.env.example](.env.example).
+The generated `.env` contains a unique key in place of the empty `APP_KEY`.
+Edit only the local file. Keep it out of version control.
 
 ```dotenv
 APP_NAME="PFA Laravel"
@@ -112,17 +173,28 @@ APP_ENV=production
 APP_KEY=
 APP_DEBUG=false
 APP_URL=https://mail.example.com/postfixadmin
+APP_TIMEZONE=UTC
 APP_LOCALE=en
+APP_FALLBACK_LOCALE=en
 
 PFA_CONFIGURED=false
 PFA_ALLOW_LOCAL_BACKUP=false
+
+LOG_CHANNEL=stack
+LOG_STACK=single
+LOG_LEVEL=warning
 
 SESSION_DRIVER=file
 SESSION_LIFETIME=120
 SESSION_COOKIE=pfa_laravel_session
 SESSION_SECURE_COOKIE=true
+SESSION_ENCRYPT=false
+SESSION_PATH=/
+SESSION_DOMAIN=null
+
 CACHE_STORE=file
 QUEUE_CONNECTION=sync
+FILESYSTEM_DISK=local
 
 # Optional Redis settings
 # REDIS_CLIENT=phpredis
@@ -137,8 +209,19 @@ QUEUE_CONNECTION=sync
 
 - Set APP_URL to the public URL, including the subdirectory if applicable.
   Use APP_ENV=production and APP_DEBUG=false for a deployed site.
-- Run php artisan key:generate on a new installation to populate APP_KEY.
-  Preserve that key on updates so Laravel can read its encrypted values.
+- New installations start with `APP_TIMEZONE=UTC` from `.env.example`. To use
+  local time, set an IANA time zone such as `APP_TIMEZONE=America/Santiago`
+  in `.env`. This setting applies to both web requests and Artisan commands.
+  On upgrades, add `APP_TIMEZONE=UTC` to retain the previous behavior. If
+  omitted, Laravel uses PHP's default time zone, which can differ between
+  PHP-FPM and the CLI.
+- After changing the time zone, run `php artisan config:clear` and verify it
+  with `php artisan config:show app.timezone`. Existing DNS check timestamps
+  stay unchanged until the next [DNS check](DOCUMENTS/DOMAIN-DNS-STATUS.md).
+  Run `php artisan pfa:domain-dns-check` to refresh them immediately.
+- Keep the generated `APP_KEY` on updates so Laravel can read encrypted values.
+- The default log stack writes warnings and higher severity messages to
+  `storage/logs/laravel.log`. Set `LOG_LEVEL` to adjust verbosity.
 - APP_LOCALE sets Laravel's locale. PostfixAdmin loads its own language
   catalogs and uses its language selector.
 - Set PFA_CONFIGURED=true once pfa-config/config.local.php is ready and its

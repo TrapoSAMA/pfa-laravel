@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Usage: ./install.sh [--dev]
+# Usage: ./install.sh [--dev|--prepare]
 # Install locked production dependencies by default. Use --dev to include development dependencies.
 set -euo pipefail
 
@@ -11,14 +11,18 @@ fail() {
     exit 1
 }
 
+prepare=false
 dependency_options=(--no-dev)
 case "$#" in
     0) ;;
     1)
-        [[ "$1" == --dev ]] || fail 'Usage: ./install.sh [--dev]'
-        dependency_options=()
+        case "$1" in
+            --dev) dependency_options=() ;;
+            --prepare) prepare=true ;;
+            *) fail 'Usage: ./install.sh [--dev|--prepare]' ;;
+        esac
         ;;
-    *) fail 'Usage: ./install.sh [--dev]' ;;
+    *) fail 'Usage: ./install.sh [--dev|--prepare]' ;;
 esac
 unset COMPOSER_NO_DEV
 
@@ -26,7 +30,7 @@ command -v "$php_bin" >/dev/null || fail "PHP executable not found: $php_bin"
 "$php_bin" -r 'exit(PHP_VERSION_ID >= 80300 && PHP_VERSION_ID < 80600 ? 0 : 1);' ||
     fail 'Use PHP 8.3, 8.4, or 8.5.'
 
-for path in bootstrap/cache storage/logs storage/framework/views; do
+for path in bootstrap/cache storage/logs storage/framework/views storage/framework/sessions storage/framework/cache/data; do
     if [[ ! -d "$path" ]]; then
         mkdir -p -- "$path" || fail "Cannot create directory: $path"
     fi
@@ -66,6 +70,19 @@ else
 fi
 
 "${composer_command[@]}" install --no-interaction "${dependency_options[@]}"
+
+if [[ "$prepare" == true ]]; then
+    if [[ -e .env || -L .env ]]; then
+        printf 'Keeping existing .env and APP_KEY unchanged.\n'
+    else
+        [[ -r .env.example ]] || fail 'Missing or unreadable .env.example'
+        (umask 077; set -C; cat .env.example > .env)
+        "$php_bin" artisan key:generate --no-interaction
+        grep -q '^APP_KEY=base64:.' .env || fail 'Check APP_KEY in .env before continuing. See INSTALL.md.'
+    fi
+    printf 'Preparation complete. Follow INSTALL.md to configure the URL, database and schema, then run bash ./install.sh.\n'
+    exit 0
+fi
 
 for path in .env pfa-config/config.local.php vendor/autoload.php public/build/manifest.json CHANGELOG.md; do
     [[ -f "$path" && -r "$path" ]] || fail "Required file is missing or unreadable: $path"
