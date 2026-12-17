@@ -4,6 +4,10 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ## Unreleased
 
+### Fixed
+
+- Make scripts/fetchmail.php executable and create missing runtime directories during setup, validation and polling. New configurations use /var/lib/postfixadmin/fetchmail by default. Existing INI paths and permissions are preserved.
+
 ## 4.1.0-rc.4 (2026-12-17)
 
 ### Changed
