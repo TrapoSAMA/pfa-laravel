@@ -10,7 +10,8 @@ use RuntimeException;
 final class DatabaseBackup
 {
     private const TABLES = [
-        'admin', 'config', 'domain', 'domain_admins', 'alias_domain', 'alias',
+        'admin', 'admin_preferences', 'config', 'domain', 'domain_admins', 'alias_domain', 'alias',
+        'broadcast_job', 'broadcast_job_domain', 'broadcast_recipient',
         'dkim', 'dkim_signing', 'fetchmail', 'log', 'mailbox', 'mailbox_app_password',
         'quota', 'quota2', 'totp_exception_address', 'vacation', 'vacation_notification',
     ];

@@ -351,11 +351,21 @@ final class MailboxTest extends TestCase
         if (db_mysql() || db_pgsql()) {
             $this->get('/list.php?table=admin')->assertOk()->assertSee($url);
             $this->get($url)->assertOk()->assertSee('Download database dump');
+            db_insert('admin_preferences', ['username' => 'scoped-admin', 'pref_key' => 'backup-test', 'pref_value' => 'saved-preference'], [], true);
+            db_insert('broadcast_job', ['id' => 71, 'body' => 'saved-broadcast', 'status' => 'completed'], ['created'], true);
+            db_insert('broadcast_job_domain', ['job_id' => 71, 'domain' => 'broadcast.test'], ['created'], true);
+            db_insert('broadcast_recipient', ['job_id' => 71, 'recipient' => 'recipient@broadcast.test'], ['created'], true);
             $dump = $this->post($url)->assertOk()->assertDownload();
             $sql = $dump->streamedContent();
             self::assertStringContainsString('CREATE TABLE', $sql);
             self::assertStringContainsString('test_managed_mailboxes', $sql);
             self::assertStringContainsString(self::OWNER, $sql);
+            foreach (['admin_preferences', 'broadcast_job', 'broadcast_job_domain', 'broadcast_recipient'] as $table) {
+                self::assertStringContainsString('test_'.$table, $sql);
+            }
+            foreach (['saved-preference', 'saved-broadcast', 'recipient@broadcast.test'] as $value) {
+                self::assertStringContainsString($value, $sql);
+            }
         } else {
             $this->get($url)->assertNotFound();
             $this->post($url)->assertNotFound();

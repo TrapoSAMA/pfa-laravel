@@ -284,7 +284,11 @@ connection and table mappings. Restore into an empty test database with
 `psql -X -v ON_ERROR_STOP=1 -d test_restore -f backup.sql`. Create custom
 schemas or external dependencies first. Ownership and grants are omitted.
 
-The download contains sensitive data and covers selected tables only.
+The download covers the 21 application tables in schema revision 1860,
+including administrator preferences, broadcast jobs, target domains and
+recipients. It excludes unrelated tables in shared databases. Protect the
+file as sensitive data. Pause broadcast workers before restoring and check
+pending jobs before restarting workers to avoid duplicate delivery.
 Keep full database backups separately and test restoration. External
 backup jobs are independent of this option.
 

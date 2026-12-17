@@ -10,6 +10,7 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ### Added
 
+- Include administrator preferences and the three broadcast queue tables in SQL downloads for MySQL, MariaDB and PostgreSQL.
 - Download selected PostgreSQL tables with `pg_dump` from the Backup screen. See [client requirements and restore instructions](INSTALL.md#optional-sql-download).
 
 - Run `bash ./install.sh` to install production dependencies and create a private `.env` with a new application key on first install. The HTTPS template disables debugging and keeps Redis optional. The installer also creates a private `pfa-config/config.local.php` with MySQL example settings, `ARGON2ID` and `configured=false`. Existing files are preserved.

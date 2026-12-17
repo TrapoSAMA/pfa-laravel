@@ -4,7 +4,7 @@
 @section('content')
     <section class="card card-body">
         <h1 class="h4">{{ $labels['pAdminMenu_backup'] }}</h1>
-        <p class="alert alert-warning">The Postfix Admin backup module may omit database tables. Verify a restore before relying on a backup.</p>
+        <p class="alert alert-warning">This export includes PostfixAdmin tables and the broadcast queue. Review pending jobs before resuming delivery after a restore. Custom tables are excluded.</p>
         <p>Use the native database tools for a full backup. PostgreSQL exports require pg_dump on the web server.</p>
         <form method="post" action="{{ route('postfixadmin.admin.backup') }}">
             @csrf
