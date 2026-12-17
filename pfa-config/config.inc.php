@@ -223,7 +223,8 @@ $CONF['smtp_client'] = '';
 //
 // - sha512.b64 - {SHA512-CRYPT.B64} (base64 encoded sha512 crypt) (no dovecot dependency; should support migration from md5crypt)
 //
-// If in doubt, use php_crypt which will give you a SHA512 style crypt which looks like: $6$ijF8bgunALqnEHTo$LHVa6XQB.....
+// install.sh sets ARGON2ID in new local configurations.
+// Keep the fallback below for existing installations without a local override.
 
 $CONF['encrypt'] = 'php_crypt';
 
