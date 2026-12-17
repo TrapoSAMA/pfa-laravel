@@ -4,7 +4,13 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ## Unreleased
 
+### Changed
+
+- Review `$CONF['backup']` before upgrading. It defaults to `'NO'`. An existing `'YES'` now enables SQL downloads for global administrators on MySQL/MariaDB or PostgreSQL in all environments, including production. Remove the obsolete `PFA_ALLOW_LOCAL_BACKUP` setting from `.env`.
+
 ### Added
+
+- Download selected PostgreSQL tables with `pg_dump` from the Backup screen. See [client requirements and restore instructions](INSTALL.md#optional-sql-download).
 
 - Run `bash ./install.sh` to install production dependencies and create a private `.env` with a new application key on first install. The HTTPS template disables debugging and keeps Redis optional. The installer also creates a private `pfa-config/config.local.php` with MySQL example settings, `ARGON2ID` and `configured=false`. Existing files are preserved.
 

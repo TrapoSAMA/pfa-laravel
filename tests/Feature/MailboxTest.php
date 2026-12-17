@@ -333,8 +333,41 @@ final class MailboxTest extends TestCase
             ->get('/main.php')->assertRedirect('/login.php')->assertSessionMissing('pfa.admin');
     }
 
+    private function checkBackupAccess(): void
+    {
+        global $CONF;
+        $url = '/backup.php';
+        $this->withPortalSession(['pfa.admin.username' => 'scoped-admin', 'pfa.language' => 'en']);
+        $CONF['backup'] = 'YES';
+        $this->post($url)->assertForbidden();
+
+        db_update('admin', 'username', 'scoped-admin', ['superadmin' => true]);
+        $CONF['backup'] = 'NO';
+        $this->get($url)->assertNotFound();
+        $this->post($url)->assertNotFound();
+        $this->get('/list.php?table=admin')->assertOk()->assertDontSee($url);
+
+        $CONF['backup'] = 'YES';
+        if (db_mysql() || db_pgsql()) {
+            $this->get('/list.php?table=admin')->assertOk()->assertSee($url);
+            $this->get($url)->assertOk()->assertSee('Download database dump');
+            $dump = $this->post($url)->assertOk()->assertDownload();
+            $sql = $dump->streamedContent();
+            self::assertStringContainsString('CREATE TABLE', $sql);
+            self::assertStringContainsString('test_managed_mailboxes', $sql);
+            self::assertStringContainsString(self::OWNER, $sql);
+        } else {
+            $this->get($url)->assertNotFound();
+            $this->post($url)->assertNotFound();
+        }
+        $CONF['backup'] = 'NO';
+        db_update('admin', 'username', 'scoped-admin', ['superadmin' => false]);
+    }
+
     public function test_web_overview_forms_smtp_mfa_and_recovery_use_the_same_mailbox(): void
     {
+        $this->checkBackupAccess();
+        app(PostfixAdmin::class)->labels('en');
         global $CONF;
         $username = self::OWNER;
         $auth = ['pfa.admin.username' => 'scoped-admin', 'pfa.virtual.domain' => 'allowed.test', 'pfa.language' => 'en'];

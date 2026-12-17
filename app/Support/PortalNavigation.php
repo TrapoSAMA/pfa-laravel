@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Support;
 
 use App\Support\Pfa\Config;
+use App\Support\Pfa\DatabaseBackup;
 use App\Support\Pfa\Vacation;
 use Illuminate\Http\Request;
 
@@ -215,7 +216,7 @@ final class PortalNavigation
             $actions[] = [route('postfixadmin.admin.edit', ['table' => 'admin']), 'pAdminMenu_create_admin', null];
             $actions[] = [route('postfixadmin.admin.edit', ['table' => 'domain']), 'pAdminMenu_create_domain', null];
             $actions[] = [route('postfixadmin.admin.update'), 'pUpdate_title', null];
-            if (app()->environment('local') && config('postfixadmin.allow_local_backup') && Config::bool('backup') && ! db_pgsql()) {
+            if (DatabaseBackup::enabled()) {
                 $actions[] = [route('postfixadmin.admin.backup'), 'pAdminMenu_backup', null];
             }
         }

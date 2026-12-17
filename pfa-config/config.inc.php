@@ -533,7 +533,7 @@ $CONF['special_alias_control'] = 'NO';
 $CONF['alias_domain'] = 'YES';
 
 // Backup
-// If you don't want backup tab set this to 'NO';
+// YES allows global administrators to download SQL dumps on MySQL/MariaDB or PostgreSQL in any environment.
 $CONF['backup'] = 'NO';
 
 // Send Mail

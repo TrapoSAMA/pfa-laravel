@@ -66,6 +66,9 @@ $CONF['database_password'] = 'REPLACE_WITH_DATABASE_PASSWORD';
 // Confirm that PHP and your mail server support this password scheme.
 $CONF['encrypt'] = 'ARGON2ID';
 
+// Optional SQL download for global administrators on MySQL/MariaDB or PostgreSQL.
+$CONF['backup'] = 'NO';
+
 // Set to true after reviewing the settings above.
 $CONF['configured'] = false;
 
@@ -206,7 +209,6 @@ APP_LOCALE=en
 APP_FALLBACK_LOCALE=en
 
 PFA_CONFIGURED=false
-PFA_ALLOW_LOCAL_BACKUP=false
 
 LOG_CHANNEL=stack
 LOG_STACK=single
@@ -254,7 +256,7 @@ FILESYSTEM_DISK=local
   catalogs and uses its language selector.
 - Set PFA_CONFIGURED=true once pfa-config/config.local.php is ready and its
   configured flag is true. Keep the PostfixAdmin database settings in that PHP
-  file. Keep PFA_ALLOW_LOCAL_BACKUP=false on deployed sites.
+  file.
 - SESSION_LIFETIME is in minutes. Use a distinct SESSION_COOKIE for parallel
   deployments on the same hostname. SESSION_SECURE_COOKIE=true requires
   HTTPS. File-backed sessions and cache require write access to storage/.
@@ -266,6 +268,25 @@ FILESYSTEM_DISK=local
   example indices are placeholders. Set credentials if Redis requires them.
 - If Laravel configuration is cached, run php artisan config:clear after
   changing .env.
+
+## Optional SQL download
+
+Before upgrading, review `$CONF['backup']` in `pfa-config/config.local.php`.
+It defaults to `'NO'`. Setting it to `'YES'` enables the Backup menu and
+`/backup.php` for global administrators using MySQL, MariaDB or PostgreSQL, including
+on production servers. The former `PFA_ALLOW_LOCAL_BACKUP` environment
+setting is ignored and can be removed.
+
+For PostgreSQL, install a compatible `pg_dump` client on the web server.
+The PHP service needs `proc_open`, access to `pg_dump` through `PATH` and
+space for the temporary SQL file. The export uses the configured database
+connection and table mappings. Restore into an empty test database with
+`psql -X -v ON_ERROR_STOP=1 -d test_restore -f backup.sql`. Create custom
+schemas or external dependencies first. Ownership and grants are omitted.
+
+The download contains sensitive data and covers selected tables only.
+Keep full database backups separately and test restoration. External
+backup jobs are independent of this option.
 
 ## Rocky Linux and Apache httpd
 

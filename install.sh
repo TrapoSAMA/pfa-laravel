@@ -94,6 +94,9 @@ $CONF['database_password'] = 'REPLACE_WITH_DATABASE_PASSWORD';
 // Confirm that PHP and your mail server support this password scheme.
 $CONF['encrypt'] = 'ARGON2ID';
 
+// Optional SQL download for global administrators on MySQL/MariaDB or PostgreSQL.
+$CONF['backup'] = 'NO';
+
 // Set to true after reviewing the settings above.
 $CONF['configured'] = false;
 
