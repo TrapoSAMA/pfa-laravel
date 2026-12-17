@@ -6,7 +6,7 @@
     "keywords": ["laravel", "framework"],
     "require": {
         "php": ">=8.3 <8.6",
-        "endroid/qr-code": "5.1.0",
+        "endroid/qr-code": "6.0.9",
         "laravel/framework": "^13.17",
         "laravel/tinker": "^3.0",
         "postfixadmin/password-hashing": "0.0.2",

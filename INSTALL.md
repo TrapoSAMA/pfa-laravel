@@ -344,7 +344,7 @@ Install PFA Laravel in a separate directory and point it at a backup or clone
 first. Copy the applicable database, table-prefix and hook settings to
 `pfa-config/config.local.php`.
 
-PFA Laravel 4.1.0-rc.3 and the current branch target schema revision **1860**.
+PFA Laravel 4.1.0-rc.4 and the current branch target schema revision **1860**.
 Open `/setup.php` to read the installed revision. The upgrade starts only when
 you submit **Update schema** with the setup password or run the CLI worker.
 
