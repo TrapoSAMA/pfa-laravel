@@ -6,6 +6,8 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ### Changed
 
+- Update Guzzle, PSR-7, Symfony components and phpdotenv to resolve 28 security advisories in production dependencies.
+- Upgrade Laravel to 13.48.0, Pao to 1.1.6, Pint to 1.33.0 and PHPUnit to 12.5.50. Refresh test dependencies and remove the unused myclabs/deep-copy package.
 - Review `$CONF['backup']` before upgrading. It defaults to `'NO'`. An existing `'YES'` now enables SQL downloads for global administrators on MySQL/MariaDB or PostgreSQL in all environments, including production. Remove the obsolete `PFA_ALLOW_LOCAL_BACKUP` setting from `.env`.
 
 ### Added
