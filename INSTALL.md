@@ -377,19 +377,33 @@ schema revisions.
 - [Translations](DOCUMENTS/Translations.md)
 - [RSPAMD and DKIM hooks](DOCUMENTS/RSPAMD-DKIM-HOOKS.md)
 
-The Vacation form reads the INI specified by `$CONF['vacation_config']`
-(default `/etc/postfixadmin/vacation.ini`) to load reply intervals. If the
-file exists, the PHP-FPM pool user needs read access. On Rocky Linux, for a
-pool running as `apache`, check access and grant it only if needed:
+### Vacation and Fetchmail permissions
+
+Use the account that actually reads each file. Typical Apache installations
+use `apache` (UID 48) on RHEL, Rocky Linux, AlmaLinux, CentOS and Fedora,
+or `www-data` (UID 33) on Debian and Ubuntu. Check the PHP-FPM pool's
+`user` setting and the cron entry separately. Local UIDs can differ.
+
+| File | Who needs access |
+| --- | --- |
+| `/etc/postfixadmin/vacation.ini` | The PHP web process reads reply intervals from `$CONF['vacation_config']`. The Vacation transport also needs access to its own configured INI. |
+| `/etc/postfixadmin/fetchmail.ini` | The account running [Fetchmail](DOCUMENTS/FETCHMAIL.md#runtime-directory) reads this file. The web form does not require it. |
+
+For Vacation, run these commands as root with the actual PHP account and
+configured path. The example uses `apache`. Substitute `www-data` for a
+standard Debian or Ubuntu pool.
 
 ```sh
-runuser -u apache -- test -r /etc/postfixadmin/vacation.ini
-setfacl -m u:apache:r-- /etc/postfixadmin/vacation.ini
-runuser -u apache -- test -r /etc/postfixadmin/vacation.ini
+web_user=apache
+ini=/etc/postfixadmin/vacation.ini
+runuser -u "$web_user" -- test -r "$ini" || setfacl -m "u:$web_user:r--" "$ini"
+runuser -u "$web_user" -- test -r "$ini" && echo OK
 ```
 
-Use the configured path and the actual pool user. The grant covers the
-entire file, including any credentials it contains.
+An ACL grants access to the entire file, including any credentials.
+For Fetchmail, check the cron account independently. If root runs the job
+and already has access, no extra web account ACL is necessary. With OAuth,
+the web process and runner also need access to the shared tokens and key.
 
 Run php artisan pfa:vacation-expire --dry-run to count expired autoresponses.
 Remove --dry-run only when those entries should be deactivated. Configure any

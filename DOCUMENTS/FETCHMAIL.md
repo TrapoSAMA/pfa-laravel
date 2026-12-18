@@ -142,13 +142,34 @@ path. Initialization, configuration checks and polling create a missing run
 directory with mode 0700 under the invoking account. Existing permissions
 and configured paths are preserved. Use persistent storage for retrieval history.
 
-For an existing INI, run `php scripts/fetchmail.php --check-config` as the
-cron account. If the parent requires elevated privileges, provision the
-directory first. For example, as root with a service account named fetchmail,
-run `install -d -m 0700 -o fetchmail -g fetchmail /var/lib/postfixadmin/fetchmail`.
-Use the actual INI path for run_dir. When root creates the INI, grant the
-service group read access with `chown root:fetchmail /etc/postfixadmin/fetchmail.ini && chmod 0640 /etc/postfixadmin/fetchmail.ini`.
-Verify with `runuser -u fetchmail -- php scripts/fetchmail.php --check-dependencies`.
+Use the account that runs the cron job. It can be the PHP account
+(`apache` on typical RHEL-family and Fedora systems, `www-data` on Debian
+and Ubuntu) or another service account. No user named `fetchmail` is required.
+The web form does not read `fetchmail.ini`. If an existing job runs as
+`root`, check access as root without granting the web account access.
+Prefer an unprivileged account for polling.
+
+For an existing INI, run the following as root from the project directory.
+Set `runner` to the actual cron account and `ini` to the configured path.
+Grant read access only if needed. This exposes the entire INI to that account.
+
+~~~sh
+runner=apache
+ini=/etc/postfixadmin/fetchmail.ini
+runuser -u "$runner" -- test -r "$ini" || setfacl -m "u:$runner:r--" "$ini"
+runuser -u "$runner" -- test -r "$ini" && echo OK
+~~~
+
+If the runner cannot create a missing `run_dir` under its parent, create it
+as root using the path from the INI. Then verify the configuration and
+dependencies as the runner.
+
+~~~sh
+run_dir=/var/lib/postfixadmin/fetchmail
+test -d "$run_dir" || install -d -m 0700 -o "$runner" -g "$(id -gn "$runner")" "$run_dir"
+runuser -u "$runner" -- php scripts/fetchmail.php --config "$ini" --check-config
+runuser -u "$runner" -- php scripts/fetchmail.php --config "$ini" --check-dependencies
+~~~
 
 ## Schedule the runner
 
@@ -174,11 +195,11 @@ for due rules every five minutes:
 
 For a centrally managed schedule, create `/etc/cron.d/postfixadmin-fetchmail`
 owned by root with mode `0644`. The extra field after the schedule names
-an existing unprivileged user. This example checks for due rules every
+the runner account. Replace `apache` with the selected user. This example checks every
 fifteen minutes:
 
 ~~~cron
-*/15 * * * * fetchmail /usr/bin/php /usr/local/bin/fetchmail.php
+*/15 * * * * apache /usr/bin/php /usr/local/bin/fetchmail.php
 ~~~
 
 In both examples, use the actual paths to your PHP CLI and `fetchmail.php`.
