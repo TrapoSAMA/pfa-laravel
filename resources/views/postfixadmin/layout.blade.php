@@ -23,22 +23,25 @@
 <body>
     @php
         $theme = \App\Support\Pfa\Config::getInstance()->getAll();
-        $logo = ($theme['theme_logo'] ?? '') ?: 'images/postbox.png';
+        $logo = ($theme['theme_logo'] ?? '') ?: 'images/pfa-laravel.png';
         $footerUrl = $theme['footer_link'] ?? '';
         $showFooterLink = ($theme['show_footer_text'] ?? null) === 'YES'
             && in_array(parse_url($footerUrl, PHP_URL_SCHEME), ['http', 'https'], true);
     @endphp
     <header @class(['navbar navbar-expand-xl bg-body-secondary', 'pfa-navbar-modern' => $modernNavigation])>
         <div class="container-fluid">
+            @php
+                $portalName = $navigation['portal'] ?? (request()->routeIs('postfixadmin.mailbox.*') ? 'mailbox' : 'admin');
+            @endphp
+            <a class="navbar-brand" href="{{ route('postfixadmin.'.$portalName.'.main') }}">
+                @if ($logo === 'images/pfa-laravel.png')
+                    <img id="login_header_logo" src="{{ asset($logo) }}" width="165" alt="PFA Laravel">
+                @else
+                    <img id="login_header_logo" src="{{ asset($logo) }}" alt="Postfix Admin">
+                @endif
+            </a>
             @if ($navigation)
-                <a class="navbar-brand" href="{{ route('postfixadmin.'.$navigation['portal'].'.main') }}">
-                    <img id="login_header_logo" src="{{ asset($logo) }}" alt="Postfix Admin">
-                </a>
                 @include('postfixadmin.navigation')
-            @else
-                <a class="navbar-brand" href="{{ route(request()->routeIs('postfixadmin.mailbox.*') ? 'postfixadmin.mailbox.main' : 'postfixadmin.admin.main') }}">
-                    <img id="login_header_logo" src="{{ asset($logo) }}" alt="Postfix Admin">
-                </a>
             @endif
         </div>
     </header>

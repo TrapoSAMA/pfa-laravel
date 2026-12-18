@@ -4,18 +4,12 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ## Unreleased
 
-### Changed
-
-- Center "PFA Laravel (NEW PostfixAdmin)" in the README and on both sign-in pages.
-
-### Fixed
-
-- Make scripts/fetchmail.php executable and create missing runtime directories during setup, validation and polling. New configurations use /var/lib/postfixadmin/fetchmail by default. Existing INI paths and permissions are preserved.
-
 ## 4.1.0-rc.4 (2026-12-17)
 
 ### Changed
 
+- Use the new PFA Laravel logo in the application and README. Custom theme logos remain supported.
+- Center "PFA Laravel (NEW PostfixAdmin)" in the README and on both sign-in pages.
 - Pin endroid/qr-code to 6.0.9 and use its constructor API for MFA enrollment QR codes.
 - Update Guzzle, PSR-7, Symfony components and phpdotenv to resolve 28 security advisories in production dependencies.
 - Upgrade Laravel to 13.48.0, Pao to 1.1.6, Pint to 1.33.0 and PHPUnit to 12.5.50. Refresh test dependencies and remove the unused myclabs/deep-copy package.
@@ -29,6 +23,10 @@ This file records user-visible changes, configuration changes, and upgrade notes
 - Run `bash ./install.sh` to install production dependencies and create a private `.env` with a new application key on first install. The HTTPS template disables debugging and keeps Redis optional. The installer also creates a private `pfa-config/config.local.php` with MySQL example settings, `ARGON2ID` and `configured=false`. Existing files are preserved.
 
 - Configure the application time zone with `APP_TIMEZONE`. New installations use UTC. Existing installations without this setting use PHP's default time zone. Set `APP_TIMEZONE=UTC` on upgrade to keep the previous behavior.
+
+### Fixed
+
+- Make scripts/fetchmail.php executable and create missing runtime directories during setup, validation and polling. New configurations use /var/lib/postfixadmin/fetchmail by default. Existing INI paths and permissions are preserved.
 
 ## 4.1.0-rc.3 (2026-12-16)
 

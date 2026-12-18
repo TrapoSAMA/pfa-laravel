@@ -8,7 +8,7 @@
     </head>
     <body>
       <main>
-        <img id="login_header_logo" src="{{ asset('images/logo-default.png') }}" alt="" />
+        <img id="login_header_logo" src="{{ asset('images/pfa-laravel.png') }}" width="210" alt="PFA Laravel" />
         <h1>Welcome to Postfix Admin</h1>
         <h2>What is it?</h2>
         <p>Postfix Admin is a web based interface to configure and manage a Postfix based email server for many users.</p>

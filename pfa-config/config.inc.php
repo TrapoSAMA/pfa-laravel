@@ -819,7 +819,7 @@ function x_send_sms_clickatell($to, $message) {
 $CONF['theme'] = 'default';
 // Specify your own favicon, logo and CSS file
 $CONF['theme_favicon'] = 'images/favicon.ico';
-$CONF['theme_logo'] = 'images/logo-default.png';
+$CONF['theme_logo'] = 'images/pfa-laravel.png';
 $CONF['theme_css'] = 'css/bootstrap.css';
 // If you want to customize some styles without editing the $CONF['theme_css'] file,
 // you can add a custom CSS file. It will be included after $CONF['theme_css'].
