@@ -1,4 +1,5 @@
 @php
+    $isLogin = request()->routeIs('postfixadmin.admin.login', 'postfixadmin.mailbox.login');
     $modernNavigation = $navigation && \App\Support\Pfa\Config::bool('modern_ui');
 @endphp
 <!doctype html>
@@ -60,7 +61,7 @@
     </main>
     <footer class="footer mt-auto py-3">
         <div class="container text-center small">
-            <a href="{{ config('postfixadmin.repository_url') }}" target="_blank" rel="noopener">PFA Laravel{{ $navigation ? ' '.config('postfixadmin.version') : '' }}</a>
+            <a @class(['d-block mb-2' => $isLogin]) href="{{ config('postfixadmin.repository_url') }}" target="_blank" rel="noopener">PFA Laravel{{ $isLogin ? ' (NEW PostfixAdmin)' : '' }}{{ $navigation ? ' '.config('postfixadmin.version') : '' }}</a>
             @if ($navigation)
                 @if (!empty($navigation['global']))
                     <span class="mx-2">|</span>
@@ -70,7 +71,9 @@
                 <span>{{ sprintf($labels['pFooter_logged_as'], session('pfa.'.$navigation['portal'].'.username')) }}</span>
             @endif
             @if ($showFooterLink)
-                <span class="mx-2">|</span>
+                @unless ($isLogin)
+                    <span class="mx-2">|</span>
+                @endunless
                 <a href="{{ $footerUrl }}" rel="noopener">{{ $theme['footer_text'] }}</a>
             @endif
             <div class="form-check form-switch float-end">
