@@ -19,6 +19,10 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 - Clarify PHP and cron account permissions for Vacation and Fetchmail in INSTALL.md and DOCUMENTS/FETCHMAIL.md.
 
+### Removed
+
+- Remove the legacy Smarty escaping reference and retain the Blade output guidance in AGENTS.md.
+
 ## 4.1.0-rc.4 (2026-12-17)
 
 ### Changed

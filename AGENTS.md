@@ -48,6 +48,8 @@ Boost replaces these bootstrap instructions with guidelines tailored to the appl
 
 ## PostfixAdmin architecture
 
+- Use escaped Blade expressions (`{{ ... }}`) for text and quoted HTML attributes. Validate URL schemes separately. Use `Js::from()` for JavaScript data. Only use raw output after verifying that the value is safe for its specific output context.
+
 - For each new language key, provide localized text in all 36 lang/*.lang catalogs. End new translations with `; # XXX` for review except in English and Spanish. Follow the functional grouping and exact key order of lang/en.lang in every catalog. Verify PHP syntax, key order, unique keys and matching format placeholders in every catalog.
 
 - This rule is mandatory for every change, including quick fixes. Before finishing, verify that each business rule lives in the appropriate handler or service and that callers reuse it. Correct any duplication or bypass introduced by the change before marking it complete.
