@@ -14,6 +14,7 @@ declare(strict_types=1);
 
 namespace PostfixAdmin\VirtualVacation;
 
+use App\Support\Pfa\VacationTransportMap;
 use DateTimeImmutable;
 use DateTimeZone;
 use PDO;
@@ -22,6 +23,8 @@ use RuntimeException;
 use Throwable;
 
 require_once dirname(__DIR__, 2) . '/app/Support/Pfa/VacationReplyIntervals.php';
+
+require_once dirname(__DIR__, 2) . '/app/Support/Pfa/VacationTransportMap.php';
 
 abstract class VacationCliException extends RuntimeException
 {
@@ -702,7 +705,7 @@ final class VacationCli
             if ($arguments['show_config_path']) {
                 return $this->showConfigPath($arguments);
             }
-            if ($arguments['check']) {
+            if ($arguments['check'] || $arguments['fix']) {
                 return $this->runCheck($arguments, false);
             }
 
@@ -711,7 +714,7 @@ final class VacationCli
             }
 
             $this->writeError(
-                'Use -f sender -- recipient for Vacation transport, or select --init-config, --check, --test, '
+                'Use -f sender -- recipient for Vacation transport, or select --init-config, --check, --fix, --test, '
                 . '--inspect-message, or --show-config-path.' . PHP_EOL
             );
             return 69;
@@ -731,6 +734,7 @@ final class VacationCli
     public function parseArguments(array $argv): array
     {
         $arguments = [
+            'fix' => false,
             'check' => false,
             'check_dependencies' => false,
             'init_config' => false,
@@ -748,6 +752,7 @@ final class VacationCli
             'transport_test' => false,
         ];
         $actions = [
+            '--fix' => 'fix',
             '--check' => 'check',
             '--check-dependencies' => 'check_dependencies',
             '--init-config' => 'init_config',
@@ -1705,6 +1710,24 @@ final class VacationCli
             $this->checkDatabase($configuration, $this->databaseDependenciesAvailable($configuration), $results);
             $this->checkSmtp($configuration, $results);
             $this->checkLogging($configuration, $results);
+        }
+
+        if (!$dependenciesOnly && isset($postfixAdmin) && $vacationPath !== null && $vacationDomain !== '') {
+            try {
+                if ($vacationDomain !== trim((string)($postfixAdmin['vacation_domain'] ?? ''))) {
+                    throw new ConfigurationException('Align vacation.ini domain with PostfixAdmin vacation_domain first');
+                }
+                $map = new VacationTransportMap();
+                $details = $map->check(
+                    $vacationDomain,
+                    $arguments['fix'],
+                    fn () => $this->connectDatabase($configuration),
+                    $configuration['resolved_tables']['alias_domain'] ?? 'alias_domain',
+                );
+                $results[] = new CheckResult('Postfix', 'Transport map', 'OK', $details);
+            } catch (Throwable $exception) {
+                $results[] = new CheckResult('Postfix', 'Transport map', 'FAILED', $exception->getMessage());
+            }
         }
 
         $this->write('PostfixAdmin Virtual Vacation - system check' . PHP_EOL . PHP_EOL);

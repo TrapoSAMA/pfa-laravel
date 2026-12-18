@@ -24,7 +24,7 @@ permissions. This script runs as a separate Postfix pipe process.
 - `mbstring`
 - `mailparse`
 - `openssl` only when SMTP TLS/SSL is enabled
-- `proc_open` only when the optional `sendmail` transport is selected
+- `proc_open` for local Postfix map checks and when the optional `sendmail` transport is selected
 - An existing PostfixAdmin installation and database
 - An SMTP service, normally Postfix on `localhost:25`, or an absolute
   `sendmail`-compatible executable path
@@ -374,6 +374,30 @@ recognized as Perl configuration is never overwritten, even with `--force`.
 php /path/to/pfa-laravel/ADDITIONS/VIRTUAL_VACATION/vacation.php --check \
   --config /etc/postfixadmin/vacation.ini
 ```
+
+The read-only --check uses postconf -xh transport_maps and postmap -q on the local
+Postfix host. It expects a single map and a result of vacation: for the configured
+vacation_domain. An unavailable local map or a conflicting vacation.ini domain
+fails this check. Message delivery never repairs maps.
+
+To apply repairs, run from ADDITIONS/VIRTUAL_VACATION with permission to edit
+the map and, for MySQL, write the PFA alias_domain table. Use trusted configuration
+files and ensure the map and PFA use the same database.
+
+    php vacation.php --fix --config /etc/mail/postfixadmin/vacation.ini
+
+For hash, btree, cdb, lmdb or texthash, the source file must exist. Missing
+entries are appended and indexed maps are rebuilt. For mysql (including
+proxy:mysql), the tool creates or reactivates the vacation alias and preserves
+other targets. It keeps working queries. It can replace the following relay
+query, commenting it in place without creating a backup file:
+
+    query = SELECT CONCAT('relay:[',target_domain,']') FROM alias_domain WHERE alias_domain='%s' AND active='1'
+
+The replacement returns vacation: for target_domain='vacation' and keeps the
+relay expression for other targets. Review custom queries manually. The tool
+reports changes and attempts to undo them if verification fails. Other system
+check failures, such as SMTP errors, are reported separately.
 
 The complete check validates PHP, extensions, effective PostfixAdmin
 configuration, database connectivity, the five required tables, and the
