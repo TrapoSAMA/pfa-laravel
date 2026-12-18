@@ -10,6 +10,9 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ### Changed
 
+- Align the key order in all language catalogs with lang/en.lang and document this convention in AGENTS.md.
+- Remove legacy translator comment blocks from all 36 language files.
+
 - Localize 59 previously missing or English-only interface strings in 34 additional languages and document the translation review convention in AGENTS.md.
 
 - Document in AGENTS.md when to reuse, extend or create a handler or service for an operation.

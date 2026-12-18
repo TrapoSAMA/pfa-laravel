@@ -16,17 +16,6 @@ $PALANG['modern_mailboxes_inactive'] = 'Neaktivní'; # XXX
 $PALANG['modern_list_actions'] = 'Akce'; # XXX
 $PALANG['mfa'] = 'MFA'; # XXX
 # $Id$
-//
-// Czech Language Translation of PostfixAdmin
-// by Jakub
-// updated by Martin Ambroz (amsys@trustica.cz)
-//  * 2007-12-06
-//  * 2008-04-26
-// updated by Jan Laufik (jlaufik @ sf)
-//  * 2015-01-10
-//  * 2016-02-16
-// updated by Matyas Koc (admin@sufix.cz)
-//  * 2017-07-12
 
 $PALANG['YES'] = 'ANO';
 $PALANG['NO'] = 'NE';
@@ -60,6 +49,8 @@ $PALANG['invalid_value_given'] = 'Zadána nesprávná hodnota pro %s';
 $PALANG['edit_not_allowed'] = 'Nemáte oprávnění ke změně %s';
 $PALANG['searchparams'] = 'Parametry vyhledávání:';
 
+$PALANG['copy'] = 'Čeština';
+$PALANG['generate'] = 'Generovat';
 $PALANG['pFooter_logged_as'] = 'Přihlášen jako %s';
 
 $PALANG['pLogin_welcome'] = 'Zde se přihlašují emailoví administrátoři pro administraci svých domén.';
@@ -84,7 +75,13 @@ $PALANG['pMenu_sendmail_menu'] = 'Send'; # XXX
 $PALANG['pMenu_dkim'] = 'Domain Keys'; # XXX
 $PALANG['pMenu_dkim_menu'] = 'DKIM'; # XXX
 $PALANG['pMenu_dkim_signing'] = 'Signing Table'; # XXX
+$PALANG['pMenu_tools'] = 'Nástroje'; # XXX
+$PALANG['pMenu_maintenance'] = 'Údržba'; # XXX
+$PALANG['pMenu_security'] = 'Bezpečnost';
 $PALANG['pMenu_password'] = 'Změnit heslo';
+$PALANG['pMenu_totp'] = 'Čeština';
+$PALANG['pMenu_totp_exceptions'] = 'Výjimku TOTP';
+$PALANG['pMenu_app_passwords'] = 'Aplikační hesla';
 $PALANG['pMenu_viewlog'] = 'Prohlížet log';
 $PALANG['pMenu_logout'] = 'Odhlásit';
 
@@ -227,6 +224,49 @@ $PALANG['pEdit_mailbox_domain_quota_text_error'] = 'The domain does not have eno
 $PALANG['pEdit_mailbox_domain_error'] = 'Tato doména není vaše: ';
 $PALANG['pEdit_mailbox_result_error'] = 'Nepodařilo se upravit schránku!';
 
+$PALANG['pUsersMain_totp_exceptions'] = 'Povolit důvěryhodné IP adresy pro přístup k vaší poštovní schránce bez TOTP';
+$PALANG['pUsersMenu_totp'] = 'Změna TOTP';
+$PALANG['pUsersMenu_reset_totp'] = 'Reset TOTP'; # XXX
+$PALANG['pUsersMenu_no_totp_set'] = 'no TOTP set'; # XXX
+$PALANG['pTOTP_reset_success'] = 'TOTP secret cleared for %s'; # XXX
+$PALANG['pTOTP_reset_failed'] = 'Failed to clear TOTP secret for %s'; # XXX
+$PALANG['pTOTP_welcome'] = 'Nastavení hesla na bázi času';
+$PALANG['pUsersMain_totp'] = 'Nastavení hesla na bázi času';
+$PALANG['pTOTP_secret'] = 'TOTP tajemství';
+$PALANG['pTOTP_code'] = 'TOTP kód';
+$PALANG['pTOTP_code_only'] = 'Enter the 6 digit code from your authenticator app'; # XXX
+$PALANG['pTOTP_secret_result_error'] = 'Nelze změnit tajemství TOTP';
+$PALANG['change_TOTP'] = 'Změna nastavení TOTP';
+$PALANG['pTOTP_code_text'] = 'Scan the above image and enter the current code shown, in order to enable TOTP auth for your account.'; # XXX
+$PALANG['pTOTP_code_mismatch'] = 'Nesprávná jednostranná slova zadané';
+$PALANG['pTOTP_qr'] = 'TOTP QR kód';
+$PALANG['pTOTP_confirm'] = 'Prosím, potvrďte svůj login tím, že vám poskytne aktuální kód TOTP';
+$PALANG['pTotp_failed'] = 'Váš zadaný kód není platný. Použijte aktuální kód.';
+$PALANG['pTotp_stored'] = 'Úspěšně potvrzujete, že Váš nový TOTP tajemství.';
+$PALANG['pTotp_exceptions_welcome'] = 'Přidat adresu TOPT-exempt';
+$PALANG['pTotp_exceptions_user'] = 'Uživatelské jméno (nebo doména pro administrátory)';
+$PALANG['pTotp_exceptions_add'] = 'Přidat výjimku';
+$PALANG['pTotp_exceptions_address'] = 'IP-Adresa';
+$PALANG['pTotp_exceptions_description'] = 'Čeština';
+$PALANG['pTotp_exceptions_list'] = 'Stávající výjimky';
+$PALANG['pTotp_exceptions_revoke'] = 'Čeština';
+$PALANG['pTotp_exceptions_revoked'] = 'S výjimkou odvolání';
+$PALANG['pTotp_exception_result_success'] = 'S výjimkou přidané';
+$PALANG['pTotp_exception_result_error'] = 'Nelze přidat výjimku';
+$PALANG['pEdit_totp_exception_result_error'] = 'Nelze upravit výjimky TOTP';
+$PALANG['pException_ip_empty_error'] = 'IP nelze vyprázdnit';
+$PALANG['pException_ip_error'] = 'IP address does not validate'; # XXX
+$PALANG['pException_desc_empty_error'] = 'Popis nelze vyprázdnit';
+$PALANG['pException_user_entire_domain_error'] = 'Pouze administrátory mohou přidávat výjimky pro celou doménu.';
+$PALANG['pException_user_global_error'] = 'Pouze superadminy mohou přidat globální výjimky';
+$PALANG['pUsersMain_app_passwords'] = 'Nastavení revokovatelné heslo aplikace se sníženou oprávněními';
+$PALANG['pApp_passwords_list'] = 'Stávající heslo aplikace';
+$PALANG['pApp_password_revoked'] = 'S výjimkou odvolání';
+$PALANG['pApp_passwords_welcome'] = 'Přidat heslo aplikace';
+$PALANG['pAppPassAdd_result_success'] = 'Přidáno heslo aplikace';
+$PALANG['pAppPassAdd_pass_empty_error'] = 'Heslo nelze vyprázdnit';
+$PALANG['pAppPassAdd_result_error'] = 'Nelze přidat heslo aplikace';
+$PALANG['MFA_submit'] = 'Potvrzení přihlášení';
 $PALANG['pPassword_welcome'] = 'Změnit heslo.';
 $PALANG['pPassword_admin'] = 'Uživatelské jméno';
 $PALANG['pPassword_password_current'] = 'Současné heslo';
@@ -269,6 +309,9 @@ $PALANG['pViewlog_timestamp'] = 'Časová značka';
 $PALANG['pViewlog_action'] = 'Akce';
 $PALANG['pViewlog_pagination'] = 'Log pages'; # XXX
 $PALANG['pViewlog_data'] = 'Poznámka';
+$PALANG['pViewlog_action_add_totp_exception'] = 'Přidat výjimku TOTP';
+$PALANG['pViewlog_action_edit_totp_exception'] = 'Edit TOTP exception'; # XXX
+$PALANG['pViewlog_action_delete_totp_exception'] = 'Odstranění výjimky TOTP';
 $PALANG['pViewlog_action_create_domain'] = 'vytvoření domény';
 $PALANG['pViewlog_action_delete_domain'] = 'smazání domény';
 $PALANG['pViewlog_action_edit_domain'] = 'úprava domény';
@@ -286,6 +329,7 @@ $PALANG['pViewlog_action_edit_alias'] = 'úprava přesměrování';
 $PALANG['pViewlog_action_edit_alias_state'] = 'změna stavu přesměrování';
 $PALANG['pViewlog_action_edit_alias_domain_state'] = 'změna stavu přesměrování domény';
 $PALANG['pViewlog_action_edit_password'] = 'změna hesla';
+$PALANG['pViewlog_action_add_app_password'] = 'Přidat heslo aplikace';
 $PALANG['pViewlog_action_create_admin'] = 'vytvoření administrátora';
 $PALANG['pViewlog_action_edit_admin'] = 'změna administrátora';
 $PALANG['pViewlog_action_delete_admin'] = 'smazat administrátora';
@@ -315,6 +359,8 @@ $PALANG['pDkim_field_pkey'] = 'Private Key'; # XXX
 $PALANG['pDkim_field_pub'] = 'Public Key'; # XXX
 $PALANG['pDkim_field_author'] = 'Author'; # XXX
 $PALANG['pDkim_field_dkim_id'] = 'Domain Key'; # XXX
+$PALANG['pDkim_field_domain_and_selector'] = 'Domain:Selector'; # XXX
+$PALANG['pDkim_field_description'] = 'Description'; # XXX
 $PALANG['pDkim_field_selector_desc'] = 'Defines the name of the selector to be used when signing messages'; # XXX
 $PALANG['pDkim_field_domain_desc'] = 'Defines the domain which will use this key for signing'; # XXX
 $PALANG['pDkim_field_pkey_desc'] = 'PEM-formatted private key to be used for signing all messages'; # XXX
@@ -373,6 +419,11 @@ $PALANG['mailbox_postdel_failed'] = 'Spuštění skriptu po smazání schránky 
 $PALANG['mailbox_postedit_failed'] = 'Spuštení skriptu po úpravě schránky selhalo, zkontrolujte log soubor!';
 $PALANG['mailbox_postcreate_failed'] = 'Spuštení skriptu po vytvoření schránky selhalo, zkontrolujte log soubor!';
 $PALANG['mailbox_postpassword_failed'] = 'Spuštení skriptu po úpravě hesla schránky selhalo, zkontrolujte log soubor!';
+$PALANG['mailbox_postapppassword_failed'] = 'Poapppassword skript selhal, zkontrolujte protokol chyby pro podrobnosti!';
+$PALANG['mailbox_post_totp_exception_delete_failed'] = 'Schránkový příspěvek totp výjimka odstranění skriptu selhal, zkontrolujte protokol chyby pro podrobnosti!';
+$PALANG['mailbox_post_totp_exception_add_failed'] = 'Poštovní schránka post totp výjimka přidat skript selhal, zkontrolujte protokol chyby pro podrobnosti!';
+$PALANG['mailbox_post_TOTP_change_failed'] = 'Poštovní schránka post totp tajné změny skriptu selhal, zkontrolujte protokol chyby pro podrobnosti!';
+
 $PALANG['pAdminDelete_alias_domain_error'] = 'Nepodařilo se odstranit přesměrování domény!';
 $PALANG['domain_conflict_vacation_domain'] = 'Doménu využitou pro zprávy o nepřítomnosti nelze použít jako mailovou doménu!';
 
@@ -593,66 +644,6 @@ $PALANG['To_Forward_Only']                  = 'Forward Only'; # XXX # XXX
 
 $PALANG['pLegal_char_warning'] = 'Nelegální charakter';
 
-$PALANG['copy'] = 'Čeština';
-$PALANG['generate'] = 'Generovat';
-$PALANG['pMenu_tools'] = 'Nástroje'; # XXX
-$PALANG['pMenu_maintenance'] = 'Údržba'; # XXX
-$PALANG['pMenu_security'] = 'Bezpečnost';
-$PALANG['pMenu_totp'] = 'Čeština';
-$PALANG['pMenu_totp_exceptions'] = 'Výjimku TOTP';
-$PALANG['pMenu_app_passwords'] = 'Aplikační hesla';
-$PALANG['pUsersMain_totp_exceptions'] = 'Povolit důvěryhodné IP adresy pro přístup k vaší poštovní schránce bez TOTP';
-$PALANG['pUsersMenu_totp'] = 'Změna TOTP';
-$PALANG['pUsersMenu_reset_totp'] = 'Reset TOTP'; # XXX
-$PALANG['pUsersMenu_no_totp_set'] = 'no TOTP set'; # XXX
-$PALANG['pTOTP_reset_success'] = 'TOTP secret cleared for %s'; # XXX
-$PALANG['pTOTP_reset_failed'] = 'Failed to clear TOTP secret for %s'; # XXX
-$PALANG['pTOTP_welcome'] = 'Nastavení hesla na bázi času';
-$PALANG['pUsersMain_totp'] = 'Nastavení hesla na bázi času';
-$PALANG['pTOTP_secret'] = 'TOTP tajemství';
-$PALANG['pTOTP_code'] = 'TOTP kód';
-$PALANG['pTOTP_code_only'] = 'Enter the 6 digit code from your authenticator app'; # XXX
-$PALANG['pTOTP_secret_result_error'] = 'Nelze změnit tajemství TOTP';
-$PALANG['change_TOTP'] = 'Změna nastavení TOTP';
-$PALANG['pTOTP_code_text'] = 'Scan the above image and enter the current code shown, in order to enable TOTP auth for your account.'; # XXX
-$PALANG['pTOTP_code_mismatch'] = 'Nesprávná jednostranná slova zadané';
-$PALANG['pTOTP_qr'] = 'TOTP QR kód';
-$PALANG['pTOTP_confirm'] = 'Prosím, potvrďte svůj login tím, že vám poskytne aktuální kód TOTP';
-$PALANG['pTotp_failed'] = 'Váš zadaný kód není platný. Použijte aktuální kód.';
-$PALANG['pTotp_stored'] = 'Úspěšně potvrzujete, že Váš nový TOTP tajemství.';
-$PALANG['pTotp_exceptions_welcome'] = 'Přidat adresu TOPT-exempt';
-$PALANG['pTotp_exceptions_user'] = 'Uživatelské jméno (nebo doména pro administrátory)';
-$PALANG['pTotp_exceptions_add'] = 'Přidat výjimku';
-$PALANG['pTotp_exceptions_address'] = 'IP-Adresa';
-$PALANG['pTotp_exceptions_description'] = 'Čeština';
-$PALANG['pTotp_exceptions_list'] = 'Stávající výjimky';
-$PALANG['pTotp_exceptions_revoke'] = 'Čeština';
-$PALANG['pTotp_exceptions_revoked'] = 'S výjimkou odvolání';
-$PALANG['pTotp_exception_result_success'] = 'S výjimkou přidané';
-$PALANG['pTotp_exception_result_error'] = 'Nelze přidat výjimku';
-$PALANG['pEdit_totp_exception_result_error'] = 'Nelze upravit výjimky TOTP';
-$PALANG['pException_ip_empty_error'] = 'IP nelze vyprázdnit';
-$PALANG['pException_ip_error'] = 'IP address does not validate'; # XXX
-$PALANG['pException_desc_empty_error'] = 'Popis nelze vyprázdnit';
-$PALANG['pException_user_entire_domain_error'] = 'Pouze administrátory mohou přidávat výjimky pro celou doménu.';
-$PALANG['pException_user_global_error'] = 'Pouze superadminy mohou přidat globální výjimky';
-$PALANG['pUsersMain_app_passwords'] = 'Nastavení revokovatelné heslo aplikace se sníženou oprávněními';
-$PALANG['pApp_passwords_list'] = 'Stávající heslo aplikace';
-$PALANG['pApp_password_revoked'] = 'S výjimkou odvolání';
-$PALANG['pApp_passwords_welcome'] = 'Přidat heslo aplikace';
-$PALANG['pAppPassAdd_result_success'] = 'Přidáno heslo aplikace';
-$PALANG['pAppPassAdd_pass_empty_error'] = 'Heslo nelze vyprázdnit';
-$PALANG['pAppPassAdd_result_error'] = 'Nelze přidat heslo aplikace';
-$PALANG['MFA_submit'] = 'Potvrzení přihlášení';
-$PALANG['pViewlog_action_add_totp_exception'] = 'Přidat výjimku TOTP';
-$PALANG['pViewlog_action_edit_totp_exception'] = 'Edit TOTP exception'; # XXX
-$PALANG['pViewlog_action_delete_totp_exception'] = 'Odstranění výjimky TOTP';
-$PALANG['pViewlog_action_add_app_password'] = 'Přidat heslo aplikace';
-$PALANG['mailbox_postapppassword_failed'] = 'Poapppassword skript selhal, zkontrolujte protokol chyby pro podrobnosti!';
-$PALANG['mailbox_post_totp_exception_delete_failed'] = 'Schránkový příspěvek totp výjimka odstranění skriptu selhal, zkontrolujte protokol chyby pro podrobnosti!';
-$PALANG['mailbox_post_totp_exception_add_failed'] = 'Poštovní schránka post totp výjimka přidat skript selhal, zkontrolujte protokol chyby pro podrobnosti!';
-$PALANG['mailbox_post_TOTP_change_failed'] = 'Poštovní schránka post totp tajné změny skriptu selhal, zkontrolujte protokol chyby pro podrobnosti!';
-
 $PALANG['TOTP_already_configured'] = 'TOTP je již nakonfigurován pro tento účet, chcete změnit tajemství?';
 
 $PALANG['pApp_passwords_add'] = 'Přidat heslo specifické pro aplikaci';
@@ -670,8 +661,6 @@ $PALANG['pUpdate_network_error'] = 'Could not fetch release information from Git
 $PALANG['session_expired_title'] = 'Page expired'; # XXX
 $PALANG['session_expired_message'] = 'Click Continue, then try your action again.'; # XXX
 $PALANG['session_expired_button'] = 'Continue'; # XXX
-$PALANG['pDkim_field_domain_and_selector'] = 'Domain:Selector'; # XXX
-$PALANG['pDkim_field_description'] = 'Description'; # XXX
 $PALANG['pTOTP_enabled'] = 'TOTP is enabled.'; # XXX
 $PALANG['pTOTP_restart'] = 'Reset TOTP'; # XXX
 $PALANG['pUsersMenu_edit_name'] = 'Change display name'; # XXX

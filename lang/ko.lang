@@ -16,10 +16,6 @@ $PALANG['modern_mailboxes_inactive'] = '비활성'; # XXX
 $PALANG['modern_list_actions'] = '작업'; # XXX
 $PALANG['mfa'] = 'MFA'; # XXX
 # $Id$
-//
-// Language file Korean
-// by Goodsoldier <sul.nam at wise-leader dot com>
-//
 
 
 $PALANG['YES'] = '예';

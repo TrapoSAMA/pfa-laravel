@@ -48,7 +48,7 @@ Boost replaces these bootstrap instructions with guidelines tailored to the appl
 
 ## PostfixAdmin architecture
 
-- For each new language key, provide localized text in all 36 lang/*.lang catalogs. End new translations with `; # XXX` for review except in English and Spanish. Verify PHP syntax, unique keys and matching format placeholders in every catalog.
+- For each new language key, provide localized text in all 36 lang/*.lang catalogs. End new translations with `; # XXX` for review except in English and Spanish. Follow the functional grouping and exact key order of lang/en.lang in every catalog. Verify PHP syntax, key order, unique keys and matching format placeholders in every catalog.
 
 - This rule is mandatory for every change, including quick fixes. Before finishing, verify that each business rule lives in the appropriate handler or service and that callers reuse it. Correct any duplication or bypass introduced by the change before marking it complete.
 - Always follow the architecture and division of responsibilities established in PFA Laravel. Before changing behavior, trace the operation through its own handler and shared services. Respect their rules and reuse existing methods internally and across callers. Extend the component that owns each rule instead of duplicating it in controllers, templates, JavaScript or CLI commands. Use PostfixAdmin master as a behavioral reference without importing its legacy handler design. For example, let the handler decide when a field warning applies and let the template render it.

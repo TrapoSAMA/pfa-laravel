@@ -15,10 +15,6 @@ $PALANG['modern_mailboxes_active'] = 'Active';
 $PALANG['modern_mailboxes_inactive'] = 'Inactive';
 $PALANG['modern_list_actions'] = 'Actions';
 # $Id$
-//
-// Language file English
-// by Mischa <mischa at high5 dot net>
-//
 
 
 $PALANG['mfa'] = 'MFA';
