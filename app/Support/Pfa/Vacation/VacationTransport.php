@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Support\Pfa\Vacation;
 
-// Extracted from ADDITIONS/VIRTUAL_VACATION/vacation.php. See Contributions.txt there.
+// Virtual Vacation. See DOCUMENTS/VACATION-CREDITS.txt for contributors.
 
 use Closure;
 use Throwable;

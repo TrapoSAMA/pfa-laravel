@@ -20,7 +20,7 @@ final class VacationExternalScriptTest extends TestCase
             $files->makeDirectory($dir.'/opt/postfixadmin', 0700, true);
             $files->makeDirectory($root.'/pfa-config', 0700, true);
             $files->makeDirectory($root.'/app/Support/Pfa', 0700, true);
-            copy($source.'/ADDITIONS/VIRTUAL_VACATION/vacation.php', $dir.'/opt/postfixadmin/vacation.php');
+            copy($source.'/scripts/vacation.php', $dir.'/opt/postfixadmin/vacation.php');
             file_put_contents($root.'/pfa-config/config.inc.php', "<?php \$CONF = ['vacation_domain' => 'autoreply.example.org'];");
             touch($root.'/pfa-config/config.local.php');
             file_put_contents($root.'/app/Support/Pfa/PostfixCommand.php', <<<'PHP'

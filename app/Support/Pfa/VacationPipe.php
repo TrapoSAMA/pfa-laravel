@@ -95,7 +95,8 @@ final class VacationPipe
         [, $prefix, $interpreter, $source, $arguments] = $match;
         $project = basename($configRoot) === 'pfa-config' ? dirname($configRoot) : $configRoot;
         $target = $project.'/scripts/vacation.php';
-        if ($source === $target || ! is_file($source) || ! is_file($target)) {
+        $retiredPath = $source === $project.'/ADDITIONS/VIRTUAL_VACATION/vacation.php';
+        if ($source === $target || (! $retiredPath && ! is_file($source)) || ! is_file($target)) {
             return null;
         }
         if (str_ends_with($source, '.pl') && $interpreter !== '' && basename($interpreter) !== 'perl') {
@@ -107,7 +108,7 @@ final class VacationPipe
         $this->arguments(preg_split('/\s+/', $arguments), $ini, $configRoot);
         $candidate = $prefix.$this->launcher($project, $configRoot, $ini);
         $backup = null;
-        if (str_ends_with($source, '.php') && realpath($source) !== realpath($target) && realpath($source) !== realpath($project.'/ADDITIONS/VIRTUAL_VACATION/vacation.php')) {
+        if (str_ends_with($source, '.php') && realpath($source) !== realpath($target) && ! $retiredPath) {
             $backup = $source.'.pre-pfa';
         }
         $fingerprint = $backup === null ? '' : hash_file('sha256', $source);
@@ -233,9 +234,6 @@ final class VacationPipe
             $gid = $group['gid'];
         }
         $checks = [[$binary, '-x'], [$script, '-r'], [$configRoot.'/config.local.php', '-r']];
-        if (basename($configRoot) === 'pfa-config' && $script === dirname($configRoot).'/scripts/vacation.php') {
-            $checks[] = [dirname($configRoot).'/ADDITIONS/VIRTUAL_VACATION/vacation.php', '-r'];
-        }
         if ($direct) {
             $checks[] = [$script, '-x'];
         }

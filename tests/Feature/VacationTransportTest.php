@@ -78,7 +78,7 @@ final class VacationTransportTest extends TestCase
         try {
             $files->makeDirectory($dir.'/pfa-config', 0700, true);
             $files->copyDirectory($source.'/app/Support/Pfa/Vacation', $dir.'/app/Support/Pfa/Vacation');
-            copy($source.'/ADDITIONS/VIRTUAL_VACATION/vacation.php', $dir.'/vacation.php');
+            copy($source.'/scripts/vacation.php', $dir.'/vacation.php');
             $db = $this->database($dir.'/test.db');
             $config = self::CONFIG + ['database_type' => 'sqlite', 'database_name' => $dir.'/test.db'];
             file_put_contents($dir.'/pfa-config/config.inc.php', '<?php $CONF = '.var_export($config, true).';');
@@ -116,7 +116,7 @@ PHP);
         $files = new Filesystem;
         try {
             $files->makeDirectory($dir.'/pfa-config', 0700, true);
-            copy(dirname(__DIR__, 2).'/ADDITIONS/VIRTUAL_VACATION/vacation.php', $dir.'/vacation.php');
+            copy(dirname(__DIR__, 2).'/scripts/vacation.php', $dir.'/vacation.php');
             $this->writeIsolatedLauncher($dir);
             touch($dir.'/pfa-config/config.local.php');
             $config = self::CONFIG + ['vacation_config' => $dir.'/custom.ini'];

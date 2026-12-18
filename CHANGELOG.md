@@ -10,15 +10,23 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 - Check the Postfix Vacation pipe, service permissions and recipient limit. After MySQL verification, --fix can install a missing vacation/unix service in master.cf, verify it with postconf and report the result. Use --pipe-user to select the account. Existing services require confirmation to migrate. The command leaves main.cf unchanged.
 
-- Add scripts/vacation.php as a CLI entry point for the existing Vacation transport and diagnostics. Use --expire for the existing expiration job or --expire --dry-run to count expired entries. Keep both ADDITIONS entry points available.
+- Add scripts/vacation.php as a CLI entry point for the existing Vacation transport and diagnostics. Use --expire for the existing expiration job or --expire --dry-run to count expired entries. External installations can copy or symlink this executable.
 
 ### Changed
+
+- Credit Rodrigo Cortés Cano (@TrapoSAMA) for the first major Vacation redesign after the Perl-to-PHP migration.
 
 - Document Vacation setup, migration and rollback for both launch paths. Defer the recipient limit check until the pipe can be verified so an unrecognized transport does not produce a misleading default limit.
 
 - Make vacation.ini optional for local SMTP. Share configuration discovery across diagnostics, testing, inspection and delivery. Fall back to the configured vacation_config path and reject a missing explicit --config file.
 
 - Move Vacation message inspection, database lookups, notification handling, reply composition and delivery coordination into app/Support/Pfa/Vacation/. Update the application before replacing an external copy of vacation.php. Add tests for both launch paths, rejected messages, retries and duplicate suppression.
+
+- Move the Vacation guide and credits to DOCUMENTS/VACATION.md and DOCUMENTS/VACATION-CREDITS.txt, and the seven sample emails to tests/Fixtures/Vacation/. Add DOCUMENTS/VACATION-EXAMPLE.md with a complete setup and verification walkthrough. Update the installation guide, references and migration tests using example domains.
+
+### Removed
+
+- Remove ADDITIONS/VIRTUAL_VACATION/ and ADDITIONS/vacation-cron.php. Update Postfix to scripts/vacation.php and replace the old cron command with scripts/vacation.php --expire. Confirmed pipe migration recognizes the retired project path even after removal.
 
 ## 4.1.0-rc.5 (2026-12-18)
 

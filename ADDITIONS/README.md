@@ -98,9 +98,8 @@ recipients in other domains.
   Explicit INI database settings take precedence. Use `--check-config` to
   validate the connection and executable.
 - **[Vacation](../scripts/vacation.php).** Use `--check` for diagnostics and
-  `--expire --dry-run` to count expired replies. The [old cron wrapper](vacation-cron.php)
-  remains compatible. For external scripts and Postfix routing, see the
-  [migration instructions](VIRTUAL_VACATION/PHP_README.md#14-upgrade-an-existing-installation).
+  `--expire --dry-run` to count expired replies. See the [complete example](../DOCUMENTS/VACATION-EXAMPLE.md) and
+  [migration instructions](../DOCUMENTS/VACATION.md#14-upgrade-an-existing-installation).
 
 ## Hooks and mail server integrations
 

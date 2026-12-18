@@ -116,3 +116,13 @@ Additional authors:
             diagnostics, native configuration generation, an interactive SMTP
             test, safe message inspection, complete Vacation processing and
             delivery, documentation, and unit tests.
+
+2026-12-18  Rodrigo Cortés Cano (@TrapoSAMA)
+            Led the first major redesign of Virtual Vacation after the
+            migration from Perl to PHP. Moved message processing into
+            shared PFA Laravel services and unified transport, diagnostics
+            and expiration in scripts/vacation.php. Made vacation.ini
+            optional and added MySQL transport migration, Postfix service
+            checks and setup, and confirmation before switching legacy
+            script paths. Added integration tests and a complete setup
+            and migration guide.

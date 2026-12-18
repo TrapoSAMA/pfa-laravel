@@ -1,32 +1,39 @@
-# PostfixAdmin Virtual Vacation for PHP CLI
+# Vacation transport and expiration
 
-This PHP CLI transport handles Postfix Virtual Vacation. See Contributions.txt for historical credits.
+Start with the [complete setup and migration example](VACATION-EXAMPLE.md).
+It follows one mailbox from PFA configuration through Postfix routing,
+automatic replies, duplicate suppression and scheduled expiration.
 
-> **Current status:** complete Vacation transport plus setup, diagnostics,
-> SMTP testing, and read-only message inspection. It reads Postfix pipe input,
-> resolves aliases, enforces notification intervals, builds the automatic
-> reply, and delivers it through SMTP or an optional `sendmail` executable.
+| Task | Command from the application root | Effects |
+| --- | --- | --- |
+| Show selected INI or defaults | [`php scripts/vacation.php --show-config-path`](#6-general-configuration-reference) | Read only |
+| Check prerequisites | [`php scripts/vacation.php --check-dependencies`](#4-check-dependencies) | Read only |
+| Diagnose the local installation | [`php scripts/vacation.php --check`](#9-run-the-complete-check) | Checks the database and delivery path without sending mail |
+| Repair routing | [`php scripts/vacation.php --fix`](#14-upgrade-an-existing-installation) | May write to MySQL, Postfix maps, master.cf and a legacy PHP path |
+| Generate an optional INI | [`php scripts/vacation.php --init-config`](#5-create-an-optional-php-configuration) | Writes the selected file |
+| Test SMTP | [`php scripts/vacation.php --test`](#10-send-a-simple-smtp-test) | Sends a real test message |
+| Inspect headers | [`--inspect-message` with envelope arguments](#11-inspect-an-incoming-message-without-sending-a-reply) | No delivery or notification writes |
+| Preview expiration | `php scripts/vacation.php --expire --dry-run` | Counts expired records |
+| Process expiration | `php scripts/vacation.php --expire` | Deactivates expired replies |
+
+See [credits](VACATION-CREDITS.txt) and [sample messages](../tests/Fixtures/Vacation/).
 
 ## 1. Install the transport
 
-From the project root, run ./scripts/vacation.php --check to check the transport.
-The launcher forwards the existing delivery arguments and administrative options.
-Keep it in scripts/ with the full installation. For expiration it uses the local
-Laravel configuration and the same command as ADDITIONS/vacation-cron.php.
+Use [scripts/vacation.php](../scripts/vacation.php) for message delivery,
+diagnostics and expiration. Run these commands from the project root.
 
-- ./scripts/vacation.php --expire --dry-run counts expired entries without changes.
-- ./scripts/vacation.php --expire disables expired replies. Schedule only one expiration job.
+- `./scripts/vacation.php --check` checks the transport without making changes.
+- `./scripts/vacation.php --expire --dry-run` counts expired replies.
+- `./scripts/vacation.php --expire` disables expired replies through the Laravel
+  command `pfa:vacation-expire`. Schedule only one expiration job.
 
-The original transport remains available at
-/path/to/pfa-laravel/ADDITIONS/VIRTUAL_VACATION/vacation.php.
-You can also copy the script to /opt/postfixadmin/vacation.php. Keep the full
-PFA Laravel installation available and point [postfixadmin] root in vacation.ini
-to its absolute path or its pfa-config directory. Use --postfixadmin-root to
-override that setting. The script loads VacationReplyIntervals and VacationTransportMap
-from app/Support/Pfa in that installation when needed. Message inspection and
-delivery also require app/Support/Pfa/Vacation/ from the same release. Upgrade
-the application before replacing a standalone copy. Both launch paths share
-the message inspector, repository, reply composer and transport coordinator.
+You can link or copy this same executable to `/opt/postfixadmin/vacation.php`.
+An external copy needs access to the matching Laravel installation. Use
+`POSTFIXADMIN_ROOT` or the `[postfixadmin]` root in vacation.ini to locate it.
+Keep the application and any external copies at the same revision. A symlink
+automatically follows updates to the executable.
+
 The Postfix pipe account needs permission to run PHP and read the transport,
 its shared classes, and the application configuration. Use restrictive file
 permissions. This script runs as a separate Postfix pipe process.
@@ -95,8 +102,7 @@ password.
 Run:
 
 ```bash
-php /path/to/pfa-laravel/scripts/vacation.php --check-dependencies \
-  --postfixadmin-root /path/to/pfa-laravel
+php /path/to/pfa-laravel/scripts/vacation.php --check-dependencies --postfixadmin-root /path/to/pfa-laravel
 ```
 
 This checks:
@@ -135,19 +141,18 @@ Status meanings:
 Run:
 
 ```bash
-php /path/to/pfa-laravel/scripts/vacation.php --init-config \
-  --postfixadmin-root /path/to/pfa-laravel
+php /path/to/pfa-laravel/scripts/vacation.php --init-config --postfixadmin-root /path/to/pfa-laravel
 ```
 
-The command:
+The command performs these steps.
 
 1. Loads effective PostfixAdmin configuration.
 2. Shows the selected database while hiding its password.
-3. Prompts for SMTP server, port, and HELO; Enter accepts each proposed value.
+3. Prompts for SMTP server, port, and HELO. Enter accepts each proposed value.
 4. Creates `/etc/postfixadmin/vacation.ini` with mode `0640`.
 5. Leaves owner and group selection to the administrator.
 
-Example generated file:
+The following excerpt shows the main settings.
 
 ```ini
 [postfixadmin]
@@ -177,7 +182,7 @@ Creating `vacation.ini` never modifies `vacation.conf`.
 
 ## 6. General configuration reference
 
-The following example contains every accepted key. `[database]` and
+The following example shows the main sections. Configure optional reply intervals separately. `[database]` and
 `[vacation]` are optional overrides and should normally be omitted so that
 PostfixAdmin remains the source of truth.
 
@@ -234,7 +239,7 @@ file_enabled = false
 file = "/var/log/vacation.log"
 ```
 
-## Optional reply interval choices
+### Optional reply interval choices
 
 PostfixAdmin starts with `vacation_choice_of_reply` from `pfa-config/config.inc.php`.
 A definition in `pfa-config/config.local.php` replaces that array. If `vacation.ini`
@@ -253,7 +258,7 @@ week = 604800
 
 Use the documented equivalents: `once = 0`, `every = 1`, `day = 86400`,
 `week = 604800`. Uncomment `every` only when a reply to every message is wanted.
-The section must contain at least one enabled entry; unknown names or other
+The section must contain at least one enabled entry. Unknown names or other
 values are configuration errors. Custom numeric intervals remain available
 through the existing PHP array when this section is omitted.
 
@@ -264,12 +269,11 @@ location, set this in `pfa-config/config.local.php` (and use the same file for t
 $CONF['vacation_config'] = '/etc/mail/postfixadmin/vacation.ini';
 ```
 
-The web process must be able to read that file. Retain restrictive permissions
-because it may contain credentials; grant access through the appropriate group,
-not world-readable permissions. An existing unreadable or malformed file fails
+The web process must be able to read that file. Restrict access to the required
+accounts or group because the file may contain credentials. An existing unreadable or malformed file fails
 rather than silently ignoring its choices. Set `vacation_config` to an empty
 string to disable web INI loading explicitly. Independent Roundcube plugins
-must load the same choices themselves; this does not change their settings.
+must load the same choices themselves. This does not change their settings.
 
 For example, without the INI section this legacy local array still works:
 
@@ -282,21 +286,20 @@ $CONF['vacation_choice_of_reply'] = array (
 );
 ```
 
-The selector submits numeric seconds; stored mailbox intervals, XML-RPC and
+The selector submits numeric seconds. Stored mailbox intervals, XML-RPC and
 transport timing remain unchanged. Existing records are not rewritten or
 restricted by the offered choices. Daily and weekly intervals are elapsed time
-since the last reply per sender, not calendar boundaries. No schema upgrade
+since the last reply per sender. No schema upgrade
 is required.
 
-Defaults and behavior:
+### Defaults and behavior
 
 - `smtp.server`: `localhost`
 - `smtp.port`: `25`
-- `smtp.helo`: detected machine FQDN when empty; prompted only if detection
-  also fails
-- `smtp.security`: `none`, `ssl`, `starttls`, or `maybestarttls`; the default
-  is `none`. 
-- `smtp.timeout`: connection and response timeout in seconds; default `120`
+- `smtp.helo`: detected machine FQDN when empty. Only interactive testing can prompt for a missing HELO
+- `smtp.security`: `none`, `ssl`, `starttls`, or `maybestarttls`. The default
+  is `none`.
+- `smtp.timeout`: connection and response timeout in seconds. Default `120`
 - `smtp.local_address`: optional local source address
 - `smtp.username` and `smtp.password`: optional SMTP authentication. The PHP
   client supports the server-advertised `PLAIN` and `LOGIN` mechanisms.
@@ -311,16 +314,16 @@ Defaults and behavior:
   define an additional sender exclusion pattern.
 - `message.default_noreply_pattern`: optional override for the built-in
   protection against bounce, daemon, list, owner, and request addresses. Omit
-  it to retain the built-in expression; an explicitly empty value disables
+  it to retain the built-in expression. An explicitly empty value disables
   that protection and is not recommended.
 - `reply.friendly_from`: optional display name used in the From header.
 - `reply.account_name`: use the mailbox `name` value instead of
   `reply.friendly_from` when the database value is not empty.
 - `reply.replace_from` and `reply.replace_until`: placeholders replaced in the
   body with the Vacation start and end dates.
-- `reply.date_format`: PHP date format for those replacements; default `Y-m-d`.
-- `logging.syslog`: send transport events to syslog; default `true`.
-- `logging.level`: `error`, `info`, or `debug`; default `info`.
+- `reply.date_format`: PHP date format for those replacements. Default `Y-m-d`.
+- `logging.syslog`: send transport events to syslog. Default `true`.
+- `logging.level`: `error`, `info`, or `debug`. Default `info`.
 - `logging.file_enabled` and `logging.file`: optional append-only file logging.
 
 Without `--config`, the script searches in this order:
@@ -370,14 +373,17 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON postfix.vacation_notification
 Adapt the database name, account host, prefix, table mappings, and engine. The
 script never creates accounts or grants privileges.
 
+These grants cover runtime delivery. The separate administrative `--fix` action
+can also require `INSERT`, `UPDATE` and `DELETE` on `alias_domain` for repairs
+and rollback. Use appropriate administrative credentials for repairs. The
+Postfix SQL lookup account needs only read access.
+
 ## 8. Optionally import settings from Perl
 
 To read supported SMTP values from the existing Perl configuration:
 
 ```bash
-php /path/to/pfa-laravel/scripts/vacation.php --init-config \
-  --postfixadmin-root /path/to/pfa-laravel \
-  --import-legacy /etc/postfixadmin/vacation.conf
+php /path/to/pfa-laravel/scripts/vacation.php --init-config --postfixadmin-root /path/to/pfa-laravel --import-legacy /etc/postfixadmin/vacation.conf
 ```
 
 The importer reads only simple assignments. In addition to `smtp_server`,
@@ -400,8 +406,7 @@ recognized as Perl configuration is never overwritten, even with `--force`.
 ## 9. Run the complete check
 
 ```bash
-php /path/to/pfa-laravel/scripts/vacation.php --check \
-  --config /etc/postfixadmin/vacation.ini
+php /path/to/pfa-laravel/scripts/vacation.php --check --config /etc/postfixadmin/vacation.ini
 ```
 
 The read-only --check uses postconf -xh transport_maps and postmap -q on the local
@@ -425,15 +430,12 @@ After verifying MySQL, --fix removes only that exact entry,
 rebuilds the index when applicable and checks both maps again. Conflicting
 targets or multiple matching static maps require manual review.
 
-It keeps working queries. It can replace the following relay
-query, commenting it in place without creating a backup file:
-
-    query = SELECT CONCAT('relay:[',target_domain,']') FROM alias_domain WHERE alias_domain='%s' AND active='1'
-
-The replacement returns vacation: for target_domain='vacation' and keeps the
-relay expression for other targets. Review custom queries manually. The tool
-reports changes and attempts to undo them if verification fails. Other system
-check failures, such as SMTP errors, are reported separately.
+For an `alias_domain` relay map returning `relay:[vacation]`, use `--fix`.
+It comments the recognized relay query, activates the corrected query and
+verifies that the domain returns `vacation:`. Other relay destinations retain
+their existing behavior. A working query is left unchanged. See the
+[complete example](VACATION-EXAMPLE.md#d-check-approve-and-verify-the-migration)
+for the resulting query and verification commands.
 
 The complete check validates PHP, extensions, effective PostfixAdmin
 configuration, database connectivity, the five required tables, and the
@@ -444,8 +446,7 @@ Vacation domain inherited from PostfixAdmin or selected by the optional
 ## 10. Send a simple SMTP test
 
 ```bash
-php /path/to/pfa-laravel/scripts/vacation.php --test \
-  --config /etc/postfixadmin/vacation.ini
+php /path/to/pfa-laravel/scripts/vacation.php --test --config /etc/postfixadmin/vacation.ini
 ```
 
 SMTP server, port, and HELO come from `vacation.ini` or defaults and are
@@ -478,10 +479,7 @@ The inspection action reads a message, evaluates the same header protections,
 and reports whether it is eligible for later Vacation processing:
 
 ```bash
-php /path/to/pfa-laravel/scripts/vacation.php \
-  --inspect-message /path/to/message.eml \
-  --config /etc/postfixadmin/vacation.ini \
-  -f sender@example.org -- user#example.org@autoreply.example.org
+php /path/to/pfa-laravel/scripts/vacation.php --inspect-message /path/to/message.eml --config /etc/postfixadmin/vacation.ini -f sender@example.org -- user#example.org@autoreply.example.org
 ```
 
 Use `--inspect-message -` to read the message from standard input. The action:
@@ -516,9 +514,7 @@ database and delivery stages.
 The normal pipe contract accepts the following arguments:
 
 ```bash
-php /path/to/pfa-laravel/scripts/vacation.php \
-  --config /etc/postfixadmin/vacation.ini \
-  -f sender@example.org -- user#example.org@autoreply.example.org < message.eml
+php /path/to/pfa-laravel/scripts/vacation.php --config /etc/postfixadmin/vacation.ini -f sender@example.org -- user#example.org@autoreply.example.org < message.eml
 ```
 
 The production path:
@@ -567,7 +563,7 @@ vacation account first, then vmail if vacation does not exist. To choose the
 account explicitly, run ./scripts/vacation.php --fix --pipe-user vmail.
 No account is created. An existing legacy Vacation service is only migrated
 after explicit confirmation as described below.
-Creation requires access to PHP, the script, the underlying CLI, config.local.php
+Creation requires access to PHP, the script, config.local.php
 and the selected INI. The command reads the new service back and reports creation.
 
 Example master.cf entry:
@@ -593,7 +589,7 @@ PHP or Perl interpreter. Custom wrappers and unsupported options require manual 
 | --- | --- |
 | External PHP copy such as `/opt/postfixadmin/vacation.php` | Preserve the original as `vacation.php.pre-pfa` alongside it and replace the old path with a symlink to the project launcher. An existing backup is never overwritten. |
 | Perl script | Change the Postfix command only. Leave the Perl script and its configuration untouched. Import or review settings separately before switching. |
-| Project compatibility script under `ADDITIONS/VIRTUAL_VACATION/` | Keep this dependency in place to avoid a circular link. |
+| Retired project path `ADDITIONS/VIRTUAL_VACATION/vacation.php` | Update the pipe even if the old file has already been removed. No directory or link is created there. |
 | Current project launcher | No path migration is needed. |
 
 For a recognized legacy path, `--fix` prints the current and proposed service
@@ -604,12 +600,11 @@ directly and retains the service account, flags and process limit. If updating
 the service fails, the tool attempts to restore the original command and PHP
 file. Review the result before reloading Postfix.
 
-1. Keep the working Postfix service, cron schedule, INI and external script in
-   place while installing the full application. The launcher in `scripts/`
-   depends on the project tree. Only the compatibility script in
-   `ADDITIONS/VIRTUAL_VACATION/` can be copied outside it. An external copy
-   needs the matching application classes, including `VacationPipe.php`,
-   `PostfixCommand.php` and the `Vacation/` directory under `app/Support/Pfa/`.
+1. Stage the full application before switching paths. If the current pipe
+   points into the retired project directory, plan the change before removing
+   that installation. Replace the old `ADDITIONS/vacation-cron.php` invocation
+   with `php /path/to/pfa-laravel/scripts/vacation.php --expire` using the same
+   schedule and account. Preserve `--dry-run` for a count-only job.
 2. From the project root, run `php scripts/vacation.php --show-config-path` and
    `php scripts/vacation.php --check`. Pass the same explicit INI and root
    options used by Postfix. Verify the service user can read the installation.
@@ -621,7 +616,7 @@ file. Review the result before reloading Postfix.
    with administrative permissions. A verified map change can remain in
    place even if a later pipe or SMTP check fails. Review each reported change.
 4. Verify the resulting service path against section 13.
-   If keeping a standalone copy, stage the matching compatibility script and
+   If keeping a standalone copy, stage a copy of `scripts/vacation.php` and
    test it under the pipe account before replacing the old copy. Use
    `--inspect-message` with a sample message to avoid delivery and notification writes.
 5. Run `php scripts/vacation.php --check` again. Postfix may ignore the service

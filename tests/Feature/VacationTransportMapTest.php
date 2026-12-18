@@ -16,7 +16,7 @@ final class VacationTransportMapTest extends TestCase
 
     private PDO $db;
 
-    private const DOMAIN = 'autoreply.edos.cl';
+    private const DOMAIN = 'autoreply.example.org';
 
     private const RELAY = "query = SELECT CONCAT('relay:[',target_domain,']') FROM p_alias_domain WHERE alias_domain='%s' AND active='1'";
 
@@ -103,7 +103,7 @@ final class VacationTransportMapTest extends TestCase
 
     public function test_custom_query_is_preserved_and_reactivation_reversed(): void
     {
-        $this->db->exec("INSERT INTO p_alias_domain VALUES ('autoreply.edos.cl','vacation',0,NULL,NULL)");
+        $this->db->exec("INSERT INTO p_alias_domain VALUES ('autoreply.example.org','vacation',0,NULL,NULL)");
         $custom = "query = SELECT 'other:'";
         file_put_contents($this->path, $custom);
         try {
@@ -118,14 +118,14 @@ final class VacationTransportMapTest extends TestCase
 
     public function test_conflicting_target_is_preserved(): void
     {
-        $this->db->exec("INSERT INTO p_alias_domain VALUES ('autoreply.edos.cl','example.org',1,NULL,NULL)");
+        $this->db->exec("INSERT INTO p_alias_domain VALUES ('autoreply.example.org','example.org',1,NULL,NULL)");
         $this->expectExceptionMessage('different alias target');
         $this->sql(true);
     }
 
     public function test_static_only_is_never_accepted_or_modified(): void
     {
-        $original = "autoreply.edos.cl vacation:\n";
+        $original = "autoreply.example.org vacation:\n";
         file_put_contents($this->path, $original);
         $map = new VacationTransportMap(transportMaps: 'hash:'.$this->path);
         foreach ([false, true] as $fix) {
@@ -145,7 +145,7 @@ final class VacationTransportMapTest extends TestCase
             self::markTestSkipped('Local Postfix required');
         }
         $legacy = tempnam(sys_get_temp_dir(), 'vacation-hash-');
-        $original = "example.org relay:[other]\nautoreply.edos.cl vacation:\n";
+        $original = "example.org relay:[other]\nautoreply.example.org vacation:\n";
         $sql = file_get_contents($this->path);
         try {
             file_put_contents($legacy, $original);

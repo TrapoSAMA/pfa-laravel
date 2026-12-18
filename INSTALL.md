@@ -373,7 +373,7 @@ schema revisions.
 
 - [Domain DNS status](DOCUMENTS/DOMAIN-DNS-STATUS.md)
 - [Additional scripts and hooks](ADDITIONS/README.md)
-- [Vacation PHP transport](ADDITIONS/VIRTUAL_VACATION/PHP_README.md)
+- [Vacation PHP transport](DOCUMENTS/VACATION.md)
 - [Translations](DOCUMENTS/Translations.md)
 - [RSPAMD and DKIM hooks](DOCUMENTS/RSPAMD-DKIM-HOOKS.md)
 
@@ -407,13 +407,16 @@ the web process and runner also need access to the shared tokens and key.
 
 ### Vacation setup and upgrades
 
+Follow the [complete Vacation setup and migration example](DOCUMENTS/VACATION-EXAMPLE.md) for a worked configuration and verification steps.
+
 Run `php scripts/vacation.php --check-dependencies` and then `php scripts/vacation.php --check`
 from the project directory. Local SMTP on localhost:25 needs no INI. Keep the
 existing INI for custom delivery or database settings. The routing check
 requires a MySQL transport map and the Postfix MySQL driver. See the
-[Vacation upgrade instructions](ADDITIONS/VIRTUAL_VACATION/PHP_README.md#14-upgrade-an-existing-installation)
+[Vacation upgrade instructions](DOCUMENTS/VACATION.md#14-upgrade-an-existing-installation)
 before using `--fix` or switching the pipe to the project launcher.
 
 Run `php scripts/vacation.php --expire --dry-run` to count expired autoresponses.
-Remove `--dry-run` to deactivate them. Schedule either this command or the
-existing expiration job. Configure external hooks separately.
+Remove `--dry-run` to deactivate them. Replace cron references to `ADDITIONS/vacation-cron.php` with
+`php /path/to/pfa-laravel/scripts/vacation.php --expire`. Keep only one job.
+Configure external hooks separately.

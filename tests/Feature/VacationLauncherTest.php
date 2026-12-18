@@ -16,13 +16,14 @@ final class VacationLauncherTest extends TestCase
         return [$process->run(), $process->getOutput(), $process->getErrorOutput()];
     }
 
-    public function test_existing_options_and_pipe_usage_errors_are_forwarded(): void
+    public function test_launcher_handles_version_and_rejects_incomplete_pipe_arguments(): void
     {
-        foreach ([['--version'], ['-f', 'sender@example.org', '--']] as $args) {
-            $expected = $this->runCli('ADDITIONS/VIRTUAL_VACATION/vacation.php', ...$args);
-            self::assertSame($args[0] === '--version' ? 0 : 64, $expected[0]);
-            self::assertSame($expected, $this->runCli('scripts/vacation.php', ...$args));
-        }
+        [$status, $version] = $this->runCli('scripts/vacation.php', '--version');
+        self::assertSame(0, $status);
+        self::assertNotEmpty(trim($version));
+        [$status, , $error] = $this->runCli('scripts/vacation.php', '-f', 'sender@example.org', '--');
+        self::assertSame(64, $status);
+        self::assertStringContainsString('Vacation transport requires', $error);
     }
 
     public function test_expiration_uses_the_cron_command_and_rejects_mixed_actions(): void

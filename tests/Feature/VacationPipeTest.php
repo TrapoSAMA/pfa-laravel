@@ -127,6 +127,18 @@ final class VacationPipeTest extends TestCase
         });
     }
 
+    public function test_migrate_removed_project_path_without_recreating_the_directory(): void
+    {
+        $pipe = $this->migratingPipe();
+        $this->service = str_replace('/vacation.php', '/ADDITIONS/VIRTUAL_VACATION/vacation.php', $this->service);
+        $plan = $pipe->migration(null, $this->dir);
+        self::assertNotNull($plan);
+        self::assertNull($plan['backup']);
+        $pipe->migrate($plan, null, $this->dir);
+        self::assertStringContainsString($this->dir.'/scripts/vacation.php', $this->service);
+        self::assertDirectoryDoesNotExist($this->dir.'/ADDITIONS');
+    }
+
     public function test_perl_migration_only_changes_the_pipe_command(): void
     {
         $pipe = $this->migratingPipe();
