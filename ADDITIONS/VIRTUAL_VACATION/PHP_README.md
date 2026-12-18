@@ -11,9 +11,13 @@ This PHP CLI transport handles Postfix Virtual Vacation. See Contributions.txt f
 
 Run the script from the Laravel deployment at
 /path/to/pfa-laravel/ADDITIONS/VIRTUAL_VACATION/vacation.php.
-Keep the relative path to app/Support/Pfa/VacationReplyIntervals.php.
+You can also copy the script to /opt/postfixadmin/vacation.php. Keep the full
+PFA Laravel installation available and point [postfixadmin] root in vacation.ini
+to its absolute path or its pfa-config directory. Use --postfixadmin-root to
+override that setting. The script loads VacationReplyIntervals and VacationTransportMap
+from app/Support/Pfa in that installation when needed.
 The Postfix pipe account needs permission to run PHP and read the transport,
-its shared class, and the application configuration. Use restrictive file
+its shared classes, and the application configuration. Use restrictive file
 permissions. This script runs as a separate Postfix pipe process.
 
 ## 2. Requirements

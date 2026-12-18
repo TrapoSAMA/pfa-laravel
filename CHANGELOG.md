@@ -11,6 +11,10 @@ This file records user-visible changes, configuration changes, and upgrade notes
 - Vacation CLI checks local Postfix transport routing. Use `--fix` to repair a static map or a MySQL alias_domain relay map, keeping the previous SQL commented in place. Delivery is unchanged.
 - Warn administrators that disabling a forward also affects alias-domain addresses that use it when alias domains are enabled. The warning is available in all 36 languages, with 34 translations marked for review.
 
+### Fixed
+
+- Load Vacation CLI support classes from the configured PFA Laravel installation when vacation.php runs outside the project tree.
+
 ### Changed
 
 - Set the application version and installation guide to 4.1.0-rc.5. The database schema remains at revision 1860.

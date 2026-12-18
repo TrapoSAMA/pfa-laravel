@@ -22,10 +22,6 @@ use PDOException;
 use RuntimeException;
 use Throwable;
 
-require_once dirname(__DIR__, 2) . '/app/Support/Pfa/VacationReplyIntervals.php';
-
-require_once dirname(__DIR__, 2) . '/app/Support/Pfa/VacationTransportMap.php';
-
 abstract class VacationCliException extends RuntimeException
 {
     public function __construct(string $message, public readonly int $exitStatus)
@@ -998,15 +994,49 @@ final class VacationCli
         return $CONF;
     }
 
+    private function loadSupportClass(string $name, ?string $root): void
+    {
+        $class = 'App\\Support\\Pfa\\' . $name;
+        if (class_exists($class, false)) {
+            return;
+        }
+        $roots = $this->discoverPostfixAdminRoots($root);
+        $directories = [];
+        if ($roots !== []) {
+            $config = $this->choosePostfixAdminRoot($roots, true);
+            $directories[] = basename($config) === 'pfa-config' ? dirname($config) : $config;
+        }
+        if (basename(__DIR__) === 'VIRTUAL_VACATION' && basename(dirname(__DIR__)) === 'ADDITIONS') {
+            $directories[] = dirname(__DIR__, 2);
+        }
+        foreach (array_unique($directories) as $directory) {
+            $file = $directory . '/app/Support/Pfa/' . $name . '.php';
+            if (is_file($file) && is_readable($file)) {
+                require_once $file;
+                if (class_exists($class, false)) {
+                    return;
+                }
+            }
+        }
+        throw new ConfigurationException(
+            "Cannot load app/Support/Pfa/{$name}.php. Set [postfixadmin] root in vacation.ini "
+            . 'or use --postfixadmin-root with the full PFA Laravel installation.'
+        );
+    }
+
     /** @return array{values: array<string, mixed>, warnings: list<string>} */
-    public function loadVacationConfig(string $path): array
+    public function loadVacationConfig(string $path, ?string $root = null): array
     {
         $parsed = parse_ini_file($path, true, INI_SCANNER_RAW);
         if ($parsed === false) {
             throw new ConfigurationException("Invalid INI configuration: {$path}");
         }
         $warnings = [];
-        $replyChoices = \App\Support\Pfa\VacationReplyIntervals::fromIni($parsed);
+        $replyChoices = null;
+        if (array_key_exists('reply_intervals', $parsed)) {
+            $this->loadSupportClass('VacationReplyIntervals', $root ?? trim((string)($parsed['postfixadmin']['root'] ?? '')));
+            $replyChoices = \App\Support\Pfa\VacationReplyIntervals::fromIni($parsed);
+        }
         $values = [
             'message_no_vacation_pattern' => VacationMessageInspector::DEFAULT_NO_VACATION_PATTERN,
         ];
@@ -1660,7 +1690,7 @@ final class VacationCli
         $vacationPath = $this->findVacationConfig($this->nullableString($arguments['config']));
         $configuration = [];
         if ($vacationPath !== null) {
-            $loaded = $this->loadVacationConfig($vacationPath);
+            $loaded = $this->loadVacationConfig($vacationPath, $this->nullableString($arguments['postfixadmin_root']));
             $configuration = $loaded['values'];
             $results[] = new CheckResult('Configuration', 'Vacation config', 'OK', $vacationPath);
             foreach ($loaded['warnings'] as $warning) {
@@ -1717,6 +1747,7 @@ final class VacationCli
                 if ($vacationDomain !== trim((string)($postfixAdmin['vacation_domain'] ?? ''))) {
                     throw new ConfigurationException('Align vacation.ini domain with PostfixAdmin vacation_domain first');
                 }
+                $this->loadSupportClass('VacationTransportMap', $root);
                 $map = new VacationTransportMap();
                 $details = $map->check(
                     $vacationDomain,
@@ -1750,7 +1781,7 @@ final class VacationCli
         if ($path === null) {
             throw new ConfigurationException('No vacation.ini found; run --init-config first or use --config');
         }
-        $loaded = $this->loadVacationConfig($path);
+        $loaded = $this->loadVacationConfig($path, $this->nullableString($arguments['postfixadmin_root']));
         foreach ($loaded['warnings'] as $warning) {
             $this->writeError("WARNING: {$warning}" . PHP_EOL);
         }
@@ -1913,7 +1944,7 @@ final class VacationCli
         if ($path === null) {
             throw new ConfigurationException('No vacation.ini found; run --init-config first or use --config');
         }
-        $loaded = $this->loadVacationConfig($path);
+        $loaded = $this->loadVacationConfig($path, $this->nullableString($arguments['postfixadmin_root']));
         $configuration = $loaded['values'];
         foreach ($loaded['warnings'] as $warning) {
             $this->writeError("WARNING: {$warning}" . PHP_EOL);
@@ -2054,7 +2085,7 @@ final class VacationCli
         $configuration = [];
         $configPath = $this->findVacationConfig($this->nullableString($arguments['config']));
         if ($configPath !== null) {
-            $loaded = $this->loadVacationConfig($configPath);
+            $loaded = $this->loadVacationConfig($configPath, $this->nullableString($arguments['postfixadmin_root']));
             $configuration = $loaded['values'];
             foreach ($loaded['warnings'] as $warning) {
                 $this->writeError("WARNING: {$warning}" . PHP_EOL);
