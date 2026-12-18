@@ -97,9 +97,10 @@ recipients in other domains.
   generate it with `--init-config --postfixadmin-root /path/to/pfa-laravel`.
   Explicit INI database settings take precedence. Use `--check-config` to
   validate the connection and executable.
-- **[Vacation expiry](vacation-cron.php).** Runs `pfa:vacation-expire` with the
-  project's database connection. Use `--dry-run` to count expired entries.
-- **Virtual Vacation transport.** See the [setup guide](VIRTUAL_VACATION/PHP_README.md).
+- **[Vacation](../scripts/vacation.php).** Use `--check` for diagnostics and
+  `--expire --dry-run` to count expired replies. The [old cron wrapper](vacation-cron.php)
+  remains compatible. For external scripts and Postfix routing, see the
+  [migration instructions](VIRTUAL_VACATION/PHP_README.md#14-upgrade-an-existing-installation).
 
 ## Hooks and mail server integrations
 

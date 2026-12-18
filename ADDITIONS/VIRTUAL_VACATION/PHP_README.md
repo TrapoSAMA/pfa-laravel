@@ -9,13 +9,24 @@ This PHP CLI transport handles Postfix Virtual Vacation. See Contributions.txt f
 
 ## 1. Install the transport
 
-Run the script from the Laravel deployment at
+From the project root, run ./scripts/vacation.php --check to check the transport.
+The launcher forwards the existing delivery arguments and administrative options.
+Keep it in scripts/ with the full installation. For expiration it uses the local
+Laravel configuration and the same command as ADDITIONS/vacation-cron.php.
+
+- ./scripts/vacation.php --expire --dry-run counts expired entries without changes.
+- ./scripts/vacation.php --expire disables expired replies. Schedule only one expiration job.
+
+The original transport remains available at
 /path/to/pfa-laravel/ADDITIONS/VIRTUAL_VACATION/vacation.php.
 You can also copy the script to /opt/postfixadmin/vacation.php. Keep the full
 PFA Laravel installation available and point [postfixadmin] root in vacation.ini
 to its absolute path or its pfa-config directory. Use --postfixadmin-root to
 override that setting. The script loads VacationReplyIntervals and VacationTransportMap
-from app/Support/Pfa in that installation when needed.
+from app/Support/Pfa in that installation when needed. Message inspection and
+delivery also require app/Support/Pfa/Vacation/ from the same release. Upgrade
+the application before replacing a standalone copy. Both launch paths share
+the message inspector, repository, reply composer and transport coordinator.
 The Postfix pipe account needs permission to run PHP and read the transport,
 its shared classes, and the application configuration. Use restrictive file
 permissions. This script runs as a separate Postfix pipe process.
@@ -30,6 +41,9 @@ permissions. This script runs as a separate Postfix pipe process.
 - `openssl` only when SMTP TLS/SSL is enabled
 - `proc_open` for local Postfix map checks and when the optional `sendmail` transport is selected
 - An existing PostfixAdmin installation and database
+- For routing checks and repair, PHP POSIX, local `postconf` and `postmap`, and
+  a Postfix MySQL driver. Verify `postconf -m` lists `mysql`. On Ubuntu the
+  driver package is `postfix-mysql`. PHP's PDO driver is a separate dependency.
 - An SMTP service, normally Postfix on `localhost:25`, or an absolute
   `sendmail`-compatible executable path
 
@@ -62,9 +76,10 @@ Pass /path/to/pfa-laravel as the PostfixAdmin root. The transport uses
 pfa-config/config.inc.php and pfa-config/config.local.php from that checkout.
 It also accepts the absolute path to the pfa-config directory directly.
 
-If `--postfixadmin-root` is omitted, `vacation.php` searches the current
+The CLI uses `--postfixadmin-root`, the INI root, then `POSTFIXADMIN_ROOT`.
+The launcher then uses its project directory. An external copy searches the current
 directory, its parent directories, the script directory and its parents, and
-common installation locations. `POSTFIXADMIN_ROOT` can also provide the path.
+common installation locations.
 
 When exactly one installation is found, it is selected automatically. When
 none is found, the command fails and requests `--postfixadmin-root`. When more
@@ -80,7 +95,7 @@ password.
 Run:
 
 ```bash
-php /path/to/pfa-laravel/ADDITIONS/VIRTUAL_VACATION/vacation.php --check-dependencies \
+php /path/to/pfa-laravel/scripts/vacation.php --check-dependencies \
   --postfixadmin-root /path/to/pfa-laravel
 ```
 
@@ -99,7 +114,7 @@ reported as `NOT TESTED`:
 
 ```text
 Configuration:
-  PostfixAdmin config          MISSING - no installation found; use --postfixadmin-root /path/to/pfa-laravel
+  PostfixAdmin config          FAILED - No PostfixAdmin installation with config.local.php was found
 
 Dependencies:
   Database driver              NOT TESTED - database type is unavailable because PostfixAdmin configuration was not loaded
@@ -115,12 +130,12 @@ Status meanings:
 - `WARNING`: the item works but needs administrative attention.
 - `FAILED`: the item was tested and failed.
 
-## 5. Create the PHP configuration
+## 5. Create an optional PHP configuration
 
 Run:
 
 ```bash
-php /path/to/pfa-laravel/ADDITIONS/VIRTUAL_VACATION/vacation.php --init-config \
+php /path/to/pfa-laravel/scripts/vacation.php --init-config \
   --postfixadmin-root /path/to/pfa-laravel
 ```
 
@@ -313,11 +328,21 @@ Without `--config`, the script searches in this order:
 1. `/etc/mail/postfixadmin/vacation.ini`
 2. `/etc/postfixadmin/vacation.ini`
 3. `vacation.ini` in the current working directory
+4. The file named by PostfixAdmin's vacation_config when the installation can be located independently
+
+If no file is found, Vacation uses the PostfixAdmin database, table mappings and
+vacation_domain with local SMTP on localhost:25, no authentication, and syslog.
+It does not copy administrative SMTP credentials. Keep the INI for dedicated
+database credentials, SMTP authentication, TLS, sendmail or other overrides.
+A missing explicit --config file fails before transport repair or delivery.
+The project launcher uses its own installation when no CLI, INI or environment
+root is specified. An external copy can use --postfixadmin-root or
+POSTFIXADMIN_ROOT without an INI.
 
 Show the selected path with:
 
 ```bash
-php /path/to/pfa-laravel/ADDITIONS/VIRTUAL_VACATION/vacation.php --show-config-path
+php /path/to/pfa-laravel/scripts/vacation.php --show-config-path
 ```
 
 ## 7. Optional dedicated database account
@@ -350,7 +375,7 @@ script never creates accounts or grants privileges.
 To read supported SMTP values from the existing Perl configuration:
 
 ```bash
-php /path/to/pfa-laravel/ADDITIONS/VIRTUAL_VACATION/vacation.php --init-config \
+php /path/to/pfa-laravel/scripts/vacation.php --init-config \
   --postfixadmin-root /path/to/pfa-laravel \
   --import-legacy /etc/postfixadmin/vacation.conf
 ```
@@ -375,7 +400,7 @@ recognized as Perl configuration is never overwritten, even with `--force`.
 ## 9. Run the complete check
 
 ```bash
-php /path/to/pfa-laravel/ADDITIONS/VIRTUAL_VACATION/vacation.php --check \
+php /path/to/pfa-laravel/scripts/vacation.php --check \
   --config /etc/postfixadmin/vacation.ini
 ```
 
@@ -384,11 +409,11 @@ Postfix host. It requires one mysql: or proxy:mysql: map returning vacation: for
 vacation_domain. An unavailable local map or a conflicting vacation.ini domain
 fails this check. Message delivery never repairs maps.
 
-To apply repairs, run from ADDITIONS/VIRTUAL_VACATION with permission to edit
+To apply repairs, run from the project root with permission to edit
 the maps and write the PFA alias_domain table. Use trusted configuration
 files and ensure the map and PFA use the same database.
 
-    php vacation.php --fix --config /etc/mail/postfixadmin/vacation.ini
+    php scripts/vacation.php --fix
 
 Activate the MySQL map in transport_maps first. A static map alone fails both
 commands. Neither command changes main.cf. The tool creates or reactivates the
@@ -419,11 +444,11 @@ Vacation domain inherited from PostfixAdmin or selected by the optional
 ## 10. Send a simple SMTP test
 
 ```bash
-php /path/to/pfa-laravel/ADDITIONS/VIRTUAL_VACATION/vacation.php --test \
+php /path/to/pfa-laravel/scripts/vacation.php --test \
   --config /etc/postfixadmin/vacation.ini
 ```
 
-SMTP server, port, and configured HELO come from `vacation.ini` and are
+SMTP server, port, and HELO come from `vacation.ini` or defaults and are
 not prompted again. HELO is prompted only when it is neither configured nor
 detectable. The test asks only for the envelope addresses:
 
@@ -453,7 +478,7 @@ The inspection action reads a message, evaluates the same header protections,
 and reports whether it is eligible for later Vacation processing:
 
 ```bash
-php /path/to/pfa-laravel/ADDITIONS/VIRTUAL_VACATION/vacation.php \
+php /path/to/pfa-laravel/scripts/vacation.php \
   --inspect-message /path/to/message.eml \
   --config /etc/postfixadmin/vacation.ini \
   -f sender@example.org -- user#example.org@autoreply.example.org
@@ -491,7 +516,7 @@ database and delivery stages.
 The normal pipe contract accepts the following arguments:
 
 ```bash
-php /path/to/pfa-laravel/ADDITIONS/VIRTUAL_VACATION/vacation.php \
+php /path/to/pfa-laravel/scripts/vacation.php \
   --config /etc/postfixadmin/vacation.ini \
   -f sender@example.org -- user#example.org@autoreply.example.org < message.eml
 ```
@@ -526,15 +551,84 @@ checks, so use it only with a sender whose notification state may be updated.
 Running without an action or pipe arguments prints one usage line and exits
 with status `69`.
 
-## 13. Postfix `master.cf` example
+## 13. Postfix Vacation pipe
 
-After `--check` succeeds and the administrator has validated the transport on
-the target installation, configure the PHP service:
+Run ./scripts/vacation.php --check on the Postfix host to inspect vacation/unix
+with postconf -M. It checks the pipe command, envelope arguments, script and PHP
+paths, the service account and the effective recipient limit. PHP POSIX is needed
+for user checks. Run as the service user or as root with setpriv to verify file
+access. An unverified permission check produces a warning. Diagnostics never
+execute the command from master.cf.
+
+After verifying MySQL, --fix can add a missing vacation/unix service through
+postconf -M. It uses the current PHP CLI binary, scripts/vacation.php, the
+resolved PostfixAdmin root and the selected INI when present. It tries the
+vacation account first, then vmail if vacation does not exist. To choose the
+account explicitly, run ./scripts/vacation.php --fix --pipe-user vmail.
+No account is created. An existing legacy Vacation service is only migrated
+after explicit confirmation as described below.
+Creation requires access to PHP, the script, the underlying CLI, config.local.php
+and the selected INI. The command reads the new service back and reports creation.
+
+Example master.cf entry:
 
 ```text
 vacation    unix  -       n       n       -       -       pipe
-  flags=Rq user=vmail argv=/usr/bin/php /path/to/pfa-laravel/ADDITIONS/VIRTUAL_VACATION/vacation.php -f ${sender} -- ${recipient}
+  flags=Rq user=vmail argv=/usr/bin/php /path/to/pfa-laravel/scripts/vacation.php -f ${sender} -- ${recipient}
 ```
 
-This is an example, not an automatic configuration change. The administrator
-chooses the service user, path, process limit, rollout, and rollback procedure.
+The transport accepts one recipient per execution. Unless the default limit is
+already one, set vacation_destination_recipient_limit = 1 in main.cf. The CLI
+reports a mismatched limit without changing main.cf. Review the results, rerun
+--check and reload Postfix after configuration changes. No reload is automatic.
+
+## 14. Upgrade an existing installation
+
+Run the new project launcher on the Postfix host. It reads the active
+`vacation/unix` command with `postconf -M` and recognizes conventional absolute
+paths ending in `vacation.php` or `vacation.pl`, directly or with an explicit
+PHP or Perl interpreter. Custom wrappers and unsupported options require manual review.
+
+| Existing command | After confirmation |
+| --- | --- |
+| External PHP copy such as `/opt/postfixadmin/vacation.php` | Preserve the original as `vacation.php.pre-pfa` alongside it and replace the old path with a symlink to the project launcher. An existing backup is never overwritten. |
+| Perl script | Change the Postfix command only. Leave the Perl script and its configuration untouched. Import or review settings separately before switching. |
+| Project compatibility script under `ADDITIONS/VIRTUAL_VACATION/` | Keep this dependency in place to avoid a circular link. |
+| Current project launcher | No path migration is needed. |
+
+For a recognized legacy path, `--fix` prints the current and proposed service
+and any compatibility link before applying repairs. Answer yes to approve.
+Declining, an empty answer, EOF or `--non-interactive` leaves this run read-only.
+`--force` cannot bypass confirmation. The new command uses the project launcher
+directly and retains the service account, flags and process limit. If updating
+the service fails, the tool attempts to restore the original command and PHP
+file. Review the result before reloading Postfix.
+
+1. Keep the working Postfix service, cron schedule, INI and external script in
+   place while installing the full application. The launcher in `scripts/`
+   depends on the project tree. Only the compatibility script in
+   `ADDITIONS/VIRTUAL_VACATION/` can be copied outside it. An external copy
+   needs the matching application classes, including `VacationPipe.php`,
+   `PostfixCommand.php` and the `Vacation/` directory under `app/Support/Pfa/`.
+2. From the project root, run `php scripts/vacation.php --show-config-path` and
+   `php scripts/vacation.php --check`. Pass the same explicit INI and root
+   options used by Postfix. Verify the service user can read the installation.
+   Check the effective map list with `postconf -xh transport_maps`. Preserve
+   unrelated routes. The relay query in section 9 sends every other active
+   alias domain to a relay. Review that behavior before adopting it.
+3. For the migration described in section 9, save the current Postfix
+   configuration and the affected alias row. Run `php scripts/vacation.php --fix`
+   with administrative permissions. A verified map change can remain in
+   place even if a later pipe or SMTP check fails. Review each reported change.
+4. Verify the resulting service path against section 13.
+   If keeping a standalone copy, stage the matching compatibility script and
+   test it under the pipe account before replacing the old copy. Use
+   `--inspect-message` with a sample message to avoid delivery and notification writes.
+5. Run `php scripts/vacation.php --check` again. Postfix may ignore the service
+   limit until the pipe exists. Check `postconf -M vacation/unix` and run
+   `postfix check` before reloading a changed configuration. Then confirm delivery
+   with a controlled mailbox. Keep only one expiration job.
+6. To roll back, restore the previous application and matching script together,
+   the original Postfix configuration and the affected alias row. For a migrated
+   PHP copy, replace only the compatibility symlink with its preserved .pre-pfa file. Rebuild any
+   restored indexed map with its original type and path, verify and reload Postfix.

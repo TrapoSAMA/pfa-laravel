@@ -23,6 +23,14 @@ final class VacationExternalScriptTest extends TestCase
             copy($source.'/ADDITIONS/VIRTUAL_VACATION/vacation.php', $dir.'/opt/postfixadmin/vacation.php');
             file_put_contents($root.'/pfa-config/config.inc.php', "<?php \$CONF = ['vacation_domain' => 'autoreply.example.org'];");
             touch($root.'/pfa-config/config.local.php');
+            file_put_contents($root.'/app/Support/Pfa/PostfixCommand.php', <<<'PHP'
+<?php
+namespace App\Support\Pfa;
+final class PostfixCommand {
+    public static function run(array $command): string { return $command[1] === '-M' ? '' : '1'; }
+}
+PHP);
+            copy($source.'/app/Support/Pfa/VacationPipe.php', $root.'/app/Support/Pfa/VacationPipe.php');
             $relative = '/app/Support/Pfa/VacationReplyIntervals.php';
             copy($source.$relative, $root.$relative);
             file_put_contents($root.'/app/Support/Pfa/VacationTransportMap.php', <<<'PHP'
@@ -44,7 +52,10 @@ PHP);
             $run('--version');
             $ini = $dir.'/vacation.ini';
             file_put_contents($ini, "[postfixadmin]\nroot = \"$root\"\n[reply_intervals]\nonce = 0\n");
-            self::assertStringContainsString('fixture map loaded', $run('--check', '--config', $ini));
+            $check = $run('--check', '--config', $ini);
+            self::assertStringContainsString('fixture map loaded', $check);
+            self::assertMatchesRegularExpression('/Vacation pipe\s+FAILED/', $check);
+            self::assertMatchesRegularExpression('/Recipient limit\s+NOT TESTED/', $check);
             file_put_contents($ini, "[postfixadmin]\nroot = \"$dir/missing\"\n[reply_intervals]\nonce = 0\n");
             self::assertStringContainsString('fixture map loaded', $run('--check', '--config', $ini, '--postfixadmin-root', $root.'/pfa-config'));
             self::assertStringContainsString('Cannot load app/Support/Pfa/VacationReplyIntervals.php', $run('--check', '--config', $ini));

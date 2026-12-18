@@ -389,7 +389,7 @@ or `www-data` (UID 33) on Debian and Ubuntu. Check the PHP-FPM pool's
 | `/etc/postfixadmin/vacation.ini` | The PHP web process reads reply intervals from `$CONF['vacation_config']`. The Vacation transport also needs access to its own configured INI. |
 | `/etc/postfixadmin/fetchmail.ini` | The account running [Fetchmail](DOCUMENTS/FETCHMAIL.md#runtime-directory) reads this file. The web form does not require it. |
 
-For Vacation, run these commands as root with the actual PHP account and
+If you use the optional Vacation INI, run these commands as root with the actual PHP account and
 configured path. The example uses `apache`. Substitute `www-data` for a
 standard Debian or Ubuntu pool.
 
@@ -405,6 +405,15 @@ For Fetchmail, check the cron account independently. If root runs the job
 and already has access, no extra web account ACL is necessary. With OAuth,
 the web process and runner also need access to the shared tokens and key.
 
-Run php artisan pfa:vacation-expire --dry-run to count expired autoresponses.
-Remove --dry-run only when those entries should be deactivated. Configure any
-cron jobs, Postfix transports, and external hooks separately.
+### Vacation setup and upgrades
+
+Run `php scripts/vacation.php --check-dependencies` and then `php scripts/vacation.php --check`
+from the project directory. Local SMTP on localhost:25 needs no INI. Keep the
+existing INI for custom delivery or database settings. The routing check
+requires a MySQL transport map and the Postfix MySQL driver. See the
+[Vacation upgrade instructions](ADDITIONS/VIRTUAL_VACATION/PHP_README.md#14-upgrade-an-existing-installation)
+before using `--fix` or switching the pipe to the project launcher.
+
+Run `php scripts/vacation.php --expire --dry-run` to count expired autoresponses.
+Remove `--dry-run` to deactivate them. Schedule either this command or the
+existing expiration job. Configure external hooks separately.

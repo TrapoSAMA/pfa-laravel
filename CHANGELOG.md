@@ -4,6 +4,22 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ## Unreleased
 
+### Added
+
+- Offer an interactive migration of legacy Vacation pipes to scripts/vacation.php. Preserve external PHP copies as .pre-pfa and link their old paths. Leave Perl files untouched. Declined or unattended legacy migrations perform read-only checks.
+
+- Check the Postfix Vacation pipe, service permissions and recipient limit. After MySQL verification, --fix can install a missing vacation/unix service in master.cf, verify it with postconf and report the result. Use --pipe-user to select the account. Existing services require confirmation to migrate. The command leaves main.cf unchanged.
+
+- Add scripts/vacation.php as a CLI entry point for the existing Vacation transport and diagnostics. Use --expire for the existing expiration job or --expire --dry-run to count expired entries. Keep both ADDITIONS entry points available.
+
+### Changed
+
+- Document Vacation setup, migration and rollback for both launch paths. Defer the recipient limit check until the pipe can be verified so an unrecognized transport does not produce a misleading default limit.
+
+- Make vacation.ini optional for local SMTP. Share configuration discovery across diagnostics, testing, inspection and delivery. Fall back to the configured vacation_config path and reject a missing explicit --config file.
+
+- Move Vacation message inspection, database lookups, notification handling, reply composition and delivery coordination into app/Support/Pfa/Vacation/. Update the application before replacing an external copy of vacation.php. Add tests for both launch paths, rejected messages, retries and duplicate suppression.
+
 ## 4.1.0-rc.5 (2026-12-18)
 
 ### Added

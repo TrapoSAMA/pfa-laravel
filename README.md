@@ -49,7 +49,7 @@ Run the scripts with the demo's PHP runtime from the Laravel checkout.
 
 - php8.4 scripts/postfixadmin-cli.php help uses the migrated CLI modules and the Postfix Admin database configured in pfa-config/config.local.php. The executable scripts/postfixadmin-cli launcher remains available for installations where php on PATH uses the correct version.
 - php8.4 artisan pfa:domain-dns-check --dry-run counts domains without DNS lookups. The original scripts/domain-dns-check.php path invokes the same command. Without the flag, exit status 2 indicates inactive domains.
-- php8.4 artisan pfa:vacation-expire --dry-run counts expired replies without updating them. ADDITIONS/vacation-cron.php invokes the same command.
+- Run `php8.4 scripts/vacation.php --check` to diagnose the [Vacation transport](ADDITIONS/VIRTUAL_VACATION/PHP_README.md). Use `php8.4 scripts/vacation.php --expire --dry-run` to count expired replies. The existing cron wrapper and Artisan command remain available.
 - ADDITIONS/HOOKS/sync-roundcubemail-totp.php remains an optional external hook. It uses the original arguments, stdin and Roundcube configuration. See [the hook examples](ADDITIONS/HOOKS/README.md) for the available scripts.
 
 ## Postfix Admin translations
