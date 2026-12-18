@@ -11,7 +11,7 @@
     @endif
     @if (!empty($groupActions))
             @if (!empty($row['_can_edit']))
-                @include('postfixadmin.active-status', ['field' => 'active', 'status' => $row['active'], 'caption' => $labels['active'], 'useIcon' => true, 'toggleStyle' => true])
+                @include('postfixadmin.active-status', ['field' => 'active', 'status' => $row['active'], 'caption' => $labels['active'], 'toggleStyle' => true])
             @endif
     @else
         </td>

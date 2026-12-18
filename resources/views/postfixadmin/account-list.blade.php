@@ -114,14 +114,13 @@
                                 @elseif ($table === 'domain' && $field['type'] === 'quot')
                                     @include('postfixadmin.domain-list-quota')
                                 @elseif ($key === 'mfa')
-                                    {{ $labels[!empty($row['mfa']) ? 'YES' : 'NO'] }}
-                                @elseif ($modernDomains && $key === 'active')
-                                    @php($enabled = in_array($row['active'], [1, '1', true, 't'], true))
-                                    <span @class(['badge rounded-pill', 'text-bg-success' => $enabled, 'text-bg-secondary' => ! $enabled])>
-                                        {{ $labels[$enabled ? 'active' : 'inactive'] }}
-                                    </span>
+                                    @include('postfixadmin.status-icon', ['statusKey' => 'mfa', 'status' => $row['mfa'] ?? false, 'statusCaption' => $labels['mfa']])
+                                @elseif ($key === 'active' && ($modernDomains || empty($row['_can_edit']) || !isset($row[$idField])))
+                                    @include('postfixadmin.status-icon', ['statusKey' => 'active', 'status' => $row['active'] ?? false, 'statusCaption' => $labels['active']])
                                 @elseif ($key === 'active' && !empty($row['_can_edit']) && isset($row[$idField]))
-                                    @include('postfixadmin.active-status', ['id' => $row[$idField], 'field' => 'active', 'status' => $row['active'], 'caption' => $field['label'], 'useIcon' => true])
+                                    @include('postfixadmin.active-status', ['id' => $row[$idField], 'field' => 'active', 'status' => $row['active'], 'caption' => $field['label']])
+                                @elseif ($field['type'] === 'bool')
+                                    @include('postfixadmin.status-icon', ['statusKey' => $key, 'status' => $row[$key] ?? false, 'statusCaption' => $field['label']])
                                 @else
                                     {{ $value }}
                                 @endif
@@ -149,7 +148,7 @@
                             @endif
                             @if ($modernDomains)
                                     @if (isset($fields['active'], $row[$idField]) && !empty($row['_can_edit']))
-                                        @include('postfixadmin.active-status', ['id' => $row[$idField], 'field' => 'active', 'status' => $row['active'], 'caption' => $fields['active']['label'], 'useIcon' => true, 'toggleStyle' => true])
+                                        @include('postfixadmin.active-status', ['id' => $row[$idField], 'field' => 'active', 'status' => $row['active'], 'caption' => $fields['active']['label'], 'toggleStyle' => true])
                                     @endif
                             @else
                                 </td>

@@ -1,6 +1,6 @@
 # PFA Laravel screenshots
 
-Screenshots from PFA Laravel based on 0.1.0-beta.12 using the optional modern interface and example accounts and domains. See the [installation and upgrade guide](../../INSTALL.md) for setup instructions.
+Screenshots from PFA Laravel using the optional modern interface and example accounts and domains. See the [installation and upgrade guide](../../INSTALL.md) for setup instructions.
 
 ## Setup
 

@@ -405,6 +405,8 @@ final class MailboxTest extends TestCase
         self::assertContains(db_query_one('SELECT smtp_active FROM test_managed_mailboxes WHERE username = ?', [$username])['smtp_active'], [0, '0', false, 'f']);
 
         db_update('mailbox', 'username', $username, ['totp_secret' => 'FIXTURE']);
+        $this->get('/list-virtual.php?domain=allowed.test&tab=mailbox')
+            ->assertOk()->assertSee('ti-shield-check')->assertDontSee('FIXTURE');
         $this->get($edit)->assertOk()->assertSee('reset_totp')->assertDontSee('FIXTURE');
         $this->post($edit, ['reset_totp' => '1'])->assertRedirect($edit);
         self::assertNull(db_query_one('SELECT totp_secret FROM test_managed_mailboxes WHERE username = ?', [$username])['totp_secret']);

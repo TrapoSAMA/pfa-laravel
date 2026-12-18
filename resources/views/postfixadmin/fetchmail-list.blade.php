@@ -52,13 +52,10 @@
                             @if ($fetchmailValidation && $validated && !empty($row['_can_edit']) && $id !== null)
                                 @include('postfixadmin.active-status', [
                                     'field' => 'active', 'status' => $row['active'], 'caption' => $labels['active'],
-                                    'stateText' => $labels[$enabled ? 'active' : 'inactive'],
                                     'actionLabel' => $labels[$enabled ? 'pFetchmail_deactivate' : 'pFetchmail_activate'],
                                 ])
                             @else
-                                <span @class(['badge rounded-pill', 'text-bg-success' => $enabled, 'text-bg-secondary' => ! $enabled])>
-                                    {{ $labels[$enabled ? 'active' : 'inactive'] }}
-                                </span>
+                                @include('postfixadmin.status-icon', ['statusKey' => 'active', 'status' => $row['active'] ?? false, 'statusCaption' => $labels['active']])
                             @endif
                         @endif
                     </td>
@@ -135,6 +132,8 @@
                                                 <pre class="text-break mb-1" style="white-space: pre-wrap; max-height: 12rem; overflow: auto">{{ $value }}</pre>
                                             @elseif (is_array($value))
                                                 @foreach ($value as $entry)<div>{{ $entry }}</div>@endforeach
+                                            @elseif ($field['type'] === 'bool')
+                                                @include('postfixadmin.status-icon', ['statusKey' => $key, 'status' => $row[$key] ?? false, 'statusCaption' => $field['label']])
                                             @else
                                                 {{ $value }}
                                             @endif

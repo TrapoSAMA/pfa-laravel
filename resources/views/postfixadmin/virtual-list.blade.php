@@ -113,14 +113,11 @@
                                     <td>{{ $row['description'] ?? '' }}</td>
                                     <td>
                                         @if ($modernUiEnabled)
-                                            @php($enabled = in_array($row['active'], [1, '1', true, 't'], true))
-                                            <span @class(['badge rounded-pill', 'text-bg-success' => $enabled, 'text-bg-secondary' => ! $enabled])>
-                                                {{ $labels[$enabled ? 'active' : 'inactive'] }}
-                                            </span>
+                                            @include('postfixadmin.status-icon', ['statusKey' => 'active', 'status' => $row['active'] ?? false, 'statusCaption' => $labels['active']])
                                         @elseif (!empty($row['_can_edit']))
-                                            @include('postfixadmin.active-status', ['table' => 'aliasdomain', 'id' => $row['alias_domain'], 'field' => 'active', 'status' => $row['active'], 'caption' => $labels['active'], 'useIcon' => true])
+                                            @include('postfixadmin.active-status', ['table' => 'aliasdomain', 'id' => $row['alias_domain'], 'field' => 'active', 'status' => $row['active'], 'caption' => $labels['active']])
                                         @else
-                                            {{ $row['_active'] }}
+                                            @include('postfixadmin.status-icon', ['statusKey' => 'active', 'status' => $row['active'] ?? false, 'statusCaption' => $labels['active']])
                                         @endif
                                     </td>
                                     @include('postfixadmin.list-row-actions', ['table' => 'aliasdomain', 'id' => $row['alias_domain'], 'groupActions' => $modernUiEnabled])
@@ -186,14 +183,11 @@
                                     </td>
                                     <td>
                                         @if ($modernUiEnabled)
-                                            @php($enabled = in_array($row['active'], [1, '1', true, 't'], true))
-                                            <span @class(['badge rounded-pill', 'text-bg-success' => $enabled, 'text-bg-secondary' => ! $enabled])>
-                                                {{ $labels[$enabled ? 'active' : 'inactive'] }}
-                                            </span>
+                                            @include('postfixadmin.status-icon', ['statusKey' => 'active', 'status' => $row['active'] ?? false, 'statusCaption' => $labels['active']])
                                         @elseif (!empty($row['_can_edit']))
-                                            @include('postfixadmin.active-status', ['table' => 'alias', 'id' => $row['address'], 'field' => 'active', 'status' => $row['active'], 'caption' => $labels['active'], 'useIcon' => true])
+                                            @include('postfixadmin.active-status', ['table' => 'alias', 'id' => $row['address'], 'field' => 'active', 'status' => $row['active'], 'caption' => $labels['active']])
                                         @else
-                                            {{ $row['_active'] }}
+                                            @include('postfixadmin.status-icon', ['statusKey' => 'active', 'status' => $row['active'] ?? false, 'statusCaption' => $labels['active']])
                                         @endif
                                     </td>
                                     @include('postfixadmin.list-row-actions', ['table' => 'alias', 'id' => $row['address'], 'groupActions' => $modernUiEnabled])
@@ -295,24 +289,18 @@
                             <td>
                                 <div class="d-inline-flex flex-nowrap align-items-center gap-1">
                                     @if ($modernMailboxes)
-                                        @php($enabled = in_array($row['active'], [1, '1', true, 't'], true))
                                         <span class="modern-mailbox-status">
-                                            <span @class(['badge rounded-pill', 'text-bg-success' => $enabled, 'text-bg-secondary' => ! $enabled])>
-                                                {{ $labels[$enabled ? 'modern_mailboxes_active' : 'modern_mailboxes_inactive'] }}
-                                            </span>
-                                            <span class="badge rounded-pill invisible" aria-hidden="true">
-                                                {{ $labels[$enabled ? 'modern_mailboxes_inactive' : 'modern_mailboxes_active'] }}
-                                            </span>
+                                            @include('postfixadmin.status-icon', ['statusKey' => 'active', 'status' => $row['active'] ?? false, 'statusCaption' => $labels['active']])
                                         </span>
                                     @else
-                                        @include('postfixadmin.active-status', ['table' => 'mailbox', 'id' => $row['username'], 'field' => 'active', 'status' => $row['active'], 'caption' => $labels['active'], 'useIcon' => true])
+                                        @include('postfixadmin.active-status', ['table' => 'mailbox', 'id' => $row['username'], 'field' => 'active', 'status' => $row['active'], 'caption' => $labels['active']])
                                     @endif
                                     @if ($showSmtp)
-                                        @include('postfixadmin.active-status', ['table' => 'mailbox', 'id' => $row['username'], 'field' => 'smtp_active', 'status' => $row['smtp_active'], 'caption' => $labels['smtp_active'], 'useIcon' => true])
+                                        @include('postfixadmin.active-status', ['table' => 'mailbox', 'id' => $row['username'], 'field' => 'smtp_active', 'status' => $row['smtp_active'], 'caption' => $labels['smtp_active']])
                                     @endif
                                 </div>
                             </td>
-                            @if ($showMfa)<td>{{ $labels[$row['mfa'] ? 'YES' : 'NO'] }}</td>@endif
+                            @if ($showMfa)<td>@include('postfixadmin.status-icon', ['statusKey' => 'mfa', 'status' => $row['mfa'] ?? false, 'statusCaption' => $labels['mfa']])</td>@endif
                             <td class="text-end text-nowrap">
                                 <div class="d-inline-flex flex-nowrap align-items-start gap-1">
                                     @if ($showVacation)
@@ -337,7 +325,7 @@
                                         <i class="ti ti-pencil" aria-hidden="true"></i>
                                     </a>
                                     @if ($modernMailboxes)
-                                        @include('postfixadmin.active-status', ['table' => 'mailbox', 'id' => $row['username'], 'field' => 'active', 'status' => $row['active'], 'caption' => $labels['active'], 'useIcon' => true, 'toggleStyle' => true])
+                                        @include('postfixadmin.active-status', ['table' => 'mailbox', 'id' => $row['username'], 'field' => 'active', 'status' => $row['active'], 'caption' => $labels['active'], 'toggleStyle' => true])
                                     @endif
                                     @include('postfixadmin.delete-item', ['table' => 'mailbox', 'id' => $row['username'], 'outline' => $modernMailboxes])
                                 </div>
