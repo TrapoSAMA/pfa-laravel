@@ -1,4 +1,6 @@
 @php
+    $theme = \App\Support\Pfa\Config::getInstance()->getAll();
+    $favicon = ($theme['theme_favicon'] ?? '') ?: 'images/favicon.ico';
     $isLogin = request()->routeIs('postfixadmin.admin.login', 'postfixadmin.mailbox.login');
     $modernNavigation = $navigation && \App\Support\Pfa\Config::bool('modern_ui');
 @endphp
@@ -8,7 +10,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Postfix Admin</title>
-    <link rel="icon" href="{{ asset('images/favicon.ico') }}">
+    <link rel="icon" href="{{ asset($favicon) }}">
     @include('postfixadmin.theme-styles')
     <script src="{{ asset('assets/tabler/tabler.min.js') }}?v=1.8.2" defer></script>
     @if ($modernNavigation)
@@ -22,8 +24,10 @@
 </head>
 <body>
     @php
-        $theme = \App\Support\Pfa\Config::getInstance()->getAll();
         $logo = ($theme['theme_logo'] ?? '') ?: 'images/pfa-laravel.png';
+        if (in_array($logo, ['images/logo-default.png', 'images/postbox.png', 'images/postfixadmin.png', 'images/postfixadmin2.png'], true)) {
+            $logo = 'images/pfa-laravel.png';
+        }
         $footerUrl = $theme['footer_link'] ?? '';
         $showFooterLink = ($theme['show_footer_text'] ?? null) === 'YES'
             && in_array(parse_url($footerUrl, PHP_URL_SCHEME), ['http', 'https'], true);

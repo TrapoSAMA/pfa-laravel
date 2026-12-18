@@ -9,6 +9,7 @@ This file records user-visible changes, configuration changes, and upgrade notes
 ### Changed
 
 - Use the new PFA Laravel logo in the application and README. Custom theme logos remain supported.
+- Replace both favicons with the mailbox icon and honor the configured theme_favicon. Remove the four legacy PNGs and map their theme_logo paths to the new logo.
 - Center "PFA Laravel (NEW PostfixAdmin)" in the README and on both sign-in pages.
 - Pin endroid/qr-code to 6.0.9 and use its constructor API for MFA enrollment QR codes.
 - Update Guzzle, PSR-7, Symfony components and phpdotenv to resolve 28 security advisories in production dependencies.
