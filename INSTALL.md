@@ -389,7 +389,7 @@ or `www-data` (UID 33) on Debian and Ubuntu. Check the PHP-FPM pool's
 | `/etc/postfixadmin/vacation.ini` | The PHP web process reads reply intervals from `$CONF['vacation_config']`. The Vacation transport also needs access to its own configured INI. |
 | `/etc/postfixadmin/fetchmail.ini` | The account running [Fetchmail](DOCUMENTS/FETCHMAIL.md#runtime-directory) reads this file. The web form does not require it. |
 
-If you use the optional Vacation INI, run these commands as root with the actual PHP account and
+If you use Vacation, run these commands as root with the actual PHP account and
 configured path. The example uses `apache`. Substitute `www-data` for a
 standard Debian or Ubuntu pool.
 
@@ -409,9 +409,10 @@ the web process and runner also need access to the shared tokens and key.
 
 Follow the [complete Vacation setup and migration example](DOCUMENTS/VACATION-EXAMPLE.md) for a worked configuration and verification steps.
 
-Run `php scripts/vacation.php --check-dependencies` and then `php scripts/vacation.php --check`
-from the project directory. Local SMTP on localhost:25 needs no INI. Keep the
-existing INI for custom delivery or database settings. The routing check
+Run `php scripts/vacation.php --check-dependencies` from the project directory.
+Keep the existing INI or create it with `php scripts/vacation.php --init-config`.
+Run `php scripts/vacation.php --check`. If `[reply_intervals]` is missing,
+`--fix` appends the default choices and reports the change. The routing check
 requires a MySQL transport map and the Postfix MySQL driver. See the
 [Vacation upgrade instructions](DOCUMENTS/VACATION.md#14-upgrade-an-existing-installation)
 before using `--fix` or switching the pipe to the project launcher.

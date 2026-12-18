@@ -79,11 +79,12 @@ final class VacationTransportTest extends TestCase
             $files->makeDirectory($dir.'/pfa-config', 0700, true);
             $files->copyDirectory($source.'/app/Support/Pfa/Vacation', $dir.'/app/Support/Pfa/Vacation');
             copy($source.'/scripts/vacation.php', $dir.'/vacation.php');
+            copy($source.'/app/Support/Pfa/Vacation.php', $dir.'/app/Support/Pfa/Vacation.php');
             $db = $this->database($dir.'/test.db');
-            $config = self::CONFIG + ['database_type' => 'sqlite', 'database_name' => $dir.'/test.db'];
+            $config = self::CONFIG + ['vacation_config' => $dir.'/vacation.ini', 'database_type' => 'sqlite', 'database_name' => $dir.'/test.db'];
             file_put_contents($dir.'/pfa-config/config.inc.php', '<?php $CONF = '.var_export($config, true).';');
             touch($dir.'/pfa-config/config.local.php');
-            file_put_contents($dir.'/vacation.ini', "[postfixadmin]\nroot = \"$dir\"\n");
+            file_put_contents($dir.'/vacation.ini', "[postfixadmin]\nroot = \"$dir\"\n[reply_intervals]\nonce = 0\n");
             $this->writeIsolatedLauncher($dir);
             foreach ([$dir.'/vacation.php', $source.'/scripts/vacation.php', $dir.'/isolated.php'] as $script) {
                 $options = $script === $dir.'/isolated.php' ? [] : ['--config', $dir.'/vacation.ini'];
@@ -110,7 +111,7 @@ exit($cli->run($argv));
 PHP);
     }
 
-    public function test_optional_ini_precedence_and_explicit_missing_file(): void
+    public function test_required_ini_precedence_and_explicit_missing_file(): void
     {
         $dir = sys_get_temp_dir().'/pfa-config-'.bin2hex(random_bytes(8));
         $files = new Filesystem;
@@ -129,7 +130,7 @@ PHP);
             };
             $result = $run('--show-config-path');
             self::assertSame(0, $result->getExitCode(), $result->getErrorOutput());
-            self::assertStringContainsString('built-in defaults', $result->getOutput());
+            self::assertStringContainsString('Missing vacation.ini', $result->getOutput());
             $ini = "[postfixadmin]\nroot = \"$dir\"\n[smtp]\nserver = localhost\n";
             file_put_contents($dir.'/custom.ini', $ini);
             self::assertSame($dir.'/custom.ini', trim($run('--show-config-path')->getOutput()));

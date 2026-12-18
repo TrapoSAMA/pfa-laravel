@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Support\Pfa\Languages;
+use App\Support\Pfa\Vacation;
 use App\Support\PostfixAdmin;
 use Config;
 use DateTimeImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
-use App\Support\Pfa\Languages;
-use App\Support\Pfa\Vacation;
 
 final class VacationController
 {
@@ -55,9 +55,14 @@ final class VacationController
         abort_if($account === null, 404);
         abort_if($mailboxPortal && ! in_array($account->active, [1, '1', true, 't'], true), 403);
         $target = $account->username;
-        $intervals = $vacation->intervals();
+        try {
+            $intervals = $vacation->intervals();
+        } catch (\InvalidArgumentException|\RuntimeException $error) {
+            report($error);
+            abort(503);
+        }
         $options = array_map(static fn (string $key): string => Config::lang($key), $intervals);
-        $now = new DateTimeImmutable();
+        $now = new DateTimeImmutable;
         $tomorrow = $now->modify('+1 day')->setTime(23, 59, 59);
         $details = $vacation->details($target) ?: [];
         $from = isset($details['activeFrom']) ? new DateTimeImmutable($details['activeFrom']) : $now;

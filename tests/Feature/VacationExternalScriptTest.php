@@ -31,7 +31,7 @@ final class PostfixCommand {
 }
 PHP);
             copy($source.'/app/Support/Pfa/VacationPipe.php', $root.'/app/Support/Pfa/VacationPipe.php');
-            $relative = '/app/Support/Pfa/VacationReplyIntervals.php';
+            $relative = '/app/Support/Pfa/Vacation.php';
             copy($source.$relative, $root.$relative);
             file_put_contents($root.'/app/Support/Pfa/VacationTransportMap.php', <<<'PHP'
 <?php
@@ -51,6 +51,19 @@ PHP);
             };
             $run('--version');
             $ini = $dir.'/vacation.ini';
+            $legacy = "[postfixadmin]\nroot = \"$root\"\n; [reply_intervals]\n; once = 0";
+            file_put_contents($ini, $legacy);
+            self::assertStringContainsString('Missing [reply_intervals]', $run('--check', '--config', $ini));
+            self::assertSame($legacy, file_get_contents($ini));
+            self::assertStringContainsString('Added [reply_intervals]', $run('--fix', '--config', $ini));
+            $fixed = file_get_contents($ini);
+            self::assertStringStartsWith($legacy, $fixed);
+            self::assertSame(['once' => '0', 'day' => '86400', 'week' => '604800'], parse_ini_file($ini, true, INI_SCANNER_RAW)['reply_intervals']);
+            self::assertStringContainsString('0, 86400, 604800', $run('--fix', '--config', $ini));
+            self::assertSame($fixed, file_get_contents($ini));
+            file_put_contents($ini, $legacy."\n[reply_intervals]\nday = 1\n");
+            self::assertStringContainsString('documented numeric equivalents', $run('--fix', '--config', $ini));
+            self::assertSame($legacy."\n[reply_intervals]\nday = 1\n", file_get_contents($ini));
             file_put_contents($ini, "[postfixadmin]\nroot = \"$root\"\n[reply_intervals]\nonce = 0\n");
             $check = $run('--check', '--config', $ini);
             self::assertStringContainsString('fixture map loaded', $check);
@@ -58,7 +71,7 @@ PHP);
             self::assertMatchesRegularExpression('/Recipient limit\s+NOT TESTED/', $check);
             file_put_contents($ini, "[postfixadmin]\nroot = \"$dir/missing\"\n[reply_intervals]\nonce = 0\n");
             self::assertStringContainsString('fixture map loaded', $run('--check', '--config', $ini, '--postfixadmin-root', $root.'/pfa-config'));
-            self::assertStringContainsString('Cannot load app/Support/Pfa/VacationReplyIntervals.php', $run('--check', '--config', $ini));
+            self::assertStringContainsString('Cannot load app/Support/Pfa/Vacation.php', $run('--check', '--config', $ini));
         } finally {
             $files->deleteDirectory($dir);
         }

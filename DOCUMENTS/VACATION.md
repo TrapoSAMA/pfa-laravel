@@ -6,11 +6,11 @@ automatic replies, duplicate suppression and scheduled expiration.
 
 | Task | Command from the application root | Effects |
 | --- | --- | --- |
-| Show selected INI or defaults | [`php scripts/vacation.php --show-config-path`](#6-general-configuration-reference) | Read only |
+| Show selected INI | [`php scripts/vacation.php --show-config-path`](#6-general-configuration-reference) | Read only |
 | Check prerequisites | [`php scripts/vacation.php --check-dependencies`](#4-check-dependencies) | Read only |
 | Diagnose the local installation | [`php scripts/vacation.php --check`](#9-run-the-complete-check) | Checks the database and delivery path without sending mail |
 | Repair routing | [`php scripts/vacation.php --fix`](#14-upgrade-an-existing-installation) | May write to MySQL, Postfix maps, master.cf and a legacy PHP path |
-| Generate an optional INI | [`php scripts/vacation.php --init-config`](#5-create-an-optional-php-configuration) | Writes the selected file |
+| Generate the Vacation INI | [`php scripts/vacation.php --init-config`](#5-create-the-vacation-ini) | Writes the selected file |
 | Test SMTP | [`php scripts/vacation.php --test`](#10-send-a-simple-smtp-test) | Sends a real test message |
 | Inspect headers | [`--inspect-message` with envelope arguments](#11-inspect-an-incoming-message-without-sending-a-reply) | No delivery or notification writes |
 | Preview expiration | `php scripts/vacation.php --expire --dry-run` | Counts expired records |
@@ -136,7 +136,7 @@ Status meanings:
 - `WARNING`: the item works but needs administrative attention.
 - `FAILED`: the item was tested and failed.
 
-## 5. Create an optional PHP configuration
+## 5. Create the Vacation INI
 
 Run:
 
@@ -163,6 +163,12 @@ server = "localhost"
 port = 25
 helo = "mail.example.org"
 
+[reply_intervals]
+once = 0       ; Reply only once during the vacation period
+; every = 1    ; Reply to every incoming message (not recommended)
+day = 86400    ; Reply once per day
+week = 604800  ; Reply once per week
+
 [logging]
 syslog = true
 level = info
@@ -182,7 +188,7 @@ Creating `vacation.ini` never modifies `vacation.conf`.
 
 ## 6. General configuration reference
 
-The following example shows the main sections. Configure optional reply intervals separately. `[database]` and
+The following example shows the main sections. `[database]` and
 `[vacation]` are optional overrides and should normally be omitted so that
 PostfixAdmin remains the source of truth.
 
@@ -232,6 +238,12 @@ replace_from = "<%From_Date>"
 replace_until = "<%Until_Date>"
 date_format = "Y-m-d"
 
+[reply_intervals]
+once = 0       ; Reply only once during the vacation period
+; every = 1    ; Reply to every incoming message (not recommended)
+day = 86400    ; Reply once per day
+week = 604800  ; Reply once per week
+
 [logging]
 syslog = true
 level = info
@@ -239,28 +251,19 @@ file_enabled = false
 file = "/var/log/vacation.log"
 ```
 
-### Optional reply interval choices
+### Reply interval choices
 
-PostfixAdmin starts with `vacation_choice_of_reply` from `pfa-config/config.inc.php`.
-A definition in `pfa-config/config.local.php` replaces that array. If `vacation.ini`
-contains `[reply_intervals]`, that section replaces the effective array for
-its web Vacation selector. If the file or section is absent, the effective
-PostfixAdmin array remains unchanged, including numeric expressions and custom
-intervals. The generated INI leaves this optional section commented out.
+The web form offers the active entries from `[reply_intervals]` in file order.
+Keep at least one entry enabled. Comment out unwanted lines with `;`.
+Keep the documented seconds for each name. Enable `every` only if a reply
+to every message is intentional.
 
-```ini
-[reply_intervals]
-once = 0
-; every = 1
-day = 86400
-week = 604800
-```
-
-Use the documented equivalents: `once = 0`, `every = 1`, `day = 86400`,
-`week = 604800`. Uncomment `every` only when a reply to every message is wanted.
-The section must contain at least one enabled entry. Unknown names or other
-values are configuration errors. Custom numeric intervals remain available
-through the existing PHP array when this section is omitted.
+When upgrading, keep the existing INI. If the section is missing or fully
+commented out, `--check` reports it and `--fix` appends the defaults shown
+above. Review any previous `vacation_choice_of_reply` overrides and adjust
+the INI to match. The PHP array is no longer used. Existing active selections
+are preserved. Correct invalid values or an empty section manually.
+The same `--fix` command also checks and can repair Postfix routing.
 
 The web application defaults to `/etc/postfixadmin/vacation.ini`. For another
 location, set this in `pfa-config/config.local.php` (and use the same file for the CLI):
@@ -269,22 +272,9 @@ location, set this in `pfa-config/config.local.php` (and use the same file for t
 $CONF['vacation_config'] = '/etc/mail/postfixadmin/vacation.ini';
 ```
 
-The web process must be able to read that file. Restrict access to the required
-accounts or group because the file may contain credentials. An existing unreadable or malformed file fails
-rather than silently ignoring its choices. Set `vacation_config` to an empty
-string to disable web INI loading explicitly. Independent Roundcube plugins
-must load the same choices themselves. This does not change their settings.
-
-For example, without the INI section this legacy local array still works:
-
-```php
-$CONF['vacation_choice_of_reply'] = array (
-    0 => 'reply_once',
-    // 1 => 'reply_every_mail',
-    60*60 *24*1 => 'reply_once_per_day',
-    60*60 *24*7 => 'reply_once_per_week'
-);
-```
+Both the web process and the Postfix pipe account need read access.
+Restrict access to those accounts because the INI may contain credentials.
+The web form returns HTTP 503 if it cannot load valid choices.
 
 The selector submits numeric seconds. Stored mailbox intervals, XML-RPC and
 transport timing remain unchanged. Existing records are not rewritten or
@@ -333,14 +323,12 @@ Without `--config`, the script searches in this order:
 3. `vacation.ini` in the current working directory
 4. The file named by PostfixAdmin's vacation_config when the installation can be located independently
 
-If no file is found, Vacation uses the PostfixAdmin database, table mappings and
-vacation_domain with local SMTP on localhost:25, no authentication, and syslog.
-It does not copy administrative SMTP credentials. Keep the INI for dedicated
-database credentials, SMTP authentication, TLS, sendmail or other overrides.
-A missing explicit --config file fails before transport repair or delivery.
-The project launcher uses its own installation when no CLI, INI or environment
-root is specified. An external copy can use --postfixadmin-root or
-POSTFIXADMIN_ROOT without an INI.
+Delivery and message inspection require a readable INI. Use `--init-config`
+if the file is missing. The INI inherits the PostfixAdmin database configuration,
+table mappings and vacation_domain. Local SMTP defaults to localhost:25 without
+authentication. Administrative SMTP credentials are not copied.
+Use `--postfixadmin-root` or `POSTFIXADMIN_ROOT` to locate the installation
+when setting up an external copy.
 
 Show the selected path with:
 
@@ -558,7 +546,7 @@ execute the command from master.cf.
 
 After verifying MySQL, --fix can add a missing vacation/unix service through
 postconf -M. It uses the current PHP CLI binary, scripts/vacation.php, the
-resolved PostfixAdmin root and the selected INI when present. It tries the
+resolved PostfixAdmin root and the selected INI. It tries the
 vacation account first, then vmail if vacation does not exist. To choose the
 account explicitly, run ./scripts/vacation.php --fix --pipe-user vmail.
 No account is created. An existing legacy Vacation service is only migrated

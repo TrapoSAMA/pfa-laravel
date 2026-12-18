@@ -30,6 +30,7 @@ final class VacationTest extends TestCase
         $database = tempnam(sys_get_temp_dir(), 'pfa-vacation-');
         self::assertIsString($database);
         $this->database = $database;
+        file_put_contents($database.'.ini', "[reply_intervals]\nonce = 0\nday = 86400\nweek = 604800\n");
         config(['app.key' => 'base64:'.base64_encode(random_bytes(32)), 'postfixadmin.configured' => true]);
         $this->withoutVite();
 
@@ -45,7 +46,7 @@ final class VacationTest extends TestCase
             'vacation_control' => 'YES',
             'vacation_control_admin' => 'YES',
             'vacation_domain' => 'reply.example.test',
-            'vacation_config' => '',
+            'vacation_config' => $database.'.ini',
             'emailcheck_resolve_domain' => false,
             'logging' => true,
             'language_hook' => '',
@@ -75,9 +76,16 @@ final class VacationTest extends TestCase
         db_insert('domain_admins', ['username' => 'scoped-admin', 'domain' => 'allowed.test'], ['created'], true);
     }
 
+    public function test_selector_reads_only_enabled_ini_choices(): void
+    {
+        file_put_contents($this->database.'.ini', "[reply_intervals]\n; once = 0\nevery = 1 ; all\nday = 86400 ; daily\n");
+        self::assertSame([1 => 'reply_every_mail', 86400 => 'reply_once_per_day'], app(Vacation::class)->intervals());
+    }
+
     protected function tearDown(): void
     {
         if (isset($this->database)) {
+            unlink($this->database.'.ini');
             unlink($this->database);
         }
         parent::tearDown();

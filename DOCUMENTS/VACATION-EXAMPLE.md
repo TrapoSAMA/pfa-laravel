@@ -34,7 +34,7 @@ id vmail
 
 Expect `mysql` in the map types. The last Postfix command may report an
 unmatched request on a new installation. Select an existing unprivileged
-account that can read the application, its configuration and the optional INI.
+account that can read the application, its configuration and the Vacation INI.
 
 ## B. Configure the internal address
 
@@ -50,9 +50,8 @@ Vacation, PFA adds `user#example.org@autoreply.example.org` to the mailbox alias
 alongside the normal delivery destination. The transport uses the same domain
 to recover `user@example.org`.
 
-For local SMTP on port 25, no INI is necessary. If the host needs an explicit
-HELO or other delivery settings, keep the existing INI or create one with
-`php scripts/vacation.php --init-config`. A minimal example for
+Keep your current INI. If none exists, run `php scripts/vacation.php --init-config`.
+A minimal example for
 `/etc/postfixadmin/vacation.ini` follows.
 
 ```ini
@@ -63,10 +62,17 @@ root = "/var/www/html/postfixadmin"
 server = "localhost"
 port = 25
 helo = "mail.example.org"
+
+[reply_intervals]
+once = 0       ; Reply only once during the vacation period
+; every = 1    ; Reply to every incoming message (not recommended)
+day = 86400    ; Reply once per day
+week = 604800  ; Reply once per week
 ```
 
-Check which file the program actually selected. The inspection command below
-assumes you created this INI. Omit its `--config` option if using defaults.
+If the existing INI lacks `[reply_intervals]`, expect `--check` to report it.
+The `--fix` step below appends the defaults without replacing SMTP settings.
+Verify the selected path and grant the web and pipe accounts read access.
 The account running each command must be able to read the selected file.
 
 ```bash

@@ -18,7 +18,8 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 - Document Vacation setup, migration and rollback for both launch paths. Defer the recipient limit check until the pipe can be verified so an unrecognized transport does not produce a misleading default limit.
 
-- Make vacation.ini optional for local SMTP. Share configuration discovery across diagnostics, testing, inspection and delivery. Fall back to the configured vacation_config path and reject a missing explicit --config file.
+- Require vacation.ini for Vacation delivery, inspection and the web selector. Generate [reply_intervals] with inline descriptions in --init-config. Report missing choices in --check and append a missing section with --fix. Move validation into Vacation, remove VacationReplyIntervals.php and migrate any vacation_choice_of_reply overrides to the INI manually. Grant the web and pipe accounts read access. Update setup and upgrade examples.
+
 
 - Move Vacation message inspection, database lookups, notification handling, reply composition and delivery coordination into app/Support/Pfa/Vacation/. Update the application before replacing an external copy of vacation.php. Add tests for both launch paths, rejected messages, retries and duplicate suppression.
 

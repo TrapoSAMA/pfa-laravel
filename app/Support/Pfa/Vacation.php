@@ -9,10 +9,19 @@ use DateTimeImmutable;
 use DateTimeInterface;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\QueryException;
+use InvalidArgumentException;
+use RuntimeException;
 
 /** Callers supply an authenticated actor, or use expire() from the local maintenance command. */
 final readonly class Vacation
 {
+    private const CHOICES = [
+        'once' => [0, 'reply_once'],
+        'every' => [1, 'reply_every_mail'],
+        'day' => [86400, 'reply_once_per_day'],
+        'week' => [604800, 'reply_once_per_week'],
+    ];
+
     public function __construct(private PostfixAdminDatabase $database) {}
 
     public static function aliasTarget(string $mailbox): string
@@ -70,10 +79,38 @@ final readonly class Vacation
     /** @return array<int, string> */
     public function intervals(): array
     {
-        /** @var array<int, string> $intervals */
-        $intervals = VacationReplyIntervals::load(Config::read_array('vacation_choice_of_reply'), Config::read_string('vacation_config'));
+        $path = Config::read_string('vacation_config');
+        // Parser warnings can include credentials.
+        $ini = $path === '' ? false : @parse_ini_file($path, true, INI_SCANNER_RAW);
+        if ($ini === false) {
+            throw new RuntimeException('Cannot read or parse vacation.ini');
+        }
 
-        return $intervals;
+        return self::replyIntervals($ini['reply_intervals'] ?? null);
+    }
+
+    /** @return array<int, string> */
+    public static function replyIntervals(mixed $section): array
+    {
+        if ($section === null) {
+            throw new InvalidArgumentException('Missing [reply_intervals] in vacation.ini. Run --fix.');
+        }
+        if (! is_array($section) || $section === []) {
+            throw new InvalidArgumentException('Vacation reply_intervals must contain at least one choice');
+        }
+        $choices = [];
+        foreach ($section as $name => $seconds) {
+            if (! isset(self::CHOICES[$name]) || ! is_scalar($seconds)) {
+                throw new InvalidArgumentException('Invalid Vacation reply_intervals entry');
+            }
+            [$interval, $label] = self::CHOICES[$name];
+            if ((string) $seconds !== (string) $interval) {
+                throw new InvalidArgumentException('Vacation reply_intervals must use the documented numeric equivalents');
+            }
+            $choices[$interval] = $label;
+        }
+
+        return $choices;
     }
 
     public function defaultEnd(): DateTimeImmutable
