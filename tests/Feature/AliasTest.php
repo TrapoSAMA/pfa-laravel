@@ -113,6 +113,22 @@ final class AliasTest extends TestCase
         self::assertTrue($global->remove('postmaster@allowed.test')['saved']);
     }
 
+    public function test_alias_warning_follows_domain_alias_support(): void
+    {
+        global $CONF;
+        db_insert('alias', ['address' => 'news@allowed.test', 'domain' => 'allowed.test', 'goto' => self::OWNER, 'active' => true], throw_exceptions: true);
+        $this->withPortalSession(['pfa.admin.username' => 'scoped-admin', 'pfa.virtual.domain' => 'allowed.test', 'pfa.language' => 'es']);
+        $url = '/edit.php?table=alias&edit=news%40allowed.test';
+        $warning = 'Si desactivas este reenvío, también dejará de funcionar para las direcciones de dominios alias que lo utilicen.';
+        foreach ([false, true] as $modern) {
+            $CONF['modern_ui'] = $modern;
+            $CONF['alias_domain'] = 'YES';
+            $response = $this->get($url)->assertOk()->assertSee($warning)->assertSee('aria-describedby="field-active-help"', false);
+            $CONF['alias_domain'] = 'NO';
+            $this->get($url)->assertOk()->assertDontSee($warning)->assertDontSee('field-active-help');
+        }
+    }
+
     public function test_explicit_alias_reads_share_scope_and_filtered_exports(): void
     {
         foreach ([['news@allowed.test', 'allowed.test', true], ['old@allowed.test', 'allowed.test', false],

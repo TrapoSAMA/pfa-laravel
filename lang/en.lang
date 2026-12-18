@@ -184,6 +184,7 @@ $PALANG['protected_alias_cant_be_deleted'] = 'The alias %s is protected and can 
 $PALANG['alias_points_to_itself'] = 'Forward may not point to itself';
 
 $PALANG['pEdit_alias_welcome'] = 'Edit forwarding settings';
+$PALANG['pEdit_alias_active_warning'] = 'If an alias domain uses this forward, disabling it also stops forwarding for that address.';
 $PALANG['pEdit_alias_help'] = 'Accepts multiple targets, one entry per line.';
 $PALANG['alias'] = 'Forward';
 $PALANG['to'] = 'To';

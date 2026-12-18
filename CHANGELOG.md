@@ -4,7 +4,15 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ## Unreleased
 
+### Added
+
+- Warn administrators that disabling a forward also affects alias-domain addresses that use it when alias domains are enabled. The warning is available in all 36 languages, with 34 translations marked for review.
+
 ### Changed
+
+- Localize 59 previously missing or English-only interface strings in 34 additional languages and document the translation review convention in AGENTS.md.
+
+- Document in AGENTS.md when to reuse, extend or create a handler or service for an operation.
 
 - Clarify PHP and cron account permissions for Vacation and Fetchmail in INSTALL.md and DOCUMENTS/FETCHMAIL.md.
 

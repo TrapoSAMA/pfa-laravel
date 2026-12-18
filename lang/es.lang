@@ -173,6 +173,7 @@ $PALANG['protected_alias_cant_be_deleted'] = 'Este alias %s esta protegido y sol
 $PALANG['alias_points_to_itself'] = 'Un alias no puede apuntar a si mismo';
 
 $PALANG['pEdit_alias_welcome'] = 'Editar configuración de reenvío';
+$PALANG['pEdit_alias_active_warning'] = 'Si desactivas este reenvío, también dejará de funcionar para las direcciones de dominios alias que lo utilicen.';
 $PALANG['pEdit_alias_help'] = 'Admite múltiples destinos, uno por línea.';
 $PALANG['alias'] = 'Alias';
 $PALANG['to'] = 'Destino';

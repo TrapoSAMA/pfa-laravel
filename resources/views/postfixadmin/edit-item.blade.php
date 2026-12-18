@@ -85,6 +85,7 @@
                         @elseif ($field['type'] === 'bool')
                             <input type="hidden" name="value[{{ $key }}]" value="0">
                             <input type="checkbox" id="field-{{ $key }}" name="value[{{ $key }}]" value="1" class="form-check-input"
+                                   @if (! empty($field['warning'])) aria-describedby="field-{{ $key }}-help" @endif
                                    @checked(in_array($value, [1, '1', true, 't'], true))>
                         @elseif ($key === 'alias_domain' && ($allowNewDomainAliasSource ?? false))
                             <input type="checkbox" id="create-domain-alias-source" name="create_domain_alias_source"
@@ -144,7 +145,7 @@
                         @if ($group === 'connection' && $key === 'src_port')
                             <div class="form-text" id="fetchmail-port-help">{!! nl2br(e(html_entity_decode($field['desc'])), false) !!}<span data-fetchmail-default-port></span></div>
                         @elseif ($field['desc'] !== '' && (! $fetchmailForm || $key !== 'src_folder' || $field['desc'] !== ($labels['pFetchmail_desc_src_folder'] ?? '')))
-                            <div class="form-text">{!! nl2br(e(html_entity_decode($field['desc'])), false) !!}</div>
+                            <div id="field-{{ $key }}-help" @class(['form-text', 'alert alert-warning py-2 mt-2 mb-0' => ! empty($field['warning'])])>{!! nl2br(e(html_entity_decode($field['desc'])), false) !!}</div>
                         @endif
                     </div>
                 </div>

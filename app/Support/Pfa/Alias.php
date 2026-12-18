@@ -90,6 +90,11 @@ final class Alias extends AccountRecord
             '_can_delete' => AccountField::define(0, 0, 1, 'vnum', '', '', 0, [], 0, 0, ($this->administratorPortal ? '1' : '0').' as _can_delete'), // read_from_db_postprocess() updates the value
         ];
 
+        if ($this->administratorPortal && Config::bool('alias_domain')) {
+            $fields['active']['desc'] = Config::lang('pEdit_alias_active_warning');
+            $fields['active']['warning'] = true;
+        }
+
         if (! $this->administratorPortal) {
             $fields['address']['editable'] = 0;
             $fields['address']['display_in_form'] = 1;
