@@ -49,50 +49,125 @@ final class VacationTransportMap
             throw new RuntimeException('Invalid vacation domain or alias table');
         }
         $maps = $this->transportMaps ?? $this->run(['postconf', '-xh', 'transport_maps']);
-        if (! preg_match('~^(?:proxy:)?((mysql|hash|lmdb|cdb|btree|texthash):(/[^\s,{}]+))$~D', $maps, $parts)) {
-            throw new RuntimeException('Expected one local MySQL or indexed transport map. Check transport_maps manually.');
+        $sqlMaps = [];
+        $files = [];
+        foreach (preg_split('/[\s,]+/', $maps, -1, PREG_SPLIT_NO_EMPTY) as $item) {
+            if (! preg_match('~^(?:proxy:)?((mysql|hash|lmdb|cdb|btree|texthash):(/[^\s,{}]+))$~D', $item, $parts)) {
+                throw new RuntimeException('Unsupported transport_maps entry. Review Postfix routing manually.');
+            }
+            [, $key, $driver, $source] = $parts;
+            if ($driver === 'mysql') {
+                $sqlMaps[$key] = $source;
+            } else {
+                $files[$key] = [$driver, $source];
+            }
         }
-        [, $map, $type, $path] = $parts;
+        if (count($sqlMaps) !== 1) {
+            throw new RuntimeException('Configure one mysql: or proxy:mysql: transport map for alias_domain in transport_maps. Static routes cannot replace MySQL.');
+        }
+        $map = array_key_first($sqlMaps);
+        $path = $sqlMaps[$map];
         $lookup = fn () => $this->run(['postmap', '-q', $domain, $map]);
-        $changes = [];
-        if ($type === 'mysql') {
-            $db = $connect();
-            $select = $db->prepare("SELECT target_domain, active, modified FROM $table WHERE alias_domain = ?");
-            $select->execute([$domain]);
-            $row = $select->fetch(PDO::FETCH_ASSOC);
-            $select->closeCursor();
-            if ($row && $row['target_domain'] !== 'vacation') {
-                throw new RuntimeException("$domain already has a different alias target. Resolve the conflict manually.");
+        // An installation may have already removed the old map from main.cf.
+        $default = rtrim($this->run(['postconf', '-xh', 'config_directory']), '/').'/transport';
+        $unlisted = null;
+        if (! in_array($default, array_column($files, 1), true) && is_file($default) && ! is_link($default)) {
+            $contents = @file_get_contents($default);
+            if ($contents === false) {
+                throw new RuntimeException("Cannot inspect $default");
             }
-            if (! $row || ! $row['active']) {
-                if (! $fix) {
-                    throw new RuntimeException("$table mapping missing or inactive for $domain. Run --fix.");
+            if (preg_match('/^'.preg_quote($domain, '/').'[ \t]+vacation:[ \t]*\r?$/mi', $contents)) {
+                $indexes = array_filter(['hash' => '.db', 'lmdb' => '.lmdb', 'cdb' => '.cdb'], fn ($suffix) => is_file($default.$suffix));
+                if (count($indexes) > 1) {
+                    throw new RuntimeException("Multiple indexes for $default. Review manually.");
                 }
-                // postmap opens a separate connection and must see the committed row.
-                $stamp = $db->query('SELECT CURRENT_TIMESTAMP')->fetchColumn();
-                $sql = $row
-                    ? "UPDATE $table SET active=1, modified=? WHERE alias_domain=? AND target_domain='vacation' AND active=0"
-                    : "INSERT INTO $table (alias_domain,target_domain,active,created,modified) VALUES (?,'vacation',1,CURRENT_TIMESTAMP,?)";
-                $write = $db->prepare($sql);
-                $write->execute($row ? [$stamp, $domain] : [$domain, $stamp]);
-                if ($write->rowCount() !== 1) {
-                    throw new RuntimeException('Alias changed concurrently. Run --check again.');
-                }
-                $changes[] = $table.($row ? ' reactivated' : ' created');
+                $driver = array_key_first($indexes) ?? 'texthash';
+                $unlisted = $driver.':'.$default;
+                $files[$unlisted] = [$driver, $default];
             }
+        }
+        $legacy = null;
+        foreach ($files as $key => [$driver, $source]) {
+            $route = $this->run(['postmap', '-q', $domain, $key]);
+            if ($route === null && $key === $unlisted) {
+                throw new RuntimeException("Stale index for $source. Rebuild it before migrating.");
+            }
+            if ($route === null) {
+                continue;
+            }
+            if ($route !== 'vacation:' || $legacy !== null || $source === $path) {
+                throw new RuntimeException("Conflicting transport for $domain in $key. Review manually.");
+            }
+            $legacy = [$key, $driver, $source];
         }
 
+        $changes = [];
+        $db = $connect();
+        $select = $db->prepare("SELECT target_domain, active, modified FROM $table WHERE alias_domain = ?");
+        $select->execute([$domain]);
+        $row = $select->fetch(PDO::FETCH_ASSOC);
+        $select->closeCursor();
+        if ($row && $row['target_domain'] !== 'vacation') {
+            throw new RuntimeException("$domain already has a different alias target. Resolve the conflict manually.");
+        }
+        if (! $row || ! $row['active']) {
+            if (! $fix) {
+                throw new RuntimeException("$table mapping missing or inactive for $domain. Run --fix.");
+            }
+            // postmap opens a separate connection and must see the committed row.
+            $stamp = $db->query('SELECT CURRENT_TIMESTAMP')->fetchColumn();
+            $sql = $row
+                ? "UPDATE $table SET active=1, modified=? WHERE alias_domain=? AND target_domain='vacation' AND active=0"
+                : "INSERT INTO $table (alias_domain,target_domain,active,created,modified) VALUES (?,'vacation',1,CURRENT_TIMESTAMP,?)";
+            $write = $db->prepare($sql);
+            $write->execute($row ? [$stamp, $domain] : [$domain, $stamp]);
+            if ($write->rowCount() !== 1) {
+                throw new RuntimeException('Alias changed concurrently. Run --check again.');
+            }
+            $changes[] = $table.($row ? ' reactivated' : ' created');
+        }
+
+        $changedRow = $changes !== [];
         try {
-            $missingIndex = $type === 'hash' && is_file($path) && ! file_exists($path.'.db');
-            $current = $missingIndex ? null : $lookup();
-            if ($current !== 'vacation:') {
+            $finish = function () use ($legacy, $domain, $fix, $lookup, &$changes): void {
+                if ($legacy === null) {
+                    return;
+                }
+                [$key, $driver, $source] = $legacy;
+                if (! $fix) {
+                    throw new RuntimeException("MySQL verified but $key still contains $domain. Run --fix to migrate.");
+                }
+                $this->edit($source, $driver, $key, function (string $original) use ($domain, $source): string {
+                    $pattern = '/^'.preg_quote($domain, '/').'(?:[ \t]+(.*))?$/mi';
+                    if (preg_match_all($pattern, $original, $matches) !== 1 || trim($matches[1][0]) !== 'vacation:') {
+                        throw new RuntimeException("Expected one matching vacation: entry in $source. Check its index.");
+                    }
+
+                    return preg_replace('/^'.preg_quote($domain, '/').'[ \t]+vacation:[ \t]*\r?(?:\n|$)/mi', '', $original);
+                }, function () use ($domain, $key, $lookup): void {
+                    if ($this->run(['postmap', '-q', $domain, $key]) !== null || $lookup() !== 'vacation:') {
+                        throw new RuntimeException("Migration verification failed for $domain");
+                    }
+                });
+                $changes[] = "$source: removed legacy entry for $domain";
+            };
+            if ($lookup() === 'vacation:') {
+                $finish();
+            } else {
                 if (! $fix) {
                     throw new RuntimeException("$map does not return vacation: for $domain. Run --fix.");
                 }
-                $changes[] = $this->repair($path, $type, $map, $domain, $table, $current, $lookup);
+                $this->edit($path, 'mysql', $map, fn (string $text) => $this->correctQuery($text, $table),
+                    function () use ($lookup, $domain, $finish): void {
+                        if ($lookup() !== 'vacation:') {
+                            throw new RuntimeException("MySQL lookup failed for $domain");
+                        }
+                        $finish();
+                    });
+                $changes[] = "$path: previous query commented and new query enabled";
             }
         } catch (Throwable $error) {
-            if ($changes === []) {
+            if (! $changedRow) {
                 throw $error;
             }
             $guard = "WHERE alias_domain=? AND target_domain='vacation' AND active=1 AND modified=?";
@@ -110,7 +185,7 @@ final class VacationTransportMap
         return implode('. ', [...$changes, "$map $domain => vacation:"]);
     }
 
-    private function repair(string $path, string $type, string $map, string $domain, string $table, ?string $current, Closure $lookup): string
+    private function edit(string $path, string $type, string $map, Closure $transform, Closure $verify): void
     {
         if (! is_file($path) || is_link($path) || ! ($file = @fopen($path, 'r+'))) {
             throw new RuntimeException("Expected a writable regular map file at $path");
@@ -119,21 +194,7 @@ final class VacationTransportMap
             if (! flock($file, LOCK_EX) || ($original = stream_get_contents($file)) === false) {
                 throw new RuntimeException("Cannot lock or read $path");
             }
-            if ($type === 'mysql') {
-                $updated = $this->correctQuery($original, $table);
-                $action = 'previous query commented and new query enabled';
-            } else {
-                $entries = preg_match_all('/^'.preg_quote($domain, '/').'(?:[ \t]+(.*))?$/mi', $original, $matches);
-                if ($current !== null || $entries > 1 || ($entries === 1 && trim($matches[1][0]) !== 'vacation:')) {
-                    throw new RuntimeException("Conflicting or stale entry in $path. Check the map and its index.");
-                }
-                $updated = $original.($original !== '' && ! str_ends_with($original, "\n") ? "\n" : '')."$domain vacation:\n";
-                $action = 'added vacation entry';
-                if ($entries === 1) {
-                    $updated = $original;
-                    $action = 'rebuilt vacation index';
-                }
-            }
+            $updated = $transform($original);
             $save = function (string $contents) use ($file, $map, $type): void {
                 if (! rewind($file) || fwrite($file, $contents) !== strlen($contents) || ! ftruncate($file, strlen($contents)) || ! fflush($file)) {
                     throw new RuntimeException("Cannot write $map");
@@ -144,9 +205,7 @@ final class VacationTransportMap
             };
             try {
                 $save($updated);
-                if ($lookup() !== 'vacation:') {
-                    throw new RuntimeException("Lookup failed for $domain");
-                }
+                $verify();
             } catch (Throwable $error) {
                 try {
                     $save($original);
@@ -156,7 +215,6 @@ final class VacationTransportMap
                 throw new RuntimeException($error->getMessage().". Restored $path", 0, $error);
             }
 
-            return "$path: $action";
         } finally {
             fclose($file);
         }

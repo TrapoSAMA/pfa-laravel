@@ -8,7 +8,7 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ### Added
 
-- Vacation CLI checks local Postfix transport routing. Use `--fix` to repair a static map or a MySQL alias_domain relay map, keeping the previous SQL commented in place. Delivery is unchanged.
+- Vacation CLI requires a MySQL alias_domain route. `--check` diagnoses routing without changes. `--fix` creates or reactivates the alias, comments the previous relay query when replacing it, and removes the matching legacy Vacation entry only after verifying MySQL. It rebuilds the index and preserves unrelated routes. Delivery is unchanged.
 - Warn administrators that disabling a forward also affects alias-domain addresses that use it when alias domains are enabled. The warning is available in all 36 languages, with 34 translations marked for review.
 
 ### Fixed

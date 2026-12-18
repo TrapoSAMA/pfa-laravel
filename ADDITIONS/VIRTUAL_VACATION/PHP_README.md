@@ -380,20 +380,27 @@ php /path/to/pfa-laravel/ADDITIONS/VIRTUAL_VACATION/vacation.php --check \
 ```
 
 The read-only --check uses postconf -xh transport_maps and postmap -q on the local
-Postfix host. It expects a single map and a result of vacation: for the configured
+Postfix host. It requires one mysql: or proxy:mysql: map returning vacation: for the configured
 vacation_domain. An unavailable local map or a conflicting vacation.ini domain
 fails this check. Message delivery never repairs maps.
 
 To apply repairs, run from ADDITIONS/VIRTUAL_VACATION with permission to edit
-the map and, for MySQL, write the PFA alias_domain table. Use trusted configuration
+the maps and write the PFA alias_domain table. Use trusted configuration
 files and ensure the map and PFA use the same database.
 
     php vacation.php --fix --config /etc/mail/postfixadmin/vacation.ini
 
-For hash, btree, cdb, lmdb or texthash, the source file must exist. Missing
-entries are appended and indexed maps are rebuilt. For mysql (including
-proxy:mysql), the tool creates or reactivates the vacation alias and preserves
-other targets. It keeps working queries. It can replace the following relay
+Activate the MySQL map in transport_maps first. A static map alone fails both
+commands. Neither command changes main.cf. The tool creates or reactivates the
+vacation alias in alias_domain and preserves other targets. If a hash, btree,
+cdb, lmdb or texthash map also routes this domain to vacation:, --check reports
+a pending migration. The CLI also checks the transport file in the Postfix
+configuration directory even if it is no longer listed in transport_maps.
+After verifying MySQL, --fix removes only that exact entry,
+rebuilds the index when applicable and checks both maps again. Conflicting
+targets or multiple matching static maps require manual review.
+
+It keeps working queries. It can replace the following relay
 query, commenting it in place without creating a backup file:
 
     query = SELECT CONCAT('relay:[',target_domain,']') FROM alias_domain WHERE alias_domain='%s' AND active='1'

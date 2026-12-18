@@ -8,6 +8,7 @@ use App\Support\Pfa\VacationTransportMap;
 use PDO;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
+use Symfony\Component\Process\Process;
 
 final class VacationTransportMapTest extends TestCase
 {
@@ -36,11 +37,26 @@ final class VacationTransportMapTest extends TestCase
         }
     }
 
-    private function sql(bool $fix, bool $fail = false): string
+    private function sql(bool $fix, bool $fail = false, ?string $legacy = null, bool $failMigration = false, ?string $directory = null): string
     {
-        $map = new VacationTransportMap(function ($command) use ($fail) {
+        $map = new VacationTransportMap(function ($command) use ($fail, $legacy, $failMigration, $directory) {
             if ($command[0] === 'postconf') {
-                return 'proxy:mysql:'.$this->path;
+                if (end($command) === 'config_directory') {
+                    return $directory ?? $this->path.'.unused';
+                }
+
+                return ($legacy ? 'hash:'.$legacy.', ' : '').'proxy:mysql:'.$this->path;
+            }
+            if (($legacy && end($command) === 'hash:'.$legacy) || ($directory && end($command) === 'texthash:'.$directory.'/transport')) {
+                $command[0] = '/usr/sbin/postmap';
+                $process = new Process($command);
+                $status = $process->run();
+                if ($status === 1 && $command[1] === '-q') {
+                    return $failMigration ? 'vacation:' : null;
+                }
+                self::assertSame(0, $status, $process->getErrorOutput());
+
+                return trim($process->getOutput());
             }
             self::assertSame(['postmap', '-q', self::DOMAIN, 'mysql:'.$this->path], $command);
             preg_match('/^query = (.*)$/m', file_get_contents($this->path), $match);
@@ -107,16 +123,80 @@ final class VacationTransportMapTest extends TestCase
         $this->sql(true);
     }
 
-    public function test_static_map_using_local_postmap(): void
+    public function test_static_only_is_never_accepted_or_modified(): void
+    {
+        $original = "autoreply.edos.cl vacation:\n";
+        file_put_contents($this->path, $original);
+        $map = new VacationTransportMap(transportMaps: 'hash:'.$this->path);
+        foreach ([false, true] as $fix) {
+            try {
+                $map->check(self::DOMAIN, $fix, fn () => self::fail(), 'alias_domain');
+                self::fail('Static-only routing accepted');
+            } catch (RuntimeException $error) {
+                self::assertStringContainsString('mysql:', $error->getMessage());
+            }
+            self::assertSame($original, file_get_contents($this->path));
+        }
+    }
+
+    public function test_mysql_migration_with_local_hash_and_rollback(): void
     {
         if (! is_executable('/usr/sbin/postmap')) {
             self::markTestSkipped('Local Postfix required');
         }
-        file_put_contents($this->path, 'example.org relay:[other]');
-        $map = new VacationTransportMap(transportMaps: 'hash:'.$this->path);
-        foreach ([true, false, true] as $fix) {
-            self::assertStringContainsString('vacation:', $map->check(self::DOMAIN, $fix, fn () => self::fail(), 'alias_domain'));
+        $legacy = tempnam(sys_get_temp_dir(), 'vacation-hash-');
+        $original = "example.org relay:[other]\nautoreply.edos.cl vacation:\n";
+        $sql = file_get_contents($this->path);
+        try {
+            file_put_contents($legacy, $original);
+            (new Process(['/usr/sbin/postmap', 'hash:'.$legacy]))->mustRun();
+            try {
+                $this->sql(true, legacy: $legacy, failMigration: true);
+                self::fail('Stale index accepted');
+            } catch (RuntimeException $error) {
+                self::assertStringContainsString('Migration verification failed', $error->getMessage());
+            }
+            self::assertSame($original, file_get_contents($legacy));
+            self::assertSame($sql, file_get_contents($this->path));
+            self::assertSame(0, $this->db->query('SELECT COUNT(*) FROM p_alias_domain')->fetchColumn());
+            $this->sql(true);
+            try {
+                $this->sql(false, legacy: $legacy);
+                self::fail('Legacy route accepted');
+            } catch (RuntimeException $error) {
+                self::assertStringContainsString('still contains', $error->getMessage());
+            }
+            self::assertSame($original, file_get_contents($legacy));
+            self::assertStringContainsString('removed legacy', $this->sql(true, legacy: $legacy));
+            self::assertStringContainsString('vacation:', $this->sql(false, legacy: $legacy));
+            $this->sql(true, legacy: $legacy);
+            self::assertSame("example.org relay:[other]\n", file_get_contents($legacy));
+            self::assertSame('relay:[other]', trim((new Process(['/usr/sbin/postmap', '-q', 'example.org', 'hash:'.$legacy]))->mustRun()->getOutput()));
+        } finally {
+            unlink($legacy);
+            if (is_file($legacy.'.db')) {
+                unlink($legacy.'.db');
+            }
         }
-        self::assertSame("example.org relay:[other]\nautoreply.edos.cl vacation:\n", file_get_contents($this->path));
+    }
+
+    public function test_migrates_unlisted_transport_file_to_mysql(): void
+    {
+        if (! is_executable('/usr/sbin/postmap')) {
+            self::markTestSkipped('Local Postfix required');
+        }
+        $directory = $this->path.'.postfix';
+        mkdir($directory, 0700);
+        $file = $directory.'/transport';
+        try {
+            file_put_contents($file, "# keep\n".self::DOMAIN." vacation:\nexample.org smtp:\n");
+            self::assertStringContainsString('removed legacy', $this->sql(true, directory: $directory));
+            self::assertSame("# keep\nexample.org smtp:\n", file_get_contents($file));
+            self::assertSame('vacation', $this->db->query('SELECT target_domain FROM p_alias_domain')->fetchColumn());
+            self::assertStringContainsString('vacation:', $this->sql(false, directory: $directory));
+        } finally {
+            unlink($file);
+            rmdir($directory);
+        }
     }
 }
