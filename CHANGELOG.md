@@ -4,12 +4,15 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ## Unreleased
 
+## 4.1.0-rc.5 (2026-12-18)
+
 ### Added
 
 - Warn administrators that disabling a forward also affects alias-domain addresses that use it when alias domains are enabled. The warning is available in all 36 languages, with 34 translations marked for review.
 
 ### Changed
 
+- Set the application version and installation guide to 4.1.0-rc.5. The database schema remains at revision 1860.
 - Show active and MFA status with distinct, accessible icons in list views. Refresh the documentation screenshots and remove the release number from the gallery introduction.
 
 - Align the key order in all language catalogs with lang/en.lang and document this convention in AGENTS.md.
