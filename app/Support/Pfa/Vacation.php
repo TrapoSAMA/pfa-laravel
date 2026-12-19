@@ -9,18 +9,15 @@ use DateTimeImmutable;
 use DateTimeInterface;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\QueryException;
-use InvalidArgumentException;
-use RuntimeException;
 
 /** Callers supply an authenticated actor, or use expire() from the local maintenance command. */
 final readonly class Vacation
 {
-    private const CHOICES = [
-        'once' => [0, 'reply_once'],
-        'every' => [1, 'reply_every_mail'],
-        'day' => [86400, 'reply_once_per_day'],
-        'week' => [604800, 'reply_once_per_week'],
-    ];
+    private const PRESETS = [0 => 'reply_once', 86400 => 'reply_once_per_day', 604800 => 'reply_once_per_week'];
+
+    private const UNITS = ['hours' => 3600, 'days' => 86400];
+
+    private const MAX_INTERVAL = 2147483647;
 
     public function __construct(private PostfixAdminDatabase $database) {}
 
@@ -76,41 +73,39 @@ final readonly class Vacation
         return is_string($goto) && in_array(self::aliasTarget($mailbox), explode(',', $goto), true);
     }
 
-    /** @return array<int, string> */
-    public function intervals(): array
+    /** @return array{selection: string, amount: string, unit: string, options: array<int|string,string>} */
+    public function intervalForm(int $seconds): array
     {
-        $path = Config::read_string('vacation_config');
-        // Parser warnings can include credentials.
-        $ini = $path === '' ? false : @parse_ini_file($path, true, INI_SCANNER_RAW);
-        if ($ini === false) {
-            throw new RuntimeException('Cannot read or parse vacation.ini');
+        $options = array_map(static fn (string $key): string => Config::lang($key), self::PRESETS);
+        $selection = (string) $seconds;
+        $amount = '1';
+        $unit = 'hours';
+        if (! isset($options[$seconds])) {
+            // Preserve intervals written by older clients, even fractions of an hour.
+            if ($seconds % self::UNITS['hours'] !== 0) {
+                $options[$seconds] = $seconds === 1 ? Config::lang('reply_every_mail') : Config::lang('pVacation_reply_delay_time_text').' ('.$seconds.')';
+            } else {
+                $selection = 'custom';
+                $unit = $seconds % self::UNITS['days'] === 0 ? 'days' : 'hours';
+                $amount = (string) intdiv($seconds, self::UNITS[$unit]);
+            }
         }
+        $options['custom'] = Config::lang('reply_custom');
 
-        return self::replyIntervals($ini['reply_intervals'] ?? null);
+        return compact('selection', 'amount', 'unit', 'options');
     }
 
-    /** @return array<int, string> */
-    public static function replyIntervals(mixed $section): array
+    public function intervalSeconds(string $selection, string $amount, string $unit, int $current): ?int
     {
-        if ($section === null) {
-            throw new InvalidArgumentException('Missing [reply_intervals] in vacation.ini. Run --fix.');
+        if ($selection !== 'custom') {
+            return isset(self::PRESETS[$selection]) || $selection === (string) $current ? (int) $selection : null;
         }
-        if (! is_array($section) || $section === []) {
-            throw new InvalidArgumentException('Vacation reply_intervals must contain at least one choice');
-        }
-        $choices = [];
-        foreach ($section as $name => $seconds) {
-            if (! isset(self::CHOICES[$name]) || ! is_scalar($seconds)) {
-                throw new InvalidArgumentException('Invalid Vacation reply_intervals entry');
-            }
-            [$interval, $label] = self::CHOICES[$name];
-            if ((string) $seconds !== (string) $interval) {
-                throw new InvalidArgumentException('Vacation reply_intervals must use the documented numeric equivalents');
-            }
-            $choices[$interval] = $label;
+        $scale = self::UNITS[$unit] ?? null;
+        if ($scale === null || ! preg_match('/^[1-9][0-9]*$/D', $amount) || (int) $amount > intdiv(self::MAX_INTERVAL, $scale)) {
+            return null;
         }
 
-        return $choices;
+        return (int) $amount * $scale;
     }
 
     public function defaultEnd(): DateTimeImmutable
@@ -139,7 +134,7 @@ final readonly class Vacation
         DateTimeInterface $until,
         ?DateTimeInterface $now = null,
     ): bool {
-        if ($interval < 0 || $this->dateError($from, $until, $now ?? new DateTimeImmutable) !== null) {
+        if ($interval < 0 || $interval > self::MAX_INTERVAL || $this->dateError($from, $until, $now ?? new DateTimeImmutable) !== null) {
             return false;
         }
 

@@ -79,12 +79,11 @@ final class VacationTransportTest extends TestCase
             $files->makeDirectory($dir.'/pfa-config', 0700, true);
             $files->copyDirectory($source.'/app/Support/Pfa/Vacation', $dir.'/app/Support/Pfa/Vacation');
             copy($source.'/scripts/vacation.php', $dir.'/vacation.php');
-            copy($source.'/app/Support/Pfa/Vacation.php', $dir.'/app/Support/Pfa/Vacation.php');
             $db = $this->database($dir.'/test.db');
             $config = self::CONFIG + ['vacation_config' => $dir.'/vacation.ini', 'database_type' => 'sqlite', 'database_name' => $dir.'/test.db'];
             file_put_contents($dir.'/pfa-config/config.inc.php', '<?php $CONF = '.var_export($config, true).';');
             touch($dir.'/pfa-config/config.local.php');
-            file_put_contents($dir.'/vacation.ini', "[postfixadmin]\nroot = \"$dir\"\n[reply_intervals]\nonce = 0\n");
+            file_put_contents($dir.'/vacation.ini', "[postfixadmin]\nroot = \"$dir\"\n");
             $this->writeIsolatedLauncher($dir);
             foreach ([$dir.'/vacation.php', $source.'/scripts/vacation.php', $dir.'/isolated.php'] as $script) {
                 $options = $script === $dir.'/isolated.php' ? [] : ['--config', $dir.'/vacation.ini'];

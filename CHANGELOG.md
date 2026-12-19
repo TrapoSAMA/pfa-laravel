@@ -4,6 +4,8 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ## Unreleased
 
+## 4.1.0-rc.6 (2026-12-19)
+
 ### Added
 
 - Offer an interactive migration of legacy Vacation pipes to scripts/vacation.php. Preserve external PHP copies as .pre-pfa and link their old paths. Leave Perl files untouched. Declined or unattended legacy migrations perform read-only checks.
@@ -18,8 +20,9 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 - Document Vacation setup, migration and rollback for both launch paths. Defer the recipient limit check until the pipe can be verified so an unrecognized transport does not produce a misleading default limit.
 
-- Require vacation.ini for Vacation delivery, inspection and the web selector. Generate [reply_intervals] with inline descriptions in --init-config. Report missing choices in --check and append a missing section with --fix. Move validation into Vacation, remove VacationReplyIntervals.php and migrate any vacation_choice_of_reply overrides to the INI manually. Grant the web and pipe accounts read access. Update setup and upgrade examples.
-
+- Configure Vacation per mailbox in both web portals. Keep the three presets and allow custom hours or days. Preserve existing intervals in `vacation.interval_time` without a schema change (1860). Add the form styles and localized fields in all 36 catalogs, with 34 translations marked for review.
+- Require `vacation.ini` for transport and inspection. Retire `vacation_choice_of_reply` and `VacationReplyIntervals.php`. Ignore legacy `[reply_intervals]` sections during setup, checks and repairs. The web form and expiration job no longer need INI access. Set `POSTFIXADMIN_ROOT` for external expiration launchers.
+- Update version, installation instructions, Vacation examples and tests for 4.1.0-rc.6.
 
 - Move Vacation message inspection, database lookups, notification handling, reply composition and delivery coordination into app/Support/Pfa/Vacation/. Update the application before replacing an external copy of vacation.php. Add tests for both launch paths, rejected messages, retries and duplicate suppression.
 

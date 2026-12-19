@@ -344,7 +344,7 @@ Install PFA Laravel in a separate directory and point it at a backup or clone
 first. Copy the applicable database, table-prefix and hook settings to
 `pfa-config/config.local.php`.
 
-PFA Laravel 4.1.0-rc.5 and the current branch target schema revision **1860**.
+PFA Laravel 4.1.0-rc.6 and the current branch target schema revision **1860**.
 Open `/setup.php` to read the installed revision. The upgrade starts only when
 you submit **Update schema** with the setup password or run the CLI worker.
 
@@ -386,21 +386,14 @@ or `www-data` (UID 33) on Debian and Ubuntu. Check the PHP-FPM pool's
 
 | File | Who needs access |
 | --- | --- |
-| `/etc/postfixadmin/vacation.ini` | The PHP web process reads reply intervals from `$CONF['vacation_config']`. The Vacation transport also needs access to its own configured INI. |
+| `/etc/postfixadmin/vacation.ini` | The Postfix Vacation pipe account and CLI administrators. The web form and `--expire` do not need access. |
 | `/etc/postfixadmin/fetchmail.ini` | The account running [Fetchmail](DOCUMENTS/FETCHMAIL.md#runtime-directory) reads this file. The web form does not require it. |
 
-If you use Vacation, run these commands as root with the actual PHP account and
-configured path. The example uses `apache`. Substitute `www-data` for a
-standard Debian or Ubuntu pool.
+For Vacation, check the actual pipe account specified in `master.cf`.
+For example, run `runuser -u vacation -- test -r /etc/postfixadmin/vacation.ini` as root.
+Review existing ACLs after upgrading. Remove grants used only by the old web selector
+once you confirm the same account does not run the pipe.
 
-```sh
-web_user=apache
-ini=/etc/postfixadmin/vacation.ini
-runuser -u "$web_user" -- test -r "$ini" || setfacl -m "u:$web_user:r--" "$ini"
-runuser -u "$web_user" -- test -r "$ini" && echo OK
-```
-
-An ACL grants access to the entire file, including any credentials.
 For Fetchmail, check the cron account independently. If root runs the job
 and already has access, no extra web account ACL is necessary. With OAuth,
 the web process and runner also need access to the shared tokens and key.
@@ -411,8 +404,9 @@ Follow the [complete Vacation setup and migration example](DOCUMENTS/VACATION-EX
 
 Run `php scripts/vacation.php --check-dependencies` from the project directory.
 Keep the existing INI or create it with `php scripts/vacation.php --init-config`.
-Run `php scripts/vacation.php --check`. If `[reply_intervals]` is missing,
-`--fix` appends the default choices and reports the change. The routing check
+Run `php scripts/vacation.php --check`. Each mailbox selects its own reply interval in PFA.
+Old `[reply_intervals]` sections are ignored. For a copied expiration launcher,
+set `POSTFIXADMIN_ROOT` in cron before upgrading. The routing check
 requires a MySQL transport map and the Postfix MySQL driver. See the
 [Vacation upgrade instructions](DOCUMENTS/VACATION.md#14-upgrade-an-existing-installation)
 before using `--fix` or switching the pipe to the project launcher.

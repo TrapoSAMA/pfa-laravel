@@ -1,6 +1,10 @@
 {{-- Derived from Postfix Admin templates/vacation.tpl, GPL-2.0-or-later. --}}
 @extends('postfixadmin.layout')
 
+@push('styles')
+    <link rel="stylesheet" href="{{ asset('css/vacation.css') }}">
+@endpush
+
 @section('content')
     <div class="card">
         <h1 class="card-header h4 mb-0">{{ $labels['pUsersVacation_welcome'] }}</h1>
@@ -24,10 +28,20 @@
                 <div class="mb-3">
                     <label for="fInterval_Time">{{ $labels['pVacation_reply_type'] }}</label>
                     <select id="fInterval_Time" name="fInterval_Time" class="form-select">
-                        @foreach ($options as $value => $label)
-                            <option value="{{ $value }}" @selected($interval === (int) $value)>{{ $label }}</option>
+                        @foreach ($form['options'] as $value => $label)
+                            <option value="{{ $value }}" @selected($form['selection'] === (string) $value)>{{ $label }}</option>
                         @endforeach
                     </select>
+                    <div class="vacation-custom mt-2">
+                        <label for="fIntervalAmount">{{ $labels['pVacation_reply_delay_time'] }}</label>
+                        <div class="input-group">
+                            <input class="form-control" type="text" inputmode="numeric" id="fIntervalAmount" name="fIntervalAmount" value="{{ $form['amount'] }}">
+                            <select class="form-select" name="fIntervalUnit" aria-label="{{ $labels['pVacation_reply_delay_time'] }}">
+                                <option value="hours" @selected($form['unit'] === 'hours')>{{ $labels['reply_hours'] }}</option>
+                                <option value="days" @selected($form['unit'] === 'days')>{{ $labels['reply_days'] }}</option>
+                            </select>
+                        </div>
+                    </div>
                 </div>
                 <div class="mb-3">
                     <label for="fSubject">{{ $labels['subject'] }}</label>

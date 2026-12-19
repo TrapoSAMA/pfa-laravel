@@ -121,8 +121,13 @@ Additional authors:
             Led the first major redesign of Virtual Vacation after the
             migration from Perl to PHP. Moved message processing into
             shared PFA Laravel services and unified transport, diagnostics
-            and expiration in scripts/vacation.php. Made vacation.ini
-            optional and added MySQL transport migration, Postfix service
+            and expiration in scripts/vacation.php. Added MySQL
+            transport migration, Postfix service
             checks and setup, and confirmation before switching legacy
             script paths. Added integration tests and a complete setup
             and migration guide.
+
+2026-12-19  Rodrigo Cortés Cano (@TrapoSAMA)
+            Added custom reply intervals per mailbox in both portals.
+            Separated web and expiration settings from the Postfix
+            transport configuration in vacation.ini.

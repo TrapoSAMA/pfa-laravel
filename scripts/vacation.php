@@ -19,7 +19,6 @@ use App\Support\Pfa\Vacation\MessageDataException;
 use App\Support\Pfa\Vacation\VacationMessageInspector;
 use App\Support\Pfa\Vacation\VacationRepository;
 use App\Support\Pfa\Vacation\VacationTransport;
-use App\Support\Pfa\Vacation;
 use App\Support\Pfa\VacationPipe;
 use App\Support\Pfa\VacationTransportMap;
 use DateTimeImmutable;
@@ -157,12 +156,7 @@ final class VacationCli
         }
         $root = $this->projectRoot;
         if ($root === null) {
-            $ini = $this->findVacationConfig(null);
-            $settings = $this->loadVacationConfig($ini);
-            $config = $this->choosePostfixAdminRoot(
-                $this->discoverPostfixAdminRoots($settings['values']['postfixadmin_root'] ?? null),
-                true,
-            );
+            $config = $this->choosePostfixAdminRoot($this->discoverPostfixAdminRoots(), true);
             $root = basename($config) === 'pfa-config' ? dirname($config) : $config;
         }
         if (!is_file($root.'/vendor/autoload.php') || !is_file($root.'/bootstrap/app.php')) {
@@ -498,7 +492,7 @@ final class VacationCli
         );
     }
 
-    /** @return array{values: array<string, mixed>, warnings: list<string>, intervals: mixed} */
+    /** @return array{values: array<string, mixed>, warnings: list<string>} */
     public function loadVacationConfig(?string $path): array
     {
         $parsed = $path === null ? [] : @parse_ini_file($path, true, INI_SCANNER_RAW);
@@ -610,7 +604,7 @@ final class VacationCli
             $values['log_file'] = '';
             $values['log_file_enabled'] = false;
         }
-        return ['values' => $values, 'warnings' => $path === null ? [] : $warnings, 'intervals' => $parsed['reply_intervals'] ?? null];
+        return ['values' => $values, 'warnings' => $path === null ? [] : $warnings];
     }
 
     /** @return array{values: array<string, bool|int|string>, warnings: list<string>} */
@@ -742,11 +736,6 @@ final class VacationCli
                 $lines[] = 'account_name = true';
             }
         }
-        array_push(
-            $lines,
-            '',
-            ...self::REPLY_INTERVALS,
-        );
         $logSyslog = filter_var($loggingOptions['syslog'] ?? true, FILTER_VALIDATE_BOOL);
         $logFileEnabled = filter_var($loggingOptions['file_enabled'] ?? false, FILTER_VALIDATE_BOOL);
         array_push($lines, '', '[logging]');
@@ -1140,46 +1129,6 @@ final class VacationCli
             : new CheckResult('Logging', 'File', 'FAILED', $path !== '' ? $path : 'logging.file is empty');
     }
 
-    private const REPLY_INTERVALS = [
-        '[reply_intervals]',
-        'once = 0       ; Reply only once during the vacation period',
-        '; every = 1    ; Reply to every incoming message (not recommended)',
-        'day = 86400    ; Reply once per day',
-        'week = 604800  ; Reply once per week',
-    ];
-
-    private function addReplyIntervals(string $path): array
-    {
-        $file = @fopen($path, 'r+b');
-        if (!$file) {
-            throw new ConfigurationException("Cannot update {$path}");
-        }
-        try {
-            if (!flock($file, LOCK_EX)) {
-                throw new ConfigurationException("Cannot lock {$path}");
-            }
-            $original = stream_get_contents($file);
-            $ini = $original === false ? false : @parse_ini_string($original, true, INI_SCANNER_RAW);
-            if ($ini === false || isset($ini['reply_intervals'])) {
-                throw new ConfigurationException('Configuration changed. Run --check again.');
-            }
-            $eol = str_contains($original, "\r\n") ? "\r\n" : "\n";
-            $extra = (str_ends_with($original, "\n") ? '' : $eol) . $eol . implode($eol, self::REPLY_INTERVALS) . $eol;
-            $updated = @parse_ini_string($original . $extra, true, INI_SCANNER_RAW);
-            $choices = Vacation::replyIntervals($updated['reply_intervals'] ?? null);
-            if (fseek($file, 0, SEEK_END) !== 0 || ftell($file) !== strlen($original)) {
-                throw new ConfigurationException("Cannot append to {$path}");
-            }
-            if (fwrite($file, $extra) !== strlen($extra) || !fflush($file)) {
-                ftruncate($file, strlen($original));
-                throw new ConfigurationException("Cannot save {$path}");
-            }
-            return $choices;
-        } finally {
-            fclose($file);
-        }
-    }
-
     /** @param array<string, bool|string|null> $arguments */
     private function runCheck(array $arguments, bool $dependenciesOnly): int
     {
@@ -1238,19 +1187,6 @@ final class VacationCli
             } catch (Throwable $exception) {
                 $arguments['fix'] = false;
                 $results[] = new CheckResult('Postfix', 'Migration preflight', 'FAILED', $exception->getMessage());
-            }
-        }
-
-        if (!$dependenciesOnly && $path !== null) {
-            try {
-                $this->loadSupportClass('Vacation', $root);
-                $add = $settings['intervals'] === null && $arguments['fix'] && $postfixAdmin !== null;
-                $choices = $add ? $this->addReplyIntervals($path) : Vacation::replyIntervals($settings['intervals']);
-                $detail = ($add ? 'Added [reply_intervals] to ' . $path . ' - ' : '') . implode(', ', array_keys($choices));
-                $results[] = new CheckResult('Configuration', 'Reply intervals', 'OK', $detail);
-            } catch (Throwable $exception) {
-                $arguments['fix'] = false;
-                $results[] = new CheckResult('Configuration', 'Reply intervals', 'FAILED', $exception->getMessage());
             }
         }
 
@@ -1431,7 +1367,7 @@ final class VacationCli
      * Resolve the optional transport overrides once, before loading message services.
      * An explicitly selected file must never silently fall back to default credentials.
      *
-     * @return array{path:?string,root:?string,pfa:?array,values:array,warnings:array,error:string,intervals:mixed}
+     * @return array{path:?string,root:?string,pfa:?array,values:array,warnings:array,error:string}
      */
     private function resolveSettings(array $arguments, bool $diagnostics = false, bool $smtpOnly = false): array
     {
@@ -1477,8 +1413,7 @@ final class VacationCli
             }
         }
         $values = array_replace($pfa ?? [], $loaded['values']);
-        $intervals = $loaded['intervals'];
-        return compact('intervals', 'path', 'root', 'pfa', 'values', 'warnings', 'error');
+        return compact('path', 'root', 'pfa', 'values', 'warnings', 'error');
     }
 
     /** @param array<string, bool|string|null> $arguments @return array<string, mixed> */
@@ -1487,12 +1422,6 @@ final class VacationCli
         $settings = $this->resolveSettings($arguments);
         if ($settings['path'] === null) {
             throw new ConfigurationException('Missing vacation.ini. Run --init-config.');
-        }
-        $this->loadSupportClass('Vacation', $settings['root']);
-        try {
-            Vacation::replyIntervals($settings['intervals']);
-        } catch (\InvalidArgumentException $exception) {
-            throw new ConfigurationException($exception->getMessage());
         }
         $this->loadMessageServices($settings['root'], $delivery);
         $configuration = $settings['values'];

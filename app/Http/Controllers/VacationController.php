@@ -55,13 +55,6 @@ final class VacationController
         abort_if($account === null, 404);
         abort_if($mailboxPortal && ! in_array($account->active, [1, '1', true, 't'], true), 403);
         $target = $account->username;
-        try {
-            $intervals = $vacation->intervals();
-        } catch (\InvalidArgumentException|\RuntimeException $error) {
-            report($error);
-            abort(503);
-        }
-        $options = array_map(static fn (string $key): string => Config::lang($key), $intervals);
         $now = new DateTimeImmutable;
         $tomorrow = $now->modify('+1 day')->setTime(23, 59, 59);
         $details = $vacation->details($target) ?: [];
@@ -70,6 +63,7 @@ final class VacationController
         $subject = ($details['subject'] ?? '') ?: html_entity_decode($labels['pUsersVacation_subject_text'], ENT_QUOTES, 'UTF-8');
         $body = ($details['body'] ?? '') ?: html_entity_decode($labels['pUsersVacation_body_text'], ENT_QUOTES, 'UTF-8');
         $interval = (int) ($details['interval_time'] ?? 0);
+        $form = $vacation->intervalForm($interval);
         $messages = [];
         $notice = null;
 
@@ -85,8 +79,12 @@ final class VacationController
                 $inputUntil = $request->input('fActiveUntil');
                 $inputSubject = $request->input('fSubject');
                 $inputBody = $request->input('fBody');
-                $requested = filter_var($request->input('fInterval_Time', 0), FILTER_VALIDATE_INT);
-                $interval = $requested !== false && isset($options[$requested]) ? $requested : 0;
+                foreach (['selection' => 'fInterval_Time', 'amount' => 'fIntervalAmount', 'unit' => 'fIntervalUnit'] as $key => $field) {
+                    $input = $request->input($field, '');
+                    abort_unless(is_scalar($input) || $input === null, 400);
+                    $form[$key] = (string) $input;
+                }
+                $interval = $vacation->intervalSeconds($form['selection'], $form['amount'], $form['unit'], $interval);
                 abort_unless(is_string($inputSubject) && is_string($inputBody), 400);
                 $from = $this->parseDate($inputFrom);
                 $until = $this->parseDate($inputUntil);
@@ -95,7 +93,10 @@ final class VacationController
                 $body = $inputBody;
 
                 $dateError = $vacation->dateError($from, $until, $now);
-                if ($dateError !== null) {
+                if ($interval === null) {
+                    $messages[] = sprintf($labels['invalid_value_given'], $labels['pVacation_reply_delay_time']);
+                    $saved = false;
+                } elseif ($dateError !== null) {
                     $messages[] = $labels[$dateError];
                     $saved = false;
                 } else {
@@ -121,8 +122,8 @@ final class VacationController
         $actionUrl = route("postfixadmin.$portal.vacation", $mailboxPortal ? [] : ['username' => $target]);
 
         return view('postfixadmin.vacation', compact(
-            'actionUrl', 'body', 'from', 'interval', 'labels', 'language', 'mailboxPortal',
-            'messages', 'notice', 'options', 'returnUrl', 'subject', 'target', 'until',
+            'actionUrl', 'body', 'from', 'form', 'labels', 'language', 'mailboxPortal',
+            'messages', 'notice', 'returnUrl', 'subject', 'target', 'until',
         ));
     }
 

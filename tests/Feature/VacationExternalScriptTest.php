@@ -31,8 +31,6 @@ final class PostfixCommand {
 }
 PHP);
             copy($source.'/app/Support/Pfa/VacationPipe.php', $root.'/app/Support/Pfa/VacationPipe.php');
-            $relative = '/app/Support/Pfa/Vacation.php';
-            copy($source.$relative, $root.$relative);
             file_put_contents($root.'/app/Support/Pfa/VacationTransportMap.php', <<<'PHP'
 <?php
 namespace App\Support\Pfa;
@@ -51,27 +49,23 @@ PHP);
             };
             $run('--version');
             $ini = $dir.'/vacation.ini';
-            $legacy = "[postfixadmin]\nroot = \"$root\"\n; [reply_intervals]\n; once = 0";
-            file_put_contents($ini, $legacy);
-            self::assertStringContainsString('Missing [reply_intervals]', $run('--check', '--config', $ini));
-            self::assertSame($legacy, file_get_contents($ini));
-            self::assertStringContainsString('Added [reply_intervals]', $run('--fix', '--config', $ini));
-            $fixed = file_get_contents($ini);
-            self::assertStringStartsWith($legacy, $fixed);
-            self::assertSame(['once' => '0', 'day' => '86400', 'week' => '604800'], parse_ini_file($ini, true, INI_SCANNER_RAW)['reply_intervals']);
-            self::assertStringContainsString('0, 86400, 604800', $run('--fix', '--config', $ini));
-            self::assertSame($fixed, file_get_contents($ini));
-            file_put_contents($ini, $legacy."\n[reply_intervals]\nday = 1\n");
-            self::assertStringContainsString('documented numeric equivalents', $run('--fix', '--config', $ini));
-            self::assertSame($legacy."\n[reply_intervals]\nday = 1\n", file_get_contents($ini));
-            file_put_contents($ini, "[postfixadmin]\nroot = \"$root\"\n[reply_intervals]\nonce = 0\n");
+            $iniText = "[postfixadmin]\nroot = \"$root\"\n";
+            file_put_contents($ini, $iniText);
+            self::assertStringContainsString('fixture map loaded', $run('--fix', '--config', $ini));
+            self::assertSame($iniText, file_get_contents($ini));
+            file_put_contents($ini, $iniText."[reply_intervals]\nday = 1\n");
             $check = $run('--check', '--config', $ini);
             self::assertStringContainsString('fixture map loaded', $check);
             self::assertMatchesRegularExpression('/Vacation pipe\s+FAILED/', $check);
             self::assertMatchesRegularExpression('/Recipient limit\s+NOT TESTED/', $check);
             file_put_contents($ini, "[postfixadmin]\nroot = \"$dir/missing\"\n[reply_intervals]\nonce = 0\n");
             self::assertStringContainsString('fixture map loaded', $run('--check', '--config', $ini, '--postfixadmin-root', $root.'/pfa-config'));
-            self::assertStringContainsString('Cannot load app/Support/Pfa/Vacation.php', $run('--check', '--config', $ini));
+            self::assertMatchesRegularExpression('/PostfixAdmin config\s+FAILED/', $run('--check', '--config', $ini));
+            // A copied expiration job only needs the project root, even with a broken INI.
+            file_put_contents($dir.'/opt/postfixadmin/vacation.ini', "[invalid\n");
+            $expire = new Process([PHP_BINARY, 'vacation.php', '--expire', '--help'], $dir.'/opt/postfixadmin', ['POSTFIXADMIN_ROOT' => $root]);
+            self::assertSame(78, $expire->run());
+            self::assertStringContainsString('Expiration requires a Laravel installation', $expire->getErrorOutput());
         } finally {
             $files->deleteDirectory($dir);
         }

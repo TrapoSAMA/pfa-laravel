@@ -30,7 +30,6 @@ final class VacationTest extends TestCase
         $database = tempnam(sys_get_temp_dir(), 'pfa-vacation-');
         self::assertIsString($database);
         $this->database = $database;
-        file_put_contents($database.'.ini', "[reply_intervals]\nonce = 0\nday = 86400\nweek = 604800\n");
         config(['app.key' => 'base64:'.base64_encode(random_bytes(32)), 'postfixadmin.configured' => true]);
         $this->withoutVite();
 
@@ -76,16 +75,24 @@ final class VacationTest extends TestCase
         db_insert('domain_admins', ['username' => 'scoped-admin', 'domain' => 'allowed.test'], ['created'], true);
     }
 
-    public function test_selector_reads_only_enabled_ini_choices(): void
+    public function test_interval_conversions_and_limits(): void
     {
-        file_put_contents($this->database.'.ini', "[reply_intervals]\n; once = 0\nevery = 1 ; all\nday = 86400 ; daily\n");
-        self::assertSame([1 => 'reply_every_mail', 86400 => 'reply_once_per_day'], app(Vacation::class)->intervals());
+        $vacation = app(Vacation::class);
+        foreach ([0, 1, 900, 86400, 604800, 43200, 259200] as $seconds) {
+            $form = $vacation->intervalForm($seconds);
+            self::assertSame($seconds, $vacation->intervalSeconds($form['selection'], $form['amount'], $form['unit'], $seconds));
+        }
+        foreach (['0', '-1', '1.5', '24856', '999999999999999999999'] as $bad) {
+            self::assertNull($vacation->intervalSeconds('custom', $bad, 'days', 0));
+        }
+        self::assertNull($vacation->intervalSeconds('custom', '1', 'weeks', 0));
+        self::assertNull($vacation->intervalSeconds('900', '', '', 0));
+        self::assertSame(259200, $vacation->intervalSeconds('custom', '3', 'days', 0));
     }
 
     protected function tearDown(): void
     {
         if (isset($this->database)) {
-            unlink($this->database.'.ini');
             unlink($this->database);
         }
         parent::tearDown();
@@ -137,17 +144,31 @@ final class VacationTest extends TestCase
             $CONF['modern_ui'] = $modern;
             $this->get($url)->assertOk()->assertSee('fActiveUntil');
         }
-        $this->post($url, [
+        $payload = [
             'action' => 'fChange', 'fSubject' => 'Fixture vacation', 'fBody' => 'Fixture body', 'fInterval_Time' => 'not a choice',
             'fActiveFrom' => (new DateTimeImmutable('+1 day'))->format('Y-m-d\TH:i'),
             'fActiveUntil' => (new DateTimeImmutable('+2 days'))->format('Y-m-d\TH:i'),
-        ])->assertRedirect('/users/main.php');
+        ];
+        $this->post($url, $payload)->assertOk()->assertSee('Invalid value');
+        $payload['fInterval_Time'] = 'custom';
+        $payload['fIntervalUnit'] = 'hours';
+        $payload['fIntervalAmount'] = '12';
+        $this->post($url, $payload)->assertRedirect('/users/main.php');
+        $this->get($url)->assertOk()->assertSee('value="custom" selected', false)->assertSee('value="12"', false);
+        $payload['fIntervalAmount'] = '0';
+        $this->post($url, $payload)->assertOk()->assertSee('Invalid value');
         app(PostfixAdmin::class)->labels('en');
         $proxy = new VacationProxy($owner, app(Vacation::class));
         $this->assertTrue($proxy->isVacationSupported());
         $this->assertTrue($proxy->checkVacation());
         $this->assertSame('Fixture vacation', $proxy->getDetails()['subject']);
-        $this->assertSame(0, (int) $proxy->getDetails()['interval_time']);
+        $this->assertSame(43200, (int) $proxy->getDetails()['interval_time']);
+        $payload['fIntervalAmount'] = '3';
+        $payload['fIntervalUnit'] = 'days';
+        $this->post('/vacation.php?username='.rawurlencode($owner), $payload)->assertRedirect();
+        $this->assertSame(259200, (int) $proxy->getDetails()['interval_time']);
+        $this->get($url)->assertOk()->assertSee('value="days" selected', false)->assertSee('value="3"', false);
+        app(PostfixAdmin::class)->labels('en');
         $this->assertTrue($proxy->remove());
         $this->assertFalse($proxy->checkVacation());
         $this->assertTrue($proxy->setAway('Legacy XML-RPC', 'Reply'));

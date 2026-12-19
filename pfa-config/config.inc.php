@@ -475,7 +475,7 @@ $CONF['vacation_control'] ='YES';
 // Set to 'YES' if your domain admins should be able to edit user vacation.
 $CONF['vacation_control_admin'] = 'YES';
 
-// Shared Vacation INI used by the web reply selector and transport.
+// Vacation transport INI path. The web form does not read this file.
 $CONF['vacation_config'] = '/etc/postfixadmin/vacation.ini';
 
 //
@@ -830,7 +830,7 @@ $CONF['site_url'] = null;
 $CONF['modern_ui'] = false;
 
 // Keep the packaged version for release notes before applying local overrides.
-$CONF['version'] = '4.1.0-rc.5';
+$CONF['version'] = '4.1.0-rc.6';
 config(['postfixadmin.package_version' => $CONF['version']]);
 
 // The smtp_active_flag when set to YES enables editing of the smtp_active 

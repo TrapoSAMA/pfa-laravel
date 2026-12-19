@@ -62,17 +62,11 @@ root = "/var/www/html/postfixadmin"
 server = "localhost"
 port = 25
 helo = "mail.example.org"
-
-[reply_intervals]
-once = 0       ; Reply only once during the vacation period
-; every = 1    ; Reply to every incoming message (not recommended)
-day = 86400    ; Reply once per day
-week = 604800  ; Reply once per week
 ```
 
-If the existing INI lacks `[reply_intervals]`, expect `--check` to report it.
-The `--fix` step below appends the defaults without replacing SMTP settings.
-Verify the selected path and grant the web and pipe accounts read access.
+Verify the selected path and grant the Postfix pipe account read access.
+The web form and expiration job do not read the INI. An old `[reply_intervals]`
+section is ignored and can be removed after all installations are updated.
 The account running each command must be able to read the selected file.
 
 ```bash
@@ -169,8 +163,9 @@ postfix check && postfix reload
 ## E. Test the message path
 
 In PFA, enable Vacation for `user@example.org`. Choose an active date range,
-set the subject to `Away`, the body to `Back soon` and the interval to once
-per day. First inspect a message without sending or recording a reply.
+set the subject to `Away`, the body to `Back soon` and select **Custom**.
+Enter **12** and choose **Hours**. Save and reopen the mailbox to verify the
+interval. PFA stores 43200 seconds for this mailbox. First inspect a message without sending or recording a reply.
 
 ```bash
 printf 'From: sender@example.net\r\nTo: user@example.org\r\nSubject: Hello\r\nMessage-ID: <sample@example.net>\r\n\r\nHello\r\n' | php scripts/vacation.php --config /etc/postfixadmin/vacation.ini --inspect-message - -f sender@example.net -- 'user#example.org@autoreply.example.org'

@@ -27,6 +27,8 @@ diagnostics and expiration. Run these commands from the project root.
 - `./scripts/vacation.php --expire --dry-run` counts expired replies.
 - `./scripts/vacation.php --expire` disables expired replies through the Laravel
   command `pfa:vacation-expire`. Schedule only one expiration job.
+  For a copied launcher, set `POSTFIXADMIN_ROOT` to the Laravel directory
+  in cron. Expiration no longer discovers the project from the INI.
 
 You can link or copy this same executable to `/opt/postfixadmin/vacation.php`.
 An external copy needs access to the matching Laravel installation. Use
@@ -163,12 +165,6 @@ server = "localhost"
 port = 25
 helo = "mail.example.org"
 
-[reply_intervals]
-once = 0       ; Reply only once during the vacation period
-; every = 1    ; Reply to every incoming message (not recommended)
-day = 86400    ; Reply once per day
-week = 604800  ; Reply once per week
-
 [logging]
 syslog = true
 level = info
@@ -238,12 +234,6 @@ replace_from = "<%From_Date>"
 replace_until = "<%Until_Date>"
 date_format = "Y-m-d"
 
-[reply_intervals]
-once = 0       ; Reply only once during the vacation period
-; every = 1    ; Reply to every incoming message (not recommended)
-day = 86400    ; Reply once per day
-week = 604800  ; Reply once per week
-
 [logging]
 syslog = true
 level = info
@@ -253,34 +243,23 @@ file = "/var/log/vacation.log"
 
 ### Reply interval choices
 
-The web form offers the active entries from `[reply_intervals]` in file order.
-Keep at least one entry enabled. Comment out unwanted lines with `;`.
-Keep the documented seconds for each name. Enable `every` only if a reply
-to every message is intentional.
+Each mailbox has one reply interval. In the mailbox or administrator form,
+choose **Reply once**, **Reply once a day**, **Reply once a week** or
+**Custom**. With Custom, enter a positive whole number of hours or days.
+For example, 12 hours saves 43200 seconds and 3 days saves 259200 seconds
+in `vacation.interval_time`. A day is 24 elapsed hours. The limit is 596523
+hours or 24855 days. The transport uses the saved value for each sender.
+A zero interval means one reply for the vacation period.
 
-When upgrading, keep the existing INI. If the section is missing or fully
-commented out, `--check` reports it and `--fix` appends the defaults shown
-above. Review any previous `vacation_choice_of_reply` overrides and adjust
-the INI to match. The PHP array is no longer used. Existing active selections
-are preserved. Correct invalid values or an empty section manually.
-The same `--fix` command also checks and can repair Postfix routing.
+Opening a mailbox preserves existing values, including intervals set by
+XML-RPC that are shorter than an hour. Saving 24 hours or 7 days selects
+the equivalent preset the next time the form opens.
 
-The web application defaults to `/etc/postfixadmin/vacation.ini`. For another
-location, set this in `pfa-config/config.local.php` (and use the same file for the CLI):
-
-```php
-$CONF['vacation_config'] = '/etc/mail/postfixadmin/vacation.ini';
-```
-
-Both the web process and the Postfix pipe account need read access.
-Restrict access to those accounts because the INI may contain credentials.
-The web form returns HTTP 503 if it cannot load valid choices.
-
-The selector submits numeric seconds. Stored mailbox intervals, XML-RPC and
-transport timing remain unchanged. Existing records are not rewritten or
-restricted by the offered choices. Daily and weekly intervals are elapsed time
-since the last reply per sender. No schema upgrade
-is required.
+The web form and `--expire` do not read `vacation.ini`. The Postfix pipe
+account needs read access. Keep `vacation_config` for CLI path discovery
+if needed. Old `[reply_intervals]` sections and `vacation_choice_of_reply`
+settings are ignored. Remove them after upgrading all clients. Neither
+`--check` nor `--fix` requires or adds an interval section.
 
 ### Defaults and behavior
 

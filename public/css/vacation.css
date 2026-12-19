@@ -1,0 +1,3 @@
+#fInterval_Time:not(:has(option[value="custom"]:checked)) + .vacation-custom {
+    display: none;
+}
