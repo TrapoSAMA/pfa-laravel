@@ -257,9 +257,7 @@ the equivalent preset the next time the form opens.
 
 The web form and `--expire` do not read `vacation.ini`. The Postfix pipe
 account needs read access. Keep `vacation_config` for CLI path discovery
-if needed. Old `[reply_intervals]` sections and `vacation_choice_of_reply`
-settings are ignored. Remove them after upgrading all clients. Neither
-`--check` nor `--fix` requires or adds an interval section.
+if needed. If `--check` reports an obsolete `[reply_intervals]` section, run `--fix` after upgrading all clients. The repair removes that section and preserves the other INI settings. The old `vacation_choice_of_reply` array is unused. Review the Postfix repairs before running `--fix`.
 
 ### Defaults and behavior
 

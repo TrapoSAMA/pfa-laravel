@@ -21,7 +21,7 @@ This file records user-visible changes, configuration changes, and upgrade notes
 - Document Vacation setup, migration and rollback for both launch paths. Defer the recipient limit check until the pipe can be verified so an unrecognized transport does not produce a misleading default limit.
 
 - Configure Vacation per mailbox in both web portals. Keep the three presets and allow custom hours or days. Preserve existing intervals in `vacation.interval_time` without a schema change (1860). Add the form styles and localized fields in all 36 catalogs, with 34 translations marked for review.
-- Require `vacation.ini` for transport and inspection. Retire `vacation_choice_of_reply` and `VacationReplyIntervals.php`. Ignore legacy `[reply_intervals]` sections during setup, checks and repairs. The web form and expiration job no longer need INI access. Set `POSTFIXADMIN_ROOT` for external expiration launchers.
+- Require `vacation.ini` for transport and inspection. Retire `vacation_choice_of_reply` and `VacationReplyIntervals.php`. Report obsolete `[reply_intervals]` sections in `--check` and remove them with `--fix` while preserving other INI settings and file permissions. The web form and expiration job no longer need INI access. Set `POSTFIXADMIN_ROOT` for external expiration launchers.
 - Update version, installation instructions, Vacation examples and tests for 4.1.0-rc.6.
 
 - Move Vacation message inspection, database lookups, notification handling, reply composition and delivery coordination into app/Support/Pfa/Vacation/. Update the application before replacing an external copy of vacation.php. Add tests for both launch paths, rejected messages, retries and duplicate suppression.

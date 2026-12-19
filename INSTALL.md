@@ -405,7 +405,8 @@ Follow the [complete Vacation setup and migration example](DOCUMENTS/VACATION-EX
 Run `php scripts/vacation.php --check-dependencies` from the project directory.
 Keep the existing INI or create it with `php scripts/vacation.php --init-config`.
 Run `php scripts/vacation.php --check`. Each mailbox selects its own reply interval in PFA.
-Old `[reply_intervals]` sections are ignored. For a copied expiration launcher,
+If `--check` reports an obsolete `[reply_intervals]` section, run `--fix` after upgrading all clients. The repair removes that section and preserves the other INI settings.
+For a copied expiration launcher,
 set `POSTFIXADMIN_ROOT` in cron before upgrading. The routing check
 requires a MySQL transport map and the Postfix MySQL driver. See the
 [Vacation upgrade instructions](DOCUMENTS/VACATION.md#14-upgrade-an-existing-installation)

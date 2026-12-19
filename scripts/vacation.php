@@ -492,7 +492,7 @@ final class VacationCli
         );
     }
 
-    /** @return array{values: array<string, mixed>, warnings: list<string>} */
+    /** @return array{values: array<string, mixed>, warnings: list<string>, obsoleteIntervals: bool} */
     public function loadVacationConfig(?string $path): array
     {
         $parsed = $path === null ? [] : @parse_ini_file($path, true, INI_SCANNER_RAW);
@@ -604,7 +604,11 @@ final class VacationCli
             $values['log_file'] = '';
             $values['log_file_enabled'] = false;
         }
-        return ['values' => $values, 'warnings' => $path === null ? [] : $warnings];
+        return [
+            'values' => $values,
+            'warnings' => $path === null ? [] : $warnings,
+            'obsoleteIntervals' => is_array($parsed['reply_intervals'] ?? null),
+        ];
     }
 
     /** @return array{values: array<string, bool|int|string>, warnings: list<string>} */
@@ -1129,6 +1133,48 @@ final class VacationCli
             : new CheckResult('Logging', 'File', 'FAILED', $path !== '' ? $path : 'logging.file is empty');
     }
 
+    private function removeObsoleteIntervals(string $path): void
+    {
+        // Keep the inode so that ownership, permissions and ACLs survive the upgrade.
+        $file = @fopen($path, 'r+b');
+        if (!$file) {
+            throw new ConfigurationException("Cannot update {$path}");
+        }
+        try {
+            if (!flock($file, LOCK_EX)) {
+                throw new ConfigurationException("Cannot lock {$path}");
+            }
+            $original = stream_get_contents($file);
+            $expected = $original === false ? false : @parse_ini_string($original, true, INI_SCANNER_RAW);
+            if (!is_array($expected['reply_intervals'] ?? null)) {
+                throw new ConfigurationException('Configuration changed. Run --check again.');
+            }
+            unset($expected['reply_intervals']);
+            $updated = preg_replace('/^\h*\[reply_intervals\][^\n]*(?:\n(?!\h*\[)[^\n]*)*\n?/m', '', $original);
+            if ($updated === null || @parse_ini_string($updated, true, INI_SCANNER_RAW) !== $expected) {
+                throw new ConfigurationException('Cannot safely remove [reply_intervals]. Check vacation.ini manually.');
+            }
+            $replace = function (string $contents) use ($file, $path): void {
+                $error = "Cannot save {$path}";
+                if (!rewind($file)) {
+                    throw new ConfigurationException($error);
+                }
+                $this->writeAll($file, $contents, $error);
+                if (!fflush($file) || !ftruncate($file, strlen($contents))) {
+                    throw new ConfigurationException($error);
+                }
+            };
+            try {
+                $replace($updated);
+            } catch (Throwable $exception) {
+                $replace($original);
+                throw $exception;
+            }
+        } finally {
+            fclose($file);
+        }
+    }
+
     /** @param array<string, bool|string|null> $arguments */
     private function runCheck(array $arguments, bool $dependenciesOnly): int
     {
@@ -1187,6 +1233,20 @@ final class VacationCli
             } catch (Throwable $exception) {
                 $arguments['fix'] = false;
                 $results[] = new CheckResult('Postfix', 'Migration preflight', 'FAILED', $exception->getMessage());
+            }
+        }
+
+        if (!$dependenciesOnly && $path !== null && $settings['obsoleteIntervals']) {
+            if ($arguments['fix'] && $postfixAdmin !== null) {
+                try {
+                    $this->removeObsoleteIntervals($path);
+                    $results[] = new CheckResult('Configuration', 'Reply intervals', 'OK', "Removed obsolete [reply_intervals] from {$path}");
+                } catch (Throwable $exception) {
+                    $arguments['fix'] = false;
+                    $results[] = new CheckResult('Configuration', 'Reply intervals', 'FAILED', $exception->getMessage());
+                }
+            } else {
+                $results[] = new CheckResult('Configuration', 'Reply intervals', 'FAILED', "Obsolete [reply_intervals] in {$path}. Run --fix to remove it.");
             }
         }
 
@@ -1367,7 +1427,7 @@ final class VacationCli
      * Resolve the optional transport overrides once, before loading message services.
      * An explicitly selected file must never silently fall back to default credentials.
      *
-     * @return array{path:?string,root:?string,pfa:?array,values:array,warnings:array,error:string}
+     * @return array{path:?string,root:?string,pfa:?array,values:array,warnings:array,error:string,obsoleteIntervals:bool}
      */
     private function resolveSettings(array $arguments, bool $diagnostics = false, bool $smtpOnly = false): array
     {
@@ -1413,7 +1473,8 @@ final class VacationCli
             }
         }
         $values = array_replace($pfa ?? [], $loaded['values']);
-        return compact('path', 'root', 'pfa', 'values', 'warnings', 'error');
+        $obsoleteIntervals = $loaded['obsoleteIntervals'];
+        return compact('obsoleteIntervals', 'path', 'root', 'pfa', 'values', 'warnings', 'error');
     }
 
     /** @param array<string, bool|string|null> $arguments @return array<string, mixed> */

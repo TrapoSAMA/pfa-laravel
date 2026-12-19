@@ -65,8 +65,7 @@ helo = "mail.example.org"
 ```
 
 Verify the selected path and grant the Postfix pipe account read access.
-The web form and expiration job do not read the INI. An old `[reply_intervals]`
-section is ignored and can be removed after all installations are updated.
+The web form and expiration job do not read the INI. If `--check` reports an obsolete `[reply_intervals]` section, run `--fix` after upgrading all clients. The repair removes that section and preserves the other INI settings.
 The account running each command must be able to read the selected file.
 
 ```bash
