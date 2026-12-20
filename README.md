@@ -17,9 +17,13 @@ or contribute translations.
 
 ## License
 
-PFA Laravel is derived from PostfixAdmin. The
-[licensing and third-party notices](LICENSE.md) describe the applicable
-component licenses and the open compatibility question for combined releases.
+PFA Laravel is derived from [PostfixAdmin](https://github.com/postfixadmin/postfixadmin)
+and is licensed under the **GNU General Public License v2.0 (or later)**.
+
+- See [LICENSE](LICENSE) for the full GPLv2 text.
+- See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) for the original
+  PostfixAdmin notice, MIT notices for Laravel and Tabler, Composer dependency
+  licenses, and release packaging guidelines.
 
 ## Install or migrate
 

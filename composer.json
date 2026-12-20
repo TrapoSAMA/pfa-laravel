@@ -2,6 +2,7 @@
     "$schema": "https://getcomposer.org/schema.json",
     "name": "laravel/laravel",
     "type": "project",
+    "license": "GPL-2.0-or-later",
     "description": "The skeleton application for the Laravel framework.",
     "keywords": ["laravel", "framework"],
     "require": {

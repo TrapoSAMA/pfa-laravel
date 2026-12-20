@@ -4,6 +4,12 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ## Unreleased
 
+### Changed
+
+- Declared GPL-2.0-or-later in Composer and the README. The full GPLv2 text
+  is now in [LICENSE](LICENSE). Third-party notices and release packaging
+  guidance moved to [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+
 ## 4.1.0-rc.6 (2026-12-19)
 
 ### Fixed
