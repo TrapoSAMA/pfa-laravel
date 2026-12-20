@@ -95,13 +95,19 @@ final class VacationPipeTest extends TestCase
         $result = $pipe->service(null, $this->dir, true, $name);
         self::assertStringContainsString('Created and verified', $result['detail']);
         $after = file_get_contents($master);
-        self::assertStringStartsWith($smtp."vacation unix - n n - - pipe flags=Rq\n        user=", $after);
+        self::assertStringStartsWith($smtp."vacation  unix  -       n       n       -       -       pipe flags=Rq\n        user=", $after);
         self::assertStringNotContainsString('--postfixadmin-root', $after);
         file_put_contents($this->dir.'/main.cf', "default_destination_recipient_limit = 50\nvacation_destination_recipient_limit = 50\n");
         self::assertStringContainsString('Updated main.cf', $pipe->recipientLimit(true));
         self::assertSame('vacation_destination_recipient_limit = 1', $pipe->recipientLimit(true));
         self::assertStringContainsString('default_destination_recipient_limit = 50', file_get_contents($this->dir.'/main.cf'));
         self::assertStringContainsString('-f ${sender} -- ${recipient}', preg_replace('/\s+/', ' ', $after));
+        $compact = str_replace('vacation  unix  -       n       n       -       -       pipe', 'vacation unix - n n - - pipe', $after);
+        file_put_contents($master, $compact);
+        $pipe->service(null, $this->dir);
+        self::assertSame($compact, file_get_contents($master));
+        $pipe->service(null, $this->dir, true, $name);
+        self::assertSame($after, file_get_contents($master));
         $pipe->service(null, $this->dir, true, $name);
         self::assertSame($after, file_get_contents($master));
     }

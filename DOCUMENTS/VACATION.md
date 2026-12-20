@@ -560,7 +560,7 @@ The script never grants world access.
 Example master.cf entry:
 
 ```text
-vacation unix - n n - - pipe flags=Rq
+vacation  unix  -       n       n       -       -       pipe flags=Rq
         user=vmail argv=/usr/bin/php /path/to/pfa-laravel/scripts/vacation.php -f ${sender} -- ${recipient}
 ```
 

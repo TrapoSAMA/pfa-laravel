@@ -48,7 +48,12 @@ final class VacationPipe
                 throw new RuntimeException('Legacy Perl pipe detected. Review PHP settings and run the project launcher with --fix to migrate.');
             }
 
-            return $this->validate($entry, $ini, $configRoot, $fix);
+            $checked = $this->validate($entry, $ini, $configRoot, $fix);
+            if ($fix && $checked['warning'] === null) {
+                $this->formatService($entry);
+            }
+
+            return $checked;
         }
         if (! $fix) {
             throw new RuntimeException('Define vacation unix in master.cf using the pipe transport or run --fix');
@@ -178,7 +183,7 @@ final class VacationPipe
         return $checked;
     }
 
-    /** Preserve other services and only reflow the exact entry just installed by postconf. */
+    /** Preserve other services and only reflow the exact entry verified by postconf. */
     private function formatService(string $entry): void
     {
         $dir = $this->postconf('-xh', 'config_directory');
@@ -201,7 +206,9 @@ final class VacationPipe
                     return $match[0];
                 }
 
-                return str_replace(' user=', "\n        user=", $line);
+                $aligned = sprintf('%-9s %-5s %-7s %-7s %-7s %-7s %-7s %s', ...explode(' ', $line, 8));
+
+                return preg_replace('/ user=/', "\n        user=", $aligned, 1);
             }, $original);
             if ($blocks === null || $blocks === $original) {
                 return;

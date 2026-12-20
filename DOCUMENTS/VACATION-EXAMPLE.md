@@ -91,8 +91,8 @@ The old `/etc/postfix/transport` contains `autoreply.example.org vacation:`.
 Its existing `master.cf` service calls the external copy.
 
 ```text
-vacation unix - n n - - pipe
-  flags=Rq user=vmail argv=/usr/bin/php /opt/postfixadmin/vacation.php -f ${sender} -- ${recipient}
+vacation  unix  -       n       n       -       -       pipe flags=Rq
+        user=vmail argv=/usr/bin/php /opt/postfixadmin/vacation.php -f ${sender} -- ${recipient}
 ```
 
 ## D. Check, approve and verify the migration
