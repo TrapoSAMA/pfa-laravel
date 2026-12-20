@@ -4,13 +4,11 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ## Unreleased
 
-### Fixed
-
-- Align Vacation service columns in master.cf and indent the user line by eight spaces. Apply the same layout to existing entries during --fix. Update examples and regression tests.
-
 ## 4.1.0-rc.6 (2026-12-19)
 
 ### Fixed
+
+- Align Vacation service columns in master.cf and indent the user line by eight spaces. Apply the same layout to existing entries during --fix. Update examples and regression tests.
 
 - Remove the confirmed legacy Vacation PHP path after verifying the new Postfix service. Skip backup and symlink creation, preserve Perl and pre-existing backups, and update the migration example and tests.
 
