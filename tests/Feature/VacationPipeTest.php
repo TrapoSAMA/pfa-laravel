@@ -140,7 +140,7 @@ final class VacationPipeTest extends TestCase
         $this->service = str_replace('/vacation.php -f ', "/scripts/vacation.php --config $ini --postfixadmin-root $this->dir -f ", $this->service);
         $plan = $pipe->migration($ini, $this->dir);
         self::assertNotNull($plan);
-        self::assertNull($plan['backup']);
+        self::assertNull($plan['fingerprint']);
         $pipe->migrate($plan, $ini, $this->dir);
         self::assertStringContainsString("--config $ini -f ", $this->service);
         self::assertStringNotContainsString('--postfixadmin-root', $this->service);
@@ -153,7 +153,7 @@ final class VacationPipeTest extends TestCase
         $this->service = str_replace('/vacation.php', '/ADDITIONS/VIRTUAL_VACATION/vacation.php', $this->service);
         $plan = $pipe->migration(null, $this->dir);
         self::assertNotNull($plan);
-        self::assertNull($plan['backup']);
+        self::assertNull($plan['fingerprint']);
         $pipe->migrate($plan, null, $this->dir);
         self::assertStringContainsString($this->dir.'/scripts/vacation.php', $this->service);
         self::assertDirectoryDoesNotExist($this->dir.'/ADDITIONS');
@@ -167,7 +167,7 @@ final class VacationPipeTest extends TestCase
         $this->service = str_replace(PHP_BINARY.' '.$this->dir.'/vacation.php', '/usr/bin/perl '.$perl, $this->service);
         $original = $this->service;
         $plan = $pipe->migration(null, $this->dir);
-        self::assertNull($plan['backup']);
+        self::assertNull($plan['fingerprint']);
         self::assertSame($original, $this->service);
         $pipe->migrate($plan, null, $this->dir);
         self::assertStringContainsString('argv='.(realpath('/usr/bin/php') === realpath(PHP_BINARY) ? '/usr/bin/php' : PHP_BINARY).' '.$this->dir.'/scripts/vacation.php', $this->service);
@@ -177,16 +177,17 @@ final class VacationPipeTest extends TestCase
         self::assertNull($pipe->migration(null, $this->dir));
     }
 
-    public function test_php_migration_preserves_original_and_is_idempotent(): void
+    public function test_php_migration_removes_only_the_confirmed_copy_and_is_idempotent(): void
     {
         $pipe = $this->migratingPipe();
         $old = $this->dir.'/vacation.php';
-        $before = file_get_contents($old);
         $plan = $pipe->migration(null, $this->dir);
         self::assertFalse(is_link($old));
         $pipe->migrate($plan, null, $this->dir);
-        self::assertSame($this->dir.'/scripts/vacation.php', readlink($old));
-        self::assertSame($before, file_get_contents($old.'.pre-pfa'));
+        self::assertFileDoesNotExist($old);
+        self::assertFalse(is_link($old));
+        self::assertFileDoesNotExist($old.'.pre-pfa');
+        self::assertFileExists($this->dir.'/scripts/vacation.php');
         self::assertNull($pipe->migration(null, $this->dir));
     }
 
@@ -197,18 +198,28 @@ final class VacationPipeTest extends TestCase
         $entry = $this->service;
         $plan = $pipe->migration(null, $this->dir);
         file_put_contents($old.'.pre-pfa', 'previous backup');
-        foreach (['never replaced', 'changed after confirmation'] as $expected) {
-            try {
-                $pipe->migrate($plan, null, $this->dir);
-                self::fail('Unexpected migration');
-            } catch (RuntimeException $error) {
-                self::assertStringContainsString($expected, $error->getMessage());
-            }
-            self::assertSame($entry, $this->service);
-            self::assertFalse(is_link($old));
-            self::assertSame('previous backup', file_get_contents($old.'.pre-pfa'));
-            file_put_contents($old, 'changed script');
+        file_put_contents($old, 'changed script');
+        try {
+            $pipe->migrate($plan, null, $this->dir);
+            self::fail('Unexpected migration');
+        } catch (RuntimeException $error) {
+            self::assertStringContainsString('changed after confirmation', $error->getMessage());
         }
+        self::assertSame($entry, $this->service);
+        self::assertSame('changed script', file_get_contents($old));
+        $pipe->migrate($pipe->migration(null, $this->dir), null, $this->dir);
+        self::assertSame('previous backup', file_get_contents($old.'.pre-pfa'));
+    }
+
+    public function test_old_link_is_unlinked_without_deleting_the_project_launcher(): void
+    {
+        $pipe = $this->migratingPipe();
+        $old = $this->dir.'/vacation.php';
+        unlink($old);
+        symlink($this->dir.'/scripts/vacation.php', $old);
+        $pipe->migrate($pipe->migration(null, $this->dir), null, $this->dir);
+        self::assertFalse(is_link($old));
+        self::assertFileExists($this->dir.'/scripts/vacation.php');
     }
 
     public function test_migration_failure_restores_the_script_and_service(): void

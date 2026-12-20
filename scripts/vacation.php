@@ -1335,8 +1335,8 @@ final class VacationCli
     {
         $this->write("Current master.cf: {$plan['entry']}" . PHP_EOL);
         $this->write("Proposed master.cf: {$plan['candidate']}" . PHP_EOL);
-        if ($plan['backup'] !== null) {
-            $this->write("Preserve {$plan['backup']} and link {$plan['source']} -> {$plan['target']}" . PHP_EOL);
+        if ($plan['fingerprint'] !== null) {
+            $this->write("Delete {$plan['source']} after verifying master.cf. No backup or link will be created. Reload Postfix immediately after migration." . PHP_EOL);
         }
         if (str_ends_with($plan['source'], '.pl')) {
             $this->write('The Perl script and settings will remain unchanged. Verify PHP settings before switching.' . PHP_EOL);

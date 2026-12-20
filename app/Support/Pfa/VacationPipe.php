@@ -95,7 +95,7 @@ final class VacationPipe
         return "$php $script".$options.' -f ${sender} -- ${recipient}';
     }
 
-    /** @return array{entry:string, candidate:string, source:string, target:string, backup:?string, fingerprint:string}|null */
+    /** @return array{entry:string, candidate:string, source:string, target:string, fingerprint:?string}|null */
     public function migration(?string $ini, string $configRoot): ?array
     {
         $entry = $this->postconf('-M', 'vacation/unix');
@@ -121,16 +121,26 @@ final class VacationPipe
         if ($source === $target && preg_replace('/\s+/', ' ', $entry) === preg_replace('/\s+/', ' ', $candidate)) {
             return null;
         }
-        $backup = null;
-        if (str_ends_with($source, '.php') && realpath($source) !== realpath($target) && ! $retiredPath) {
-            $backup = $source.'.pre-pfa';
+        $fingerprint = $this->legacyFingerprint($source, $target);
+
+        return compact('entry', 'candidate', 'source', 'target', 'fingerprint');
+    }
+
+    private function legacyFingerprint(string $source, string $target): ?string
+    {
+        if ($source === $target || ! str_ends_with($source, '.php') || ! is_file($source)) {
+            return null;
         }
-        $fingerprint = $backup === null ? '' : hash_file('sha256', $source);
-        if ($fingerprint === false) {
+        if (is_link($target) || realpath(dirname($source)) !== dirname($source)) {
+            throw new RuntimeException("Review linked installation paths before removing $source");
+        }
+        $stat = lstat($source);
+        $identity = is_link($source) ? readlink($source) : hash_file('sha256', $source);
+        if (! $stat || $identity === false) {
             throw new RuntimeException("Cannot inspect $source");
         }
 
-        return compact('entry', 'candidate', 'source', 'target', 'backup', 'fingerprint');
+        return $stat['dev'].':'.$stat['ino'].':'.$identity;
     }
 
     /** The caller must obtain approval for this exact plan before applying it. */
@@ -145,48 +155,25 @@ final class VacationPipe
             throw new RuntimeException($checked['warning'].' Migration stopped.');
         }
         $source = $plan['source'];
-        $backup = $plan['backup'];
         $target = $plan['target'];
-        $switched = false;
-        $written = false;
         try {
-            if ($backup !== null) {
-                if (! is_executable($target) || is_link($source) || ! @link($source, $backup)) {
-                    throw new RuntimeException("Check launcher execute permission and backup path $backup. Existing backups are never replaced.");
-                }
-                $temporary = $source.'.'.bin2hex(random_bytes(8));
-                if (! @symlink($target, $temporary)) {
-                    @unlink($backup);
-                    throw new RuntimeException("Could not stage compatibility link for $source");
-                }
-                if (! @rename($temporary, $source)) {
-                    @unlink($temporary);
-                    @unlink($backup);
-                    throw new RuntimeException("Could not install compatibility link at $source");
-                }
-                $switched = true;
-                clearstatcache(true);
-                if (! is_link($source) || realpath($source) !== realpath($target)) {
-                    throw new RuntimeException("Cannot verify link at $source");
-                }
-            }
-            $written = true;
             $this->writeService($plan['candidate']);
         } catch (\Throwable $error) {
-            $failures = [];
-            if ($switched && ! @rename($backup, $source)) {
-                $failures[] = "Restore $source from $backup manually.";
+            try {
+                $this->writeService($plan['entry']);
+            } catch (\Throwable) {
+                throw new RuntimeException($error->getMessage().' Check vacation/unix in master.cf immediately.', 0, $error);
             }
-            if ($written) {
-                try {
-                    $this->writeService($plan['entry']);
-                } catch (\Throwable) {
-                    $failures[] = 'Check vacation/unix in master.cf immediately.';
-                }
-            }
-            throw new RuntimeException(trim($error->getMessage().' '.implode(' ', $failures)), 0, $error);
+            throw $error;
         }
-        $checked['detail'] = "Migrated vacation/unix to $target. ".($backup ? "Linked $source and preserved $backup. " : "Left $source unchanged. ").'Review and reload Postfix.';
+        $checked['detail'] = "Migrated vacation/unix to $target. Review and reload Postfix.";
+        if ($plan['fingerprint'] !== null) {
+            clearstatcache(true);
+            if ($this->legacyFingerprint($source, $target) !== $plan['fingerprint'] || ! @unlink($source)) {
+                throw new RuntimeException("New service verified but could not safely remove $source. Review it manually and reload Postfix.");
+            }
+            $checked['detail'] .= " Removed $source.";
+        }
 
         return $checked;
     }

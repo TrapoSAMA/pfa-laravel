@@ -117,7 +117,7 @@ in `master.cf`. The tool verifies access before switching the service and
 sets `vacation_destination_recipient_limit = 1` without changing the global limit.
 
 ```text
-Preserve /opt/postfixadmin/vacation.php.pre-pfa and link /opt/postfixadmin/vacation.php -> /var/www/html/postfixadmin/scripts/vacation.php
+Delete /opt/postfixadmin/vacation.php after verifying master.cf. No backup or link will be created. Reload Postfix immediately after migration.
 Apply transport repairs and migrate this service? [y/N] yes
 ```
 
@@ -144,14 +144,14 @@ postmap -q autoreply.example.org mysql:/etc/postfix/sql/mysql_transport_maps.cf
 postmap -q autoreply.example.org hash:/etc/postfix/transport
 postconf -M vacation/unix
 postconf -xh vacation_destination_recipient_limit
-readlink -f /opt/postfixadmin/vacation.php
+test ! -e /opt/postfixadmin/vacation.php && test ! -L /opt/postfixadmin/vacation.php
 php scripts/vacation.php --check
 ```
 
 Expect `vacation:` from MySQL. The old hash lookup should print nothing and
 exit with status 1 for a missing key. Skip it when there is no hash map.
 Verify that an unrelated destination still resolves as before. The recipient
-limit should be `1`, and both the service and the symlink should point to
+limit should be `1`, and the service should point to
 `/var/www/html/postfixadmin/scripts/vacation.php`. Review any warnings even
 when the final status is `OK`. If a check fails, see the
 [upgrade and rollback instructions](VACATION.md#14-upgrade-an-existing-installation).

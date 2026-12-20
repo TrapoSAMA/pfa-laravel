@@ -579,18 +579,19 @@ PHP or Perl interpreter. Custom wrappers and unsupported options require manual 
 
 | Existing command | After confirmation |
 | --- | --- |
-| External PHP copy such as `/opt/postfixadmin/vacation.php` | Preserve the original as `vacation.php.pre-pfa` alongside it and replace the old path with a symlink to the project launcher. An existing backup is never overwritten. |
+| External PHP copy such as `/opt/postfixadmin/vacation.php` | Remove only the confirmed old PHP path after verifying the new service. No link or backup is created. |
 | Perl script | Change the Postfix command only. Leave the Perl script and its configuration untouched. Import or review settings separately before switching. |
 | Retired project path `ADDITIONS/VIRTUAL_VACATION/vacation.php` | Update the pipe even if the old file has already been removed. No directory or link is created there. |
 | Current project launcher | Redundant path arguments can be removed after confirmation. |
 
 For a recognized legacy path, `--fix` prints the current and proposed service
-and any compatibility link before applying repairs. Answer yes to approve.
+and identifies the old PHP path to delete. Check for other callers before
+approving. Reload Postfix promptly because running workers may still use
+the old path. Previous backups and paths absent from master.cf are not scanned.
 Declining, an empty answer, EOF or `--non-interactive` leaves this run read-only.
 `--force` cannot bypass confirmation. The new command uses the project launcher
 directly and retains the service account, flags and process limit. If updating
-the service fails, the tool attempts to restore the original command and PHP
-file. Review the result before reloading Postfix.
+the service fails, the tool attempts to restore the original command and leaves the old PHP file in place. Review the result before reloading Postfix.
 
 1. Stage the full application before switching paths. If the current pipe
    points into the retired project directory, plan the change before removing
@@ -616,6 +617,5 @@ file. Review the result before reloading Postfix.
    `postfix check` before reloading a changed configuration. Then confirm delivery
    with a controlled mailbox. Keep only one expiration job.
 6. To roll back, restore the previous application and matching script together,
-   the original Postfix configuration and the affected alias row. For a migrated
-   PHP copy, replace only the compatibility symlink with its preserved .pre-pfa file. Rebuild any
+   the original Postfix configuration and the affected alias row. Recover any needed PHP copy from your own backup. Rebuild any
    restored indexed map with its original type and path, verify and reload Postfix.

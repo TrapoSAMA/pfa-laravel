@@ -6,6 +6,8 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ### Fixed
 
+- Remove the confirmed legacy Vacation PHP path after verifying the new Postfix service. Skip backup and symlink creation, preserve Perl and pre-existing backups, and update the migration example and tests.
+
 - Require root or sudo for Vacation `--fix`. Offer and verify minimal pipe-account ACLs on configuration paths. Keep the existing PFA database connection. Shorten standard launcher arguments, format the service on two lines and repair the Vacation recipient limit without changing global defaults.
 - Verify the configured autoreply domain, migrate encoded mailbox destinations and retire obsolete Vacation mappings. Synchronize the INI domain override when present. Update installation and migration guides and add regression tests.
 
