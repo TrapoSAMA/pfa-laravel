@@ -10,7 +10,7 @@ use RuntimeException;
 /** Check the Vacation pipe and optionally install a missing service. Never execute the command supplied by master.cf. */
 final class VacationPipe
 {
-    public function __construct(private readonly ?Closure $runner = null) {}
+    public function __construct(private readonly ?Closure $runner = null, private readonly ?Closure $approveAccess = null) {}
 
     private function postconf(string $option, string $key): string
     {
@@ -19,13 +19,18 @@ final class VacationPipe
         return $this->runner ? ($this->runner)($command) : PostfixCommand::run($command);
     }
 
-    public function recipientLimit(): string
+    public function recipientLimit(bool $fix = false): string
     {
         $parameter = 'vacation_destination_recipient_limit';
         $value = $this->postconf('-xh', $parameter);
         if ($value === '') {
             $parameter = 'default_destination_recipient_limit';
             $value = $this->postconf('-xh', $parameter);
+        }
+        if ($fix && $value !== '1') {
+            $this->postconf('-e', 'vacation_destination_recipient_limit=1');
+
+            return 'Updated main.cf. '.$this->recipientLimit().'. Reload Postfix.';
         }
         if ($value !== '1') {
             throw new RuntimeException("Set vacation_destination_recipient_limit = 1 in main.cf (current $parameter: $value)");
@@ -43,7 +48,7 @@ final class VacationPipe
                 throw new RuntimeException('Legacy Perl pipe detected. Review PHP settings and run the project launcher with --fix to migrate.');
             }
 
-            return $this->validate($entry, $ini, $configRoot);
+            return $this->validate($entry, $ini, $configRoot, $fix);
         }
         if (! $fix) {
             throw new RuntimeException('Define vacation unix in master.cf using the pipe transport or run --fix');
@@ -57,7 +62,7 @@ final class VacationPipe
         }
         $project = basename($configRoot) === 'pfa-config' ? dirname($configRoot) : $configRoot;
         $candidate = "vacation unix - n n - - pipe flags=Rq user=$pipeUser argv=".$this->launcher($project, $configRoot, $ini);
-        $checked = $this->validate($candidate, $ini, $configRoot);
+        $checked = $this->validate($candidate, $ini, $configRoot, true);
         if ($checked['warning'] !== null) {
             throw new RuntimeException($checked['warning'].' Service not created.');
         }
@@ -79,9 +84,15 @@ final class VacationPipe
             }
         }
 
-        return PHP_BINARY." $script"
-            .($ini === null ? '' : " --config $ini")
-            ." --postfixadmin-root $configRoot".' -f ${sender} -- ${recipient}';
+        $default = is_file('/etc/mail/postfixadmin/vacation.ini') ? '/etc/mail/postfixadmin/vacation.ini' : '/etc/postfixadmin/vacation.ini';
+        $options = $ini !== null && $ini !== $default ? " --config $ini" : '';
+        $iniRoot = $ini ? (@parse_ini_file($ini, true, INI_SCANNER_RAW)['postfixadmin']['root'] ?? '') : '';
+        if ($iniRoot !== '' && ! in_array(realpath($iniRoot), [$project, $configRoot], true)) {
+            $options .= " --postfixadmin-root $configRoot";
+        }
+        $php = realpath('/usr/bin/php') === realpath(PHP_BINARY) ? '/usr/bin/php' : PHP_BINARY;
+
+        return "$php $script".$options.' -f ${sender} -- ${recipient}';
     }
 
     /** @return array{entry:string, candidate:string, source:string, target:string, backup:?string, fingerprint:string}|null */
@@ -96,7 +107,7 @@ final class VacationPipe
         $project = basename($configRoot) === 'pfa-config' ? dirname($configRoot) : $configRoot;
         $target = $project.'/scripts/vacation.php';
         $retiredPath = $source === $project.'/ADDITIONS/VIRTUAL_VACATION/vacation.php';
-        if ($source === $target || (! $retiredPath && ! is_file($source)) || ! is_file($target)) {
+        if (($source === $target && ! str_contains($arguments, '--postfixadmin-root')) || (! $retiredPath && ! is_file($source)) || ! is_file($target)) {
             return null;
         }
         if (str_ends_with($source, '.pl') && $interpreter !== '' && basename($interpreter) !== 'perl') {
@@ -107,6 +118,9 @@ final class VacationPipe
         }
         $this->arguments(preg_split('/\s+/', $arguments), $ini, $configRoot);
         $candidate = $prefix.$this->launcher($project, $configRoot, $ini);
+        if ($source === $target && preg_replace('/\s+/', ' ', $entry) === preg_replace('/\s+/', ' ', $candidate)) {
+            return null;
+        }
         $backup = null;
         if (str_ends_with($source, '.php') && realpath($source) !== realpath($target) && ! $retiredPath) {
             $backup = $source.'.pre-pfa';
@@ -126,7 +140,7 @@ final class VacationPipe
         if ($this->migration($ini, $configRoot) !== $plan) {
             throw new RuntimeException('Vacation configuration changed after confirmation. Run --check again.');
         }
-        $checked = $this->validate($plan['candidate'], $ini, $configRoot);
+        $checked = $this->validate($plan['candidate'], $ini, $configRoot, true);
         if ($checked['warning'] !== null) {
             throw new RuntimeException($checked['warning'].' Migration stopped.');
         }
@@ -177,16 +191,57 @@ final class VacationPipe
         return $checked;
     }
 
+    /** Preserve other services and only reflow the exact entry just installed by postconf. */
+    private function formatService(string $entry): void
+    {
+        $dir = $this->postconf('-xh', 'config_directory');
+        if (! str_starts_with($dir, '/') || ! is_file($dir.'/master.cf') || is_link($dir.'/master.cf')) {
+            return;
+        }
+        $path = $dir.'/master.cf';
+        $file = @fopen($path, 'r+b');
+        if (! $file) {
+            throw new RuntimeException("Cannot read $path");
+        }
+        try {
+            if (! flock($file, LOCK_EX)) {
+                throw new RuntimeException("Cannot lock $path");
+            }
+            $original = stream_get_contents($file);
+            $line = preg_replace('/\s+/', ' ', trim($entry));
+            $blocks = preg_replace_callback('/^vacation[ \t]+unix[ \t]+[^\n]*(?:\n[ \t]+[^#\s][^\n]*)*/m', static function ($match) use ($line) {
+                if (preg_replace('/\s+/', ' ', trim($match[0])) !== $line) {
+                    return $match[0];
+                }
+
+                return str_replace(' user=', "\n        user=", $line);
+            }, $original);
+            if ($blocks === null || $blocks === $original) {
+                return;
+            }
+            $save = static function ($text) use ($file) {
+                return rewind($file) && fwrite($file, $text) === strlen($text) && fflush($file) && ftruncate($file, strlen($text));
+            };
+            if (! $save($blocks)) {
+                $save($original);
+                throw new RuntimeException("Could not format $path. Verify vacation/unix.");
+            }
+        } finally {
+            fclose($file);
+        }
+    }
+
     private function writeService(string $entry): void
     {
         $this->postconf('-M', 'vacation/unix='.$entry);
+        $this->formatService($entry);
         $installed = $this->postconf('-M', 'vacation/unix');
         if (preg_replace('/\s+/', ' ', trim($installed)) !== preg_replace('/\s+/', ' ', trim($entry))) {
             throw new RuntimeException('Could not verify vacation/unix in master.cf.');
         }
     }
 
-    private function validate(string $entry, ?string $ini, string $configRoot): array
+    private function validate(string $entry, ?string $ini, string $configRoot, bool $fix): array
     {
         $fields = preg_split('/\s+/', trim($entry), 9);
         if (count($fields) !== 9 || $fields[0] !== 'vacation' || $fields[1] !== 'unix' || $fields[7] !== 'pipe') {
@@ -240,9 +295,20 @@ final class VacationPipe
         if ($ini !== null) {
             $checks[] = [$ini, '-r'];
         }
+        if (is_file($configRoot.'/config.inc.php')) {
+            $checks[] = [$configRoot.'/config.inc.php', '-r'];
+        }
         $detail = "$user[1] $binary $script";
         foreach ($checks as [$path,$mode]) {
-            if (! $this->checkAccess($account['uid'], $gid, $path, $mode)) {
+            $allowed = $this->checkAccess($account['uid'], $gid, $path, $mode);
+            if ($allowed === false) {
+                if (! $fix || ! $this->approveAccess || $mode !== '-r' || $path === $script || posix_geteuid() !== 0) {
+                    throw new RuntimeException("Pipe account $user[1] failed permission check ($mode) for $path. Review access with sudo php scripts/vacation.php --fix.");
+                }
+                $this->repairAccess($user[1], $account['uid'], $gid, $path);
+                $detail .= ". Verified ACL for $path";
+            }
+            if ($allowed === null) {
                 return ['detail' => $detail, 'warning' => 'Permissions unverified. Run --check as the pipe account or as root with setpriv.'];
             }
         }
@@ -269,23 +335,78 @@ final class VacationPipe
         }
     }
 
-    private function checkAccess(int $uid, int $gid, string $path, string $mode): bool
+    private function repairAccess(string $name, int $uid, int $gid, string $path): void
+    {
+        if (! is_file($path) || realpath($path) !== $path || fileowner($path) === $uid) {
+            throw new RuntimeException("Check missing or linked configuration manually: $path");
+        }
+        foreach (['/usr/bin/setfacl', '/usr/bin/getfacl'] as $tool) {
+            if (! is_executable($tool)) {
+                throw new RuntimeException("Install the acl package for $tool and rerun --fix.");
+            }
+        }
+        $parents = [];
+        for ($dir = dirname($path); $dir !== '/'; $dir = dirname($dir)) {
+            $parents[] = $dir;
+        }
+        foreach ([...array_reverse($parents), $path] as $item) {
+            $directory = $item !== $path;
+            $mode = $directory ? '-x' : '-r';
+            if ($this->checkAccess($uid, $gid, $item, $mode)) {
+                continue;
+            }
+            $permission = $directory ? '--x' : 'r--';
+            $acl = $this->aclCommand(['/usr/bin/getfacl', '-cpn', '--', $item]);
+            if (str_contains($acl, '#effective:') || fileowner($item) === $uid) {
+                throw new RuntimeException("Review owner or masked ACL manually for $item");
+            }
+            if (preg_match("/^user:$uid:([rwx-]{3})/m", $acl, $existing)) {
+                $permission = $existing[1];
+                $permission[$directory ? 2 : 0] = $directory ? 'x' : 'r';
+            }
+            if (! ($this->approveAccess)($name, $permission, $item)) {
+                throw new RuntimeException("ACL declined for $item. Pipe unchanged.");
+            }
+            clearstatcache(true);
+            if (realpath($item) !== $item || $this->aclCommand(['/usr/bin/getfacl', '-cpn', '--', $item]) !== $acl) {
+                throw new RuntimeException("Access changed for $item. Run --check again.");
+            }
+            $this->aclCommand(['/usr/bin/setfacl', '-m', "u:$uid:$permission", '--', $item]);
+            if (! $this->checkAccess($uid, $gid, $item, $mode)) {
+                throw new RuntimeException("ACL applied but $name still lacks $mode on $item");
+            }
+        }
+    }
+
+    private function aclCommand(array $command): string
+    {
+        $process = proc_open($command, [['file', '/dev/null', 'r'], ['pipe', 'w'], ['file', '/dev/null', 'w']], $pipes);
+        if (! is_resource($process)) {
+            throw new RuntimeException("Cannot start $command[0]");
+        }
+        $output = stream_get_contents($pipes[1]);
+        fclose($pipes[1]);
+        if (proc_close($process) !== 0 || $output === false) {
+            throw new RuntimeException("ACL operation failed with $command[0]");
+        }
+
+        return $output;
+    }
+
+    private function checkAccess(int $uid, int $gid, string $path, string $mode): ?bool
     {
         if (posix_geteuid() === $uid && posix_getegid() === $gid) {
             $allowed = $mode === '-x' ? is_executable($path) : is_readable($path);
         } elseif (posix_geteuid() === 0 && is_executable('/usr/bin/setpriv') && is_executable('/usr/bin/test') && function_exists('proc_open')) {
             $proc = proc_open(['/usr/bin/setpriv', "--reuid=$uid", "--regid=$gid", '--clear-groups', '--', '/usr/bin/test', $mode, $path], [], $pipes);
             if (! is_resource($proc)) {
-                return false;
+                return null;
             }
             $allowed = proc_close($proc) === 0;
         } else {
-            return false;
-        }
-        if (! $allowed) {
-            throw new RuntimeException("Pipe account failed permission check ($mode) for $path");
+            return null;
         }
 
-        return true;
+        return $allowed;
     }
 }

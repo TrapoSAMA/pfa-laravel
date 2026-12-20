@@ -9,7 +9,7 @@ automatic replies, duplicate suppression and scheduled expiration.
 | Show selected INI | [`php scripts/vacation.php --show-config-path`](#6-general-configuration-reference) | Read only |
 | Check prerequisites | [`php scripts/vacation.php --check-dependencies`](#4-check-dependencies) | Read only |
 | Diagnose the local installation | [`php scripts/vacation.php --check`](#9-run-the-complete-check) | Checks the database and delivery path without sending mail |
-| Repair routing | [`php scripts/vacation.php --fix`](#14-upgrade-an-existing-installation) | May write to MySQL, Postfix maps, master.cf and a legacy PHP path |
+| Repair routing | [`php scripts/vacation.php --fix`](#14-upgrade-an-existing-installation) | May write to MySQL, Postfix maps, main.cf, ACLs, master.cf and a legacy PHP path |
 | Generate the Vacation INI | [`php scripts/vacation.php --init-config`](#5-create-the-vacation-ini) | Writes the selected file |
 | Test SMTP | [`php scripts/vacation.php --test`](#10-send-a-simple-smtp-test) | Sends a real test message |
 | Inspect headers | [`--inspect-message` with envelope arguments](#11-inspect-an-incoming-message-without-sending-a-reply) | No delivery or notification writes |
@@ -339,7 +339,7 @@ Adapt the database name, account host, prefix, table mappings, and engine. The
 script never creates accounts or grants privileges.
 
 These grants cover runtime delivery. The separate administrative `--fix` action
-can also require `INSERT`, `UPDATE` and `DELETE` on `alias_domain` for repairs
+can also require `INSERT`, `UPDATE` and `DELETE` on `alias_domain` and `UPDATE` on `alias` for domain repairs
 and rollback. Use appropriate administrative credentials for repairs. The
 Postfix SQL lookup account needs only read access.
 
@@ -379,14 +379,23 @@ Postfix host. It requires one mysql: or proxy:mysql: map returning vacation: for
 vacation_domain. An unavailable local map or a conflicting vacation.ini domain
 fails this check. Message delivery never repairs maps.
 
-To apply repairs, run from the project root with permission to edit
-the maps and write the PFA alias_domain table. Use trusted configuration
-files and ensure the map and PFA use the same database.
+Run `--fix` as root or via `sudo` from the trusted project directory. PHP POSIX is
+required. Unprivileged invocations exit with code 77 before loading configuration.
+The SQL account needs write access to `alias_domain` and, for a domain change, `alias`.
 
-    php scripts/vacation.php --fix
+    sudo php scripts/vacation.php --fix
+
+Set the single `$CONF['vacation_domain']` in `pfa-config/config.local.php`.
+After a change, `--check` flags stale routes or an outdated INI override.
+Back up the database and configuration. After verifying the new MySQL route,
+`--fix` updates each mailbox's own encoded recipient in `alias.goto`, retains
+ordinary forwards and removes obsolete `target_domain='vacation'` rows in the
+same transaction. It synchronizes an existing `[vacation] domain` override.
+Rows with other targets are preserved. Check the final INI and SQL status
+separately, since file edits and SQL changes cannot share a transaction.
 
 Activate the MySQL map in transport_maps first. A static map alone fails both
-commands. Neither command changes main.cf. The tool creates or reactivates the
+commands. The tool creates or reactivates the
 vacation alias in alias_domain and preserves other targets. If a hash, btree,
 cdb, lmdb or texthash map also routes this domain to vacation:, --check reports
 a pending migration. The CLI also checks the transport file in the Postfix
@@ -521,27 +530,45 @@ for user checks. Run as the service user or as root with setpriv to verify file
 access. An unverified permission check produces a warning. Diagnostics never
 execute the command from master.cf.
 
-After verifying MySQL, --fix can add a missing vacation/unix service through
-postconf -M. It uses the current PHP CLI binary, scripts/vacation.php, the
-resolved PostfixAdmin root and the selected INI. It tries the
-vacation account first, then vmail if vacation does not exist. To choose the
-account explicitly, run ./scripts/vacation.php --fix --pipe-user vmail.
-No account is created. An existing legacy Vacation service is only migrated
-after explicit confirmation as described below.
-Creation requires access to PHP, the script, config.local.php
-and the selected INI. The command reads the new service back and reports creation.
+After verifying MySQL, `--fix` can install a missing service. It tries
+`vacation`, then `vmail`. Use `--pipe-user NAME` to choose another existing
+account for a new service. Existing services retain their account and flags.
+The launcher discovers its installation and standard INI automatically.
+A custom INI path or a necessary root override stays explicit. Confirm the
+proposed migration to shorten a previously generated command.
+
+Root performs administrative repairs. The Postfix pipe account needs access
+to PHP, the script, `config.inc.php`, `config.local.php` and `vacation.ini`.
+With `setpriv`, `getfacl` and `setfacl` installed, `--fix` offers named ACLs
+for missing configuration access. Review each path before accepting. It grants
+directory traversal (`--x`) and file read access (`r--`) only where needed,
+then tests access as the service account. The account can read all credentials
+in each file. Approval is separate from service migration. Declining an ACL
+stops the pipe change. Earlier approved repairs remain in effect.
+
+Administrators can also manage permissions manually. For `user=vmail` the
+equivalent file grants for this example are
+
+```bash
+sudo setfacl -m u:vmail:r-- /etc/postfixadmin/vacation.ini
+sudo setfacl -m u:vmail:r-- /var/www/html/postfixadmin/pfa-config/config.local.php
+```
+
+A manual `chmod o+r` would expose credentials to other local users.
+The script never grants world access.
 
 Example master.cf entry:
 
 ```text
-vacation    unix  -       n       n       -       -       pipe
-  flags=Rq user=vmail argv=/usr/bin/php /path/to/pfa-laravel/scripts/vacation.php -f ${sender} -- ${recipient}
+vacation unix - n n - - pipe flags=Rq
+        user=vmail argv=/usr/bin/php /path/to/pfa-laravel/scripts/vacation.php -f ${sender} -- ${recipient}
 ```
 
-The transport accepts one recipient per execution. Unless the default limit is
-already one, set vacation_destination_recipient_limit = 1 in main.cf. The CLI
-reports a mismatched limit without changing main.cf. Review the results, rerun
---check and reload Postfix after configuration changes. No reload is automatic.
+Vacation accepts one recipient per execution. After verifying the service,
+`--fix` sets `vacation_destination_recipient_limit = 1` with `postconf -e`
+when needed and reads it back. The global limit is unchanged.
+Rerun `sudo php scripts/vacation.php --check` and reload Postfix after a
+successful check. No reload is automatic.
 
 ## 14. Upgrade an existing installation
 
@@ -555,7 +582,7 @@ PHP or Perl interpreter. Custom wrappers and unsupported options require manual 
 | External PHP copy such as `/opt/postfixadmin/vacation.php` | Preserve the original as `vacation.php.pre-pfa` alongside it and replace the old path with a symlink to the project launcher. An existing backup is never overwritten. |
 | Perl script | Change the Postfix command only. Leave the Perl script and its configuration untouched. Import or review settings separately before switching. |
 | Retired project path `ADDITIONS/VIRTUAL_VACATION/vacation.php` | Update the pipe even if the old file has already been removed. No directory or link is created there. |
-| Current project launcher | No path migration is needed. |
+| Current project launcher | Redundant path arguments can be removed after confirmation. |
 
 For a recognized legacy path, `--fix` prints the current and proposed service
 and any compatibility link before applying repairs. Answer yes to approve.

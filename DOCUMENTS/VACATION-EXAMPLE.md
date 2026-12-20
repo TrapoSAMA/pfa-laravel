@@ -80,11 +80,11 @@ It updates the relay query automatically. No manual SQL edit is needed.
 
 The example starts with these `main.cf` settings.
 Preserve any other required routes. On a new host without a static map, omit
-the `hash:` entry. The CLI does not edit `main.cf`.
+the `hash:` entry. The repair changes only the Vacation recipient limit in `main.cf`.
 
 ```ini
 transport_maps = hash:/etc/postfix/transport, proxy:mysql:/etc/postfix/sql/mysql_transport_maps.cf
-vacation_destination_recipient_limit = 1
+vacation_destination_recipient_limit = 50
 ```
 
 The old `/etc/postfix/transport` contains `autoreply.example.org vacation:`.
@@ -107,13 +107,14 @@ php scripts/vacation.php --check
 With administrative permissions, run the repair from the trusted project directory.
 
 ```bash
-php scripts/vacation.php --fix --pipe-user vmail
+sudo php scripts/vacation.php --fix --pipe-user vmail
 ```
 
 For an existing service the current account is retained. For a missing service
 `--pipe-user` selects the new account. Review the proposed command and paths.
-Only a recognized legacy migration prompts for confirmation. **On a fresh
-installation, repairs can proceed immediately.**
+Confirm the migration, then review any ACL prompts for the account named
+in `master.cf`. The tool verifies access before switching the service and
+sets `vacation_destination_recipient_limit = 1` without changing the global limit.
 
 ```text
 Preserve /opt/postfixadmin/vacation.php.pre-pfa and link /opt/postfixadmin/vacation.php -> /var/www/html/postfixadmin/scripts/vacation.php

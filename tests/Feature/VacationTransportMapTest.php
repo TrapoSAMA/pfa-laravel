@@ -65,7 +65,27 @@ final class VacationTransportMapTest extends TestCase
             return $fail ? null : ($result ?: null);
         });
 
-        return $map->check(self::DOMAIN, $fix, fn () => $this->db, 'p_alias_domain');
+        return $map->check(self::DOMAIN, $fix, fn () => $this->db, 'p_alias_domain', 'p_alias');
+    }
+
+    public function test_domain_migration_preserves_forwarding_and_checks_new_route_first(): void
+    {
+        $this->db->exec("CREATE TABLE p_alias(address TEXT, goto TEXT, modified TEXT);
+            INSERT INTO p_alias VALUES('a@example.org','forward@example.org,a#example.org@old.example.org,a@example.org',NULL);
+            INSERT INTO p_alias_domain VALUES('old.example.org','vacation',1,NULL,NULL),('unrelated.example.org','relay.example.org',1,NULL,NULL)");
+        foreach ([[false, false], [true, true]] as [$fix, $failedLookup]) {
+            try {
+                $this->sql($fix, $failedLookup);
+                self::fail('Expected migration to stop');
+            } catch (RuntimeException $e) {
+                self::assertStringContainsString($fix ? 'lookup failed' : 'Run --fix', $e->getMessage());
+            }
+            self::assertStringContainsString('@old.example.org', $this->db->query('SELECT goto FROM p_alias')->fetchColumn());
+        }
+        self::assertStringContainsString('1 mailbox aliases updated', $this->sql(true));
+        self::assertSame('forward@example.org,a#example.org@'.self::DOMAIN.',a@example.org', $this->db->query('SELECT goto FROM p_alias')->fetchColumn());
+        self::assertSame(2, $this->db->query('SELECT COUNT(*) FROM p_alias_domain')->fetchColumn());
+        self::assertStringNotContainsString('Replaced', $this->sql(true));
     }
 
     public function test_sql_check_repair_and_second_run(): void

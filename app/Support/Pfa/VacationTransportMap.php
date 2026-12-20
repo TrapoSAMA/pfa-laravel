@@ -24,7 +24,7 @@ final class VacationTransportMap
     }
 
     /** @param Closure(): PDO $connect */
-    public function check(string $domain, bool $fix, Closure $connect, string $table): string
+    public function check(string $domain, bool $fix, Closure $connect, string $table, string $aliases = 'alias'): string
     {
         if (! filter_var($domain, FILTER_VALIDATE_DOMAIN, FILTER_FLAG_HOSTNAME) || ! preg_match('/^[a-zA-Z_][a-zA-Z0-9_]*$/D', $table)) {
             throw new RuntimeException('Invalid vacation domain or alias table');
@@ -84,6 +84,12 @@ final class VacationTransportMap
 
         $changes = [];
         $db = $connect();
+        $stale = $db->prepare("SELECT alias_domain FROM $table WHERE target_domain='vacation' AND alias_domain<>?");
+        $stale->execute([$domain]);
+        $previous = $stale->fetchAll(PDO::FETCH_COLUMN);
+        if ($previous && ! $fix) {
+            throw new RuntimeException('Vacation domain changed: '.implode(', ', $previous)." -> $domain. Run --fix.");
+        }
         $select = $db->prepare("SELECT target_domain, active, modified FROM $table WHERE alias_domain = ?");
         $select->execute([$domain]);
         $row = $select->fetch(PDO::FETCH_ASSOC);
@@ -147,6 +153,10 @@ final class VacationTransportMap
                     });
                 $changes[] = "$path: previous query commented and new query enabled";
             }
+            if ($previous) {
+                $count = $this->moveRecipients($db, $table, $aliases, $previous, $domain);
+                $changes[] = 'Replaced '.implode(', ', $previous)." with $domain ($count mailbox aliases updated)";
+            }
         } catch (Throwable $error) {
             if (! $changedRow) {
                 throw $error;
@@ -164,6 +174,65 @@ final class VacationTransportMap
         }
 
         return implode('. ', [...$changes, "$map $domain => vacation:"]);
+    }
+
+    /** Only replace the mailbox's own encoded recipient. Preserve ordinary forwarding destinations. */
+    private function moveRecipients(PDO $db, string $table, string $aliases, array $previous, string $domain): int
+    {
+        if (! preg_match('/^[a-zA-Z_][a-zA-Z0-9_]*$/D', $aliases)) {
+            throw new RuntimeException('Invalid alias table name');
+        }
+        $count = 0;
+        $db->beginTransaction();
+        try {
+            $read = $db->prepare("SELECT address, goto FROM $aliases WHERE goto LIKE ?".($db->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql' ? ' FOR UPDATE' : ''));
+            $save = $db->prepare("UPDATE $aliases SET goto=?, modified=CURRENT_TIMESTAMP WHERE address=? AND goto=?");
+            $remove = $db->prepare("DELETE FROM $table WHERE alias_domain=? AND target_domain='vacation'");
+            foreach ($previous as $old) {
+                if (! filter_var($old, FILTER_VALIDATE_DOMAIN, FILTER_FLAG_HOSTNAME)) {
+                    throw new RuntimeException('Invalid previous Vacation domain');
+                }
+                $read->execute(['%#%@'.$old.'%']);
+                foreach ($read->fetchAll(PDO::FETCH_ASSOC) as $row) {
+                    $prefix = str_replace('@', '#', $row['address']).'@';
+                    $targets = explode(',', $row['goto']);
+                    $updated = [];
+                    $found = false;
+                    $added = false;
+                    foreach ($targets as $target) {
+                        if (strcasecmp(trim($target), $prefix.$old) === 0) {
+                            $found = true;
+                            $target = $prefix.$domain;
+                        }
+                        if (strcasecmp(trim($target), $prefix.$domain) === 0) {
+                            if ($added) {
+                                continue;
+                            }
+                            $added = true;
+                        }
+                        $updated[] = $target;
+                    }
+                    if (! $found) {
+                        continue;
+                    }
+                    $save->execute([implode(',', $updated), $row['address'], $row['goto']]);
+                    if ($save->rowCount() !== 1) {
+                        throw new RuntimeException('Mailbox alias changed during migration');
+                    }
+                    $count++;
+                }
+                $remove->execute([$old]);
+                if ($remove->rowCount() !== 1) {
+                    throw new RuntimeException('Vacation route changed during migration');
+                }
+            }
+            $db->commit();
+        } catch (Throwable $error) {
+            $db->rollBack();
+            throw $error;
+        }
+
+        return $count;
     }
 
     private function edit(string $path, string $type, string $map, Closure $transform, Closure $verify): void

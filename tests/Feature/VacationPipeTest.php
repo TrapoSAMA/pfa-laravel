@@ -95,7 +95,12 @@ final class VacationPipeTest extends TestCase
         $result = $pipe->service(null, $this->dir, true, $name);
         self::assertStringContainsString('Created and verified', $result['detail']);
         $after = file_get_contents($master);
-        self::assertStringStartsWith($smtp, $after);
+        self::assertStringStartsWith($smtp."vacation unix - n n - - pipe flags=Rq\n        user=", $after);
+        self::assertStringNotContainsString('--postfixadmin-root', $after);
+        file_put_contents($this->dir.'/main.cf', "default_destination_recipient_limit = 50\nvacation_destination_recipient_limit = 50\n");
+        self::assertStringContainsString('Updated main.cf', $pipe->recipientLimit(true));
+        self::assertSame('vacation_destination_recipient_limit = 1', $pipe->recipientLimit(true));
+        self::assertStringContainsString('default_destination_recipient_limit = 50', file_get_contents($this->dir.'/main.cf'));
         self::assertStringContainsString('-f ${sender} -- ${recipient}', preg_replace('/\s+/', ' ', $after));
         $pipe->service(null, $this->dir, true, $name);
         self::assertSame($after, file_get_contents($master));
@@ -127,6 +132,21 @@ final class VacationPipeTest extends TestCase
         });
     }
 
+    public function test_shortens_generated_service_but_keeps_a_custom_ini(): void
+    {
+        $pipe = $this->migratingPipe();
+        $ini = $this->dir.'/custom.ini';
+        file_put_contents($ini, "[postfixadmin]\nroot = \"$this->dir\"\n");
+        $this->service = str_replace('/vacation.php -f ', "/scripts/vacation.php --config $ini --postfixadmin-root $this->dir -f ", $this->service);
+        $plan = $pipe->migration($ini, $this->dir);
+        self::assertNotNull($plan);
+        self::assertNull($plan['backup']);
+        $pipe->migrate($plan, $ini, $this->dir);
+        self::assertStringContainsString("--config $ini -f ", $this->service);
+        self::assertStringNotContainsString('--postfixadmin-root', $this->service);
+        self::assertNull($pipe->migration($ini, $this->dir));
+    }
+
     public function test_migrate_removed_project_path_without_recreating_the_directory(): void
     {
         $pipe = $this->migratingPipe();
@@ -150,7 +170,7 @@ final class VacationPipeTest extends TestCase
         self::assertNull($plan['backup']);
         self::assertSame($original, $this->service);
         $pipe->migrate($plan, null, $this->dir);
-        self::assertStringContainsString('argv='.PHP_BINARY.' '.$this->dir.'/scripts/vacation.php', $this->service);
+        self::assertStringContainsString('argv='.(realpath('/usr/bin/php') === realpath(PHP_BINARY) ? '/usr/bin/php' : PHP_BINARY).' '.$this->dir.'/scripts/vacation.php', $this->service);
         self::assertFalse(is_link($perl));
         self::assertFileDoesNotExist($perl.'.pre-pfa');
         self::assertSame('original Perl file', file_get_contents($perl));

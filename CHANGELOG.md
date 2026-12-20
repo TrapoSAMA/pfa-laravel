@@ -4,6 +4,11 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ## Unreleased
 
+### Fixed
+
+- Require root or sudo for Vacation `--fix`. Offer and verify minimal pipe-account ACLs on configuration paths. Keep the existing PFA database connection. Shorten standard launcher arguments, format the service on two lines and repair the Vacation recipient limit without changing global defaults.
+- Verify the configured autoreply domain, migrate encoded mailbox destinations and retire obsolete Vacation mappings. Synchronize the INI domain override when present. Update installation and migration guides and add regression tests.
+
 ## 4.1.0-rc.6 (2026-12-19)
 
 ### Added

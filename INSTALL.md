@@ -389,7 +389,7 @@ or `www-data` (UID 33) on Debian and Ubuntu. Check the PHP-FPM pool's
 | `/etc/postfixadmin/vacation.ini` | The Postfix Vacation pipe account and CLI administrators. The web form and `--expire` do not need access. |
 | `/etc/postfixadmin/fetchmail.ini` | The account running [Fetchmail](DOCUMENTS/FETCHMAIL.md#runtime-directory) reads this file. The web form does not require it. |
 
-For Vacation, check the actual pipe account specified in `master.cf`.
+Run `sudo php scripts/vacation.php --fix` for repairs. It offers per-account ACLs and verifies the Vacation recipient limit. Check the actual pipe account specified in `master.cf`.
 For example, run `runuser -u vacation -- test -r /etc/postfixadmin/vacation.ini` as root.
 Review existing ACLs after upgrading. Remove grants used only by the old web selector
 once you confirm the same account does not run the pipe.

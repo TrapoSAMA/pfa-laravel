@@ -51,7 +51,8 @@ PHP);
             $ini = $dir.'/vacation.ini';
             $iniText = "[postfixadmin]\nroot = \"$root\"\n";
             file_put_contents($ini, $iniText);
-            self::assertStringContainsString('fixture map loaded', $run('--fix', '--config', $ini));
+            $rootAccess = function_exists('posix_geteuid') && posix_geteuid() === 0;
+            self::assertStringContainsString($rootAccess ? 'fixture map loaded' : '--fix requires root', $run('--fix', '--config', $ini));
             self::assertSame($iniText, file_get_contents($ini));
             $tail = "[logging]\r\nsyslog = true\r\n; keep this comment\r\n";
             $legacy = $iniText."[reply_intervals]\r\nday = 1\r\n; once = 0\r\n".$tail;
@@ -61,12 +62,21 @@ PHP);
             self::assertStringContainsString('Obsolete [reply_intervals]', $check);
             self::assertStringContainsString('Run --fix', $check);
             self::assertSame($legacy, file_get_contents($ini));
-            self::assertStringContainsString('Removed obsolete [reply_intervals]', $run('--fix', '--config', $ini));
-            self::assertSame($iniText.$tail, file_get_contents($ini));
-            clearstatcache(true, $ini);
-            self::assertSame(0640, fileperms($ini) & 0777);
-            self::assertStringNotContainsString('Reply intervals', $run('--fix', '--config', $ini));
-            self::assertSame($iniText.$tail, file_get_contents($ini));
+            if ($rootAccess) {
+                self::assertStringContainsString('Removed obsolete [reply_intervals]', $run('--fix', '--config', $ini));
+                self::assertSame($iniText.$tail, file_get_contents($ini));
+                clearstatcache(true, $ini);
+                self::assertSame(0640, fileperms($ini) & 0777);
+                self::assertStringNotContainsString('Reply intervals', $run('--fix', '--config', $ini));
+                self::assertSame($iniText.$tail, file_get_contents($ini));
+                file_put_contents($ini, $iniText."[vacation]\ndomain = old.example.org\n".$tail);
+                self::assertStringContainsString('Run --fix', $run('--check', '--config', $ini));
+                self::assertStringContainsString('Updated vacation.ini domain', $run('--fix', '--config', $ini));
+                self::assertSame($iniText."[vacation]\ndomain = \"autoreply.example.org\"\n".$tail, file_get_contents($ini));
+            } else {
+                self::assertStringContainsString('sudo', $run('--fix', '--config', $ini));
+                self::assertSame($legacy, file_get_contents($ini));
+            }
             self::assertStringContainsString('fixture map loaded', $check);
             self::assertMatchesRegularExpression('/Vacation pipe\s+FAILED/', $check);
             self::assertMatchesRegularExpression('/Recipient limit\s+NOT TESTED/', $check);

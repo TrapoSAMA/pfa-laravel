@@ -135,7 +135,7 @@ PHP);
             self::assertSame($dir.'/custom.ini', trim($run('--show-config-path')->getOutput()));
             file_put_contents($dir.'/override.ini', $ini);
             self::assertSame($dir.'/override.ini', trim($run('--show-config-path', '--config', $dir.'/override.ini')->getOutput()));
-            $missing = $run('--fix', '--config', $dir.'/missing.ini');
+            $missing = $run('--check', '--config', $dir.'/missing.ini');
             self::assertSame(78, $missing->getExitCode());
             self::assertStringContainsString('missing.ini', $missing->getErrorOutput());
         } finally {

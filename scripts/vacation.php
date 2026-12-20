@@ -104,6 +104,10 @@ final class VacationCli
             }
             $arguments = $this->parseArguments($argv);
 
+            if ($arguments['fix'] && (!function_exists('posix_geteuid') || posix_geteuid() !== 0)) {
+                $this->writeError("ERROR: --fix requires root and PHP POSIX. Run sudo php scripts/vacation.php --fix." . PHP_EOL);
+                return 77;
+            }
             if ($arguments['version']) {
                 $this->write(self::VERSION . PHP_EOL);
                 return 0;
@@ -1133,7 +1137,7 @@ final class VacationCli
             : new CheckResult('Logging', 'File', 'FAILED', $path !== '' ? $path : 'logging.file is empty');
     }
 
-    private function removeObsoleteIntervals(string $path): void
+    private function repairIni(string $path, bool $intervals, ?string $domain): void
     {
         // Keep the inode so that ownership, permissions and ACLs survive the upgrade.
         $file = @fopen($path, 'r+b');
@@ -1146,13 +1150,22 @@ final class VacationCli
             }
             $original = stream_get_contents($file);
             $expected = $original === false ? false : @parse_ini_string($original, true, INI_SCANNER_RAW);
-            if (!is_array($expected['reply_intervals'] ?? null)) {
+            if ($expected === false) {
                 throw new ConfigurationException('Configuration changed. Run --check again.');
             }
-            unset($expected['reply_intervals']);
-            $updated = preg_replace('/^\h*\[reply_intervals\][^\n]*(?:\n(?!\h*\[)[^\n]*)*\n?/m', '', $original);
+            $updated = $original;
+            if ($intervals) {
+                unset($expected['reply_intervals']);
+                $updated = preg_replace('/^\h*\[reply_intervals\][^\n]*(?:\n(?!\h*\[)[^\n]*)*\n?/m', '', $updated);
+            }
+            if ($domain !== null && $updated !== null) {
+                $expected['vacation']['domain'] = $domain;
+                $updated = preg_replace_callback('/^\h*\[vacation\][^\n]*(?:\n(?!\h*\[)[^\n]*)*/m',
+                    fn ($match) => preg_replace('/^\h*domain\h*=[^\r\n]*/m', 'domain = "'.$domain.'"', $match[0]),
+                    $updated);
+            }
             if ($updated === null || @parse_ini_string($updated, true, INI_SCANNER_RAW) !== $expected) {
-                throw new ConfigurationException('Cannot safely remove [reply_intervals]. Check vacation.ini manually.');
+                throw new ConfigurationException('Cannot safely update vacation.ini. Review it manually.');
             }
             $replace = function (string $contents) use ($file, $path): void {
                 $error = "Cannot save {$path}";
@@ -1198,7 +1211,9 @@ final class VacationCli
             : new CheckResult('Configuration', 'PostfixAdmin config', 'FAILED', $settings['error']);
 
         if (!$dependenciesOnly) {
-            $vacationDomain = trim((string)($configuration['vacation_domain'] ?? ''));
+            $configuredDomain = trim((string)($configuration['vacation_domain'] ?? ''));
+            $vacationDomain = trim((string)($postfixAdmin['vacation_domain'] ?? $configuredDomain));
+            $domainChanged = $configuredDomain !== $vacationDomain;
             $results[] = $vacationDomain !== ''
                 ? new CheckResult('Configuration', 'Vacation domain', 'OK', $vacationDomain)
                 : new CheckResult(
@@ -1221,7 +1236,10 @@ final class VacationCli
             try {
                 $this->loadSupportClass('PostfixCommand', $root);
                 $this->loadSupportClass('VacationPipe', $root);
-                $pipe = new VacationPipe();
+                $pipe = new VacationPipe(approveAccess: function (string $user, string $permissions, string $path) use ($arguments): bool {
+                    $this->write("Proposed ACL: setfacl -m u:{$user}:{$permissions} {$path}" . PHP_EOL);
+                    return $this->confirm('Grant the pipe account this access?', $arguments['non_interactive']);
+                });
                 $migration = $pipe->migration($settings['path'], $root);
                 if ($migration !== null) {
                     $results[] = new CheckResult('Postfix', 'Legacy path', 'WARNING', $migration['source'] . ' -> ' . $migration['target']);
@@ -1239,7 +1257,7 @@ final class VacationCli
         if (!$dependenciesOnly && $path !== null && $settings['obsoleteIntervals']) {
             if ($arguments['fix'] && $postfixAdmin !== null) {
                 try {
-                    $this->removeObsoleteIntervals($path);
+                    $this->repairIni($path, true, null);
                     $results[] = new CheckResult('Configuration', 'Reply intervals', 'OK', "Removed obsolete [reply_intervals] from {$path}");
                 } catch (Throwable $exception) {
                     $arguments['fix'] = false;
@@ -1253,8 +1271,8 @@ final class VacationCli
         $mapVerified = false;
         if (!$dependenciesOnly && $postfixAdmin !== null && $vacationDomain !== '') {
             try {
-                if ($vacationDomain !== trim((string)($postfixAdmin['vacation_domain'] ?? ''))) {
-                    throw new ConfigurationException('Align vacation.ini domain with PostfixAdmin vacation_domain first');
+                if ($domainChanged && !$arguments['fix']) {
+                    throw new ConfigurationException('Vacation domain differs in vacation.ini. Run --fix to synchronize with PostfixAdmin.');
                 }
                 $this->loadSupportClass('PostfixCommand', $root);
                 $this->loadSupportClass('VacationTransportMap', $root);
@@ -1263,8 +1281,13 @@ final class VacationCli
                     $vacationDomain,
                     $arguments['fix'],
                     fn () => $this->connectDatabase($configuration),
-                    $configuration['resolved_tables']['alias_domain'] ?? 'alias_domain',
+                    $postfixAdmin['resolved_tables']['alias_domain'] ?? 'alias_domain',
+                    $postfixAdmin['resolved_tables']['alias'] ?? 'alias',
                 );
+                if ($domainChanged && $path !== null) {
+                    $this->repairIni($path, false, $vacationDomain);
+                    $details .= ". Updated vacation.ini domain to {$vacationDomain}";
+                }
                 $mapVerified = true;
                 $results[] = new CheckResult('Postfix', 'Transport map', 'OK', $details);
             } catch (Throwable $exception) {
@@ -1288,7 +1311,7 @@ final class VacationCli
                 $results[] = new CheckResult('Postfix', 'Recipient limit', 'NOT TESTED', 'verify the Vacation pipe first');
             } else {
                 try {
-                    $results[] = new CheckResult('Postfix', 'Recipient limit', 'OK', $pipe->recipientLimit());
+                    $results[] = new CheckResult('Postfix', 'Recipient limit', 'OK', $pipe->recipientLimit($fix));
                 } catch (Throwable $exception) {
                     $results[] = new CheckResult('Postfix', 'Recipient limit', 'FAILED', $exception->getMessage());
                 }
@@ -1318,10 +1341,15 @@ final class VacationCli
         if (str_ends_with($plan['source'], '.pl')) {
             $this->write('The Perl script and settings will remain unchanged. Verify PHP settings before switching.' . PHP_EOL);
         }
+        return $this->confirm('Apply transport repairs and migrate this service?', $nonInteractive);
+    }
+
+    private function confirm(string $question, bool $nonInteractive): bool
+    {
         if ($nonInteractive) {
             return false;
         }
-        $this->write('Apply transport repairs and migrate this service? [y/N] ');
+        $this->write($question . ' [y/N] ');
         $answer = fgets($this->input);
         return $answer !== false && in_array(strtolower(trim($answer)), ['yes', 'y', 'si', 'sí', 's'], true);
     }
