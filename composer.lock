@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "47d9577a74ac45899d3d49b78b8e1575",
+    "content-hash": "51e3772c0c9a216a75ffb6cb87cc1fcf",
     "packages": [
         {
             "name": "bacon/bacon-qr-code",
@@ -2907,51 +2907,6 @@
             ],
             "time": "2026-08-24T00:54:40+00:00",
             "published-time": "2026-08-24T01:09:05+00:00"
-        },
-        {
-            "name": "postfixadmin/password-hashing",
-            "version": "0.0.2",
-            "source": {
-                "type": "git",
-                "url": "https://github.com/postfixadmin/pacrypt.git",
-                "reference": "20d8714d3e587570bf2336259e53c4aae0813ad5"
-            },
-            "dist": {
-                "type": "zip",
-                "url": "https://api.github.com/repos/postfixadmin/pacrypt/zipball/20d8714d3e587570bf2336259e53c4aae0813ad5",
-                "reference": "20d8714d3e587570bf2336259e53c4aae0813ad5",
-                "shasum": ""
-            },
-            "require": {
-                "php": ">=7.4"
-            },
-            "require-dev": {
-                "friendsofphp/php-cs-fixer": "*",
-                "phpunit/phpunit": "^8|^9",
-                "psalm/phar": "^5"
-            },
-            "type": "library",
-            "autoload": {
-                "psr-4": {
-                    "PostfixAdmin\\PasswordHashing\\": "src"
-                }
-            },
-            "notification-url": "https://packagist.org/downloads/",
-            "license": [
-                "GPL-2.0"
-            ],
-            "authors": [
-                {
-                    "name": "David Goodwin",
-                    "email": "david@codepoets.co.uk"
-                }
-            ],
-            "description": "Routines to generate password hashes, useful for Dovecot or Courier Mail servers",
-            "support": {
-                "issues": "https://github.com/postfixadmin/pacrypt/issues",
-                "source": "https://github.com/postfixadmin/pacrypt/tree/0.0.2"
-            },
-            "time": "2025-02-21T13:35:53+00:00"
         },
         {
             "name": "psr/clock",

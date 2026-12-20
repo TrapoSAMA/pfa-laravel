@@ -1315,7 +1315,7 @@ function pacrypt($pw, $pw_db = "", $username = '')
         $pw_db = null;
     }
 
-    $hasher = new \PostfixAdmin\PasswordHashing\Crypt($mechanism);
+    $hasher = new \App\Support\Pfa\PasswordHasher($mechanism);
     $hashed = $hasher->crypt($pw, $pw_db);
 
     if ($legacy_md5crypt && empty($pw_db) && strncmp($hashed, '{MD5-CRYPT}', 11) == 0) {

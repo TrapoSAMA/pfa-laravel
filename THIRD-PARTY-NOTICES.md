@@ -26,7 +26,7 @@ Distribute the following notices with the current frontend assets.
 
 | Component | Version | License notice |
 | --- | --- | --- |
-| Tabler | 1.8.2 | [MIT](public/assets/tabler/LICENSE) |
+| Tabler | 1.8.4 | [MIT](public/assets/tabler/LICENSE) |
 | Tabler Icons | 3.34.1 | [MIT](public/assets/tabler/LICENSE.icons) |
 | Popper, incorporated in the Tabler JavaScript | 2.11.8 | [MIT](licenses/popper/LICENSE.md) |
 
@@ -40,9 +40,7 @@ for earlier builds.
 The release ZIP contains the application, its built frontend assets, and
 `composer.json` and `composer.lock`. It excludes `vendor/`. The lockfile
 describes which PHP packages Composer downloads during installation, including
-[PhpOption 1.10.0](https://github.com/schmittjoh/php-option) under Apache-2.0 and
-[PostfixAdmin Password Hashing 0.0.2](https://github.com/postfixadmin/pacrypt),
-which declares the [legacy GPL-2.0 identifier](https://spdx.org/licenses/GPL-2.0.html).
+[PhpOption 1.10.0](https://github.com/schmittjoh/php-option) under Apache-2.0.
 
 If a future package includes those Composer dependencies, review the upstream
 grants for that distribution. The Free Software Foundation identifies

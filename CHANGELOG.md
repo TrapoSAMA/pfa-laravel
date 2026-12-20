@@ -6,6 +6,12 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ### Changed
 
+- Replace the Composer password-hashing dependency with the internal
+  PasswordHasher service. Existing passwords and configuration remain in place.
+  Run Composer install during the update. No database migration is required.
+
+- Update Tabler to 1.8.4.
+
 - Declared GPL-2.0-or-later in Composer and the README. The full GPLv2 text
   is now in [LICENSE](LICENSE). Third-party notices and release packaging
   guidance moved to [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
