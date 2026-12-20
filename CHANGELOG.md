@@ -4,6 +4,8 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ## Unreleased
 
+## 4.1.0-rc.6 (2026-12-19)
+
 ### Fixed
 
 - Remove the confirmed legacy Vacation PHP path after verifying the new Postfix service. Skip backup and symlink creation, preserve Perl and pre-existing backups, and update the migration example and tests.
@@ -11,13 +13,11 @@ This file records user-visible changes, configuration changes, and upgrade notes
 - Require root or sudo for Vacation `--fix`. Offer and verify minimal pipe-account ACLs on configuration paths. Keep the existing PFA database connection. Shorten standard launcher arguments, format the service on two lines and repair the Vacation recipient limit without changing global defaults.
 - Verify the configured autoreply domain, migrate encoded mailbox destinations and retire obsolete Vacation mappings. Synchronize the INI domain override when present. Update installation and migration guides and add regression tests.
 
-## 4.1.0-rc.6 (2026-12-19)
-
 ### Added
 
-- Offer an interactive migration of legacy Vacation pipes to scripts/vacation.php. Preserve external PHP copies as .pre-pfa and link their old paths. Leave Perl files untouched. Declined or unattended legacy migrations perform read-only checks.
+- Offer an interactive migration of legacy Vacation pipes to scripts/vacation.php. Leave Perl files untouched. Declined or unattended legacy migrations perform read-only checks.
 
-- Check the Postfix Vacation pipe, service permissions and recipient limit. After MySQL verification, --fix can install a missing vacation/unix service in master.cf, verify it with postconf and report the result. Use --pipe-user to select the account. Existing services require confirmation to migrate. The command leaves main.cf unchanged.
+- Check the Postfix Vacation pipe, service permissions and recipient limit. After MySQL verification, --fix can install a missing vacation/unix service in master.cf, verify it with postconf and report the result. Use --pipe-user to select the account. Existing services require confirmation to migrate.
 
 - Add scripts/vacation.php as a CLI entry point for the existing Vacation transport and diagnostics. Use --expire for the existing expiration job or --expire --dry-run to count expired entries. External installations can copy or symlink this executable.
 
