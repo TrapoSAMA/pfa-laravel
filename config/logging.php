@@ -51,6 +51,14 @@ return [
     */
 
     'channels' => [
+        'api_audit' => [
+            'driver' => 'daily',
+            'path' => storage_path('logs/api-audit.log'),
+            'days' => 30,
+            'permission' => 0600,
+            'locking' => true,
+        ],
+
 
         'stack' => [
             'driver' => 'stack',

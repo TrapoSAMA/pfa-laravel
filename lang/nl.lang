@@ -81,6 +81,13 @@ $PALANG['pMenu_password'] = 'Wachtwoord';
 $PALANG['pMenu_totp'] = 'Top';
 $PALANG['pMenu_totp_exceptions'] = 'ToTP uitzondering';
 $PALANG['pMenu_app_passwords'] = 'Applicatie wachtwoorden';
+$PALANG['pMenu_api_tokens'] = 'API-tokens'; # XXX
+$PALANG['api_permissions'] = 'Rechten'; # XXX
+$PALANG['api_renew'] = 'Vernieuwen'; # XXX
+$PALANG['api_last_used'] = 'Laatst gebruikt'; # XXX
+$PALANG['api_once'] = 'Kopieer dit token nu. Het wordt maar één keer getoond.'; # XXX
+$PALANG['api_create'] = 'Aanmaken'; # XXX
+$PALANG['api_replace'] = 'Token vernieuwen en de vorige sleutel ongeldig maken?'; # XXX
 $PALANG['pMenu_viewlog'] = 'Laat log zien';
 $PALANG['pMenu_logout'] = 'Uitloggen';
 

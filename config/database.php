@@ -8,6 +8,7 @@ return [
 
     'connections' => [
         // Host, credentials, table prefix and TLS come from pfa-config/config.local.php.
+        'pfa_api' => ['driver' => 'pfa_api'],
         'pfa_mysql' => [
             'driver' => 'mysql',
             'prefix_indexes' => true,

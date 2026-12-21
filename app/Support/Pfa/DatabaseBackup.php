@@ -16,6 +16,12 @@ final class DatabaseBackup
         'quota', 'quota2', 'totp_exception_address', 'vacation', 'vacation_notification',
     ];
 
+    /** @return list<string> */
+    private function tables(): array
+    {
+        return check_db_version(false) >= 1861 ? [...self::TABLES, 'admin_api_tokens'] : self::TABLES;
+    }
+
     public static function enabled(): bool
     {
         return Config::bool('backup') && (db_mysql() || db_pgsql());
@@ -43,14 +49,18 @@ final class DatabaseBackup
     {
         $command = ['pg_dump', '--no-password', '--no-owner', '--no-privileges', '--strict-names', '--encoding=UTF8'];
         $lookup = $db->prepare('SELECT n.nspname, c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE c.oid = to_regclass(?)');
-        foreach (self::TABLES as $key) {
+        foreach ($this->tables() as $key) {
             $lookup->execute([table_by_key($key)]);
             $row = $lookup->fetch(PDO::FETCH_NUM);
             if (! $row) {
                 throw new RuntimeException('Missing PostgreSQL backup table.');
             }
             // Quote identifiers literally so pg_dump cannot expand a table pattern.
-            $command[] = '--table="'.str_replace('"', '""', $row[0]).'"."'.str_replace('"', '""', $row[1]).'"';
+            $pattern = '"'.str_replace('"', '""', $row[0]).'"."'.str_replace('"', '""', $row[1]).'"';
+            $command[] = '--table='.$pattern;
+            if ($key === 'admin_api_tokens') {
+                $command[] = '--exclude-table-data='.$pattern;
+            }
         }
 
         // Table-only dumps omit the functions required by the quota triggers.
@@ -83,7 +93,7 @@ final class DatabaseBackup
     private function writeDump(PDO $db, $file, string $version): void
     {
         $this->write($file, "-- Postfix Admin $version\n-- Date: ".date(DATE_ATOM)."\n\n");
-        $tables = array_map('table_by_key', self::TABLES);
+        $tables = array_map('table_by_key', $this->tables());
 
         foreach ($tables as $table) {
             $statement = $db->query("SHOW CREATE TABLE $table");
@@ -95,6 +105,9 @@ final class DatabaseBackup
         }
 
         foreach ($tables as $table) {
+            if ($table === table_by_key('admin_api_tokens')) {
+                continue;
+            }
             $rows = $db->query("SELECT * FROM $table");
             if ($rows === false) {
                 throw new RuntimeException('Could not read backup table rows.');

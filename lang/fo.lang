@@ -81,6 +81,13 @@ $PALANG['pMenu_password'] = 'Loyniorð';
 $PALANG['pMenu_totp'] = 'TOTP'; # XXX
 $PALANG['pMenu_totp_exceptions'] = 'TOTP exceptions'; # XXX
 $PALANG['pMenu_app_passwords'] = 'Application passwords'; # XXX
+$PALANG['pMenu_api_tokens'] = 'API-lyklar'; # XXX
+$PALANG['api_permissions'] = 'Heimildir'; # XXX
+$PALANG['api_renew'] = 'Endurnýggja'; # XXX
+$PALANG['api_last_used'] = 'Seinast brúktur'; # XXX
+$PALANG['api_once'] = 'Avrita lykilin nú. Hann verður bert vístur eina ferð.'; # XXX
+$PALANG['api_create'] = 'Stovna'; # XXX
+$PALANG['api_replace'] = 'Endurnýggja lykilin og gera tann gamla ógildigan?'; # XXX
 $PALANG['pMenu_viewlog'] = 'Vís Logg';
 $PALANG['pMenu_logout'] = 'Logga út';
 

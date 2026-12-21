@@ -83,6 +83,13 @@ $PALANG['pMenu_password'] = 'パスワード';
 $PALANG['pMenu_totp'] = 'トピックス';
 $PALANG['pMenu_totp_exceptions'] = 'TOTP例外';
 $PALANG['pMenu_app_passwords'] = 'アプリケーションパスワード';
+$PALANG['pMenu_api_tokens'] = 'API トークン'; # XXX
+$PALANG['api_permissions'] = '権限'; # XXX
+$PALANG['api_renew'] = '更新'; # XXX
+$PALANG['api_last_used'] = '最終使用日時'; # XXX
+$PALANG['api_once'] = '今すぐトークンをコピーしてください。表示は今回限りです。'; # XXX
+$PALANG['api_create'] = '作成'; # XXX
+$PALANG['api_replace'] = 'トークンを更新し、以前のキーを無効にしますか？'; # XXX
 $PALANG['pMenu_viewlog'] = 'ログ表示';
 $PALANG['pMenu_logout'] = 'ログアウト';
 

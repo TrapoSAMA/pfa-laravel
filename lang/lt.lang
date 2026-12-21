@@ -80,6 +80,13 @@ $PALANG['pMenu_password'] = 'Slaptažodis';
 $PALANG['pMenu_totp'] = 'TOTP'; # XXX
 $PALANG['pMenu_totp_exceptions'] = 'TOTP exceptions'; # XXX
 $PALANG['pMenu_app_passwords'] = 'Application passwords'; # XXX
+$PALANG['pMenu_api_tokens'] = 'API prieigos raktai'; # XXX
+$PALANG['api_permissions'] = 'Leidimai'; # XXX
+$PALANG['api_renew'] = 'Atnaujinti'; # XXX
+$PALANG['api_last_used'] = 'Paskutinį kartą naudota'; # XXX
+$PALANG['api_once'] = 'Nukopijuokite raktą dabar. Jis bus parodytas tik kartą.'; # XXX
+$PALANG['api_create'] = 'Sukurti'; # XXX
+$PALANG['api_replace'] = 'Atnaujinti raktą ir panaikinti ankstesnį?'; # XXX
 $PALANG['pMenu_viewlog'] = 'Žurnalas';
 $PALANG['pMenu_logout'] = 'Atsijungti';
 

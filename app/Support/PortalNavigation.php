@@ -27,7 +27,7 @@ final class PortalNavigation
         'pMenu_fetchmail_menu' => 'list',
         'pMenu_security' => 'lock', 'pMenu_password' => 'lock', 'change_password' => 'lock',
         'pMenu_totp' => 'lock', 'pUsersMenu_totp' => 'lock', 'pMenu_totp_exceptions' => 'lock',
-        'pMenu_app_passwords' => 'lock', 'pMenu_viewlog' => 'file-text',
+        'pMenu_api_tokens' => 'key', 'pMenu_app_passwords' => 'lock', 'pMenu_viewlog' => 'file-text',
         'pUpdate_title' => 'refresh', 'pAdminMenu_backup' => 'list',
         'pUsersMenu_vacation' => 'calendar-event', 'pUsersMenu_edit_alias' => 'arrow-forward',
         'pUsersMenu_edit_name' => 'user',
@@ -81,6 +81,9 @@ final class PortalNavigation
             $links['pMenu_totp'] = $links['pUsersMenu_totp'];
             $links['pMenu_totp_exceptions'] = route('postfixadmin.admin.list', ['table' => 'totpexception']);
         }
+        if (Config::bool('api_enabled') && check_db_version(false) >= 1862) {
+            $links['pMenu_api_tokens'] = route('postfixadmin.admin.api_tokens');
+        }
         $domain = $request->query('domain');
         if (is_string($domain) && $domain !== '' && $domain !== '*') {
             $links['add_mailbox'] = route('postfixadmin.admin.edit', ['table' => 'mailbox', 'domain' => $domain]);
@@ -106,7 +109,7 @@ final class PortalNavigation
             ];
         }
         $menu = [...$menu, ...self::orderedMenu($links, [
-            'pMenu_security' => self::securityLinks('pMenu_password', 'pMenu_totp'),
+            'pMenu_security' => [...self::securityLinks('pMenu_password', 'pMenu_totp'), 'pMenu_api_tokens'],
         ])];
         $menu[array_key_last($menu)]['account'] = true;
 

@@ -81,6 +81,13 @@ $PALANG['pMenu_password'] = 'Parool';
 $PALANG['pMenu_totp'] = 'TOTP'; # XXX
 $PALANG['pMenu_totp_exceptions'] = 'TOTP exceptions'; # XXX
 $PALANG['pMenu_app_passwords'] = 'Application passwords'; # XXX
+$PALANG['pMenu_api_tokens'] = 'API pääsuload'; # XXX
+$PALANG['api_permissions'] = 'Õigused'; # XXX
+$PALANG['api_renew'] = 'Uuenda'; # XXX
+$PALANG['api_last_used'] = 'Viimati kasutatud'; # XXX
+$PALANG['api_once'] = 'Kopeeri pääsuluba kohe. Seda kuvatakse ainult üks kord.'; # XXX
+$PALANG['api_create'] = 'Loo'; # XXX
+$PALANG['api_replace'] = 'Kas uuendada pääsuluba ja tühistada eelmine võti?'; # XXX
 $PALANG['pMenu_viewlog'] = 'Vaata logi';
 $PALANG['pMenu_logout'] = 'Logi välja';
 

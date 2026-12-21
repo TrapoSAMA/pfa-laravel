@@ -30,6 +30,15 @@ class AppServiceProvider extends ServiceProvider
             $view->with('navigation', PortalNavigation::forRequest(request(), app(PostfixAdmin::class)));
         });
 
+        \Laravel\Sanctum\Sanctum::usePersonalAccessTokenModel(\App\Models\AdminAccessToken::class);
+        DB::extend('pfa_api', function (): \Illuminate\Database\Connection {
+            if (! function_exists('db_connect')) {
+                $this->app->make(PostfixAdmin::class)->boot();
+            }
+
+            return (new \App\Support\PostfixAdminDatabase('pfa_api'))->connection();
+        });
+
         DB::extend('pfa_mysql', function (array $config, string $name): MySqlConnection {
             $this->app->make(PostfixAdmin::class)->boot();
             if (! db_mysql()) {

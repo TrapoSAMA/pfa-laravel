@@ -2516,3 +2516,28 @@ function upgrade_1860(): void
 {
     _db_add_field('fetchmail', 'validation_state', "VARCHAR(80) NOT NULL DEFAULT ''");
 }
+
+function upgrade_1861(): void
+{
+    $tokens = table_by_key('admin_api_tokens');
+    $id = db_sqlite() ? 'id {AUTOINCREMENT}' : 'id {AUTOINCREMENT} {PRIMARY}';
+    db_query_parsed("
+        CREATE TABLE {IF_NOT_EXISTS} $tokens (
+            $id,
+            tokenable_type varchar(100) NOT NULL,
+            tokenable_id varchar(255) NOT NULL,
+            name varchar(255) NOT NULL,
+            token char(64) NOT NULL UNIQUE,
+            abilities text NULL,
+            last_used_at timestamp NULL,
+            expires_at timestamp NULL,
+            created_at timestamp NULL,
+            updated_at timestamp NULL
+        );
+    ");
+}
+
+function upgrade_1862(): void
+{
+    _db_add_field('admin_api_tokens', 'allowed_ips', 'TEXT NULL');
+}

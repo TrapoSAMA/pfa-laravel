@@ -9,6 +9,7 @@
         "php": ">=8.3 <8.6",
         "endroid/qr-code": "6.0.9",
         "laravel/framework": "^13.17",
+        "laravel/sanctum": "^4",
         "laravel/tinker": "^3.0",
         "shardj/zf1-future": "^1.27.2",
         "spomky-labs/otphp": "^11.5.1"

@@ -38,6 +38,11 @@ Set `PFA_CONFIGURED=true` and set `APP_URL` to the canonical URL of this Laravel
 
 Laravel uses the Postfix Admin connection and schema through its existing handlers and database helpers. Use the file drivers for Laravel sessions and cache. Open /setup.php to check the runtime, generate a setup password hash, check database integrity, or create a global administrator. Schema updates require an explicit POST with the Postfix Admin setup password. Laravel invokes its bundled PFA migration engine in a separate PHP CLI process. Perform maintenance from one installation at a time when both use the same database.
 
+The [administrative REST API](DOCUMENTS/API.md) is disabled by default. Schema
+revision 1862 is required for the token table and optional IP/CIDR restrictions. The two endpoints return the authenticated
+administrator's identity and effective token permissions. Open **API tokens**
+in the administrator account menu over HTTPS to manage your own keys.
+
 The /xmlrpc.php endpoint honors the PFA xmlrpc_enabled setting. Send POST requests with Content-Type text/xml or application/xml and retain Laravel's session cookie after calling login.login. Existing clients must authenticate again when switching to Laravel. Accounts that require TOTP cannot authenticate through XML-RPC.
 
 ## Frontend assets

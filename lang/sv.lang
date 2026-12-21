@@ -81,6 +81,13 @@ $PALANG['pMenu_password'] = 'Lösenord';
 $PALANG['pMenu_totp'] = 'TOTP';
 $PALANG['pMenu_totp_exceptions'] = 'TOTP undantag';
 $PALANG['pMenu_app_passwords'] = 'Applikationslösenord';
+$PALANG['pMenu_api_tokens'] = 'API-token'; # XXX
+$PALANG['api_permissions'] = 'Behörigheter'; # XXX
+$PALANG['api_renew'] = 'Förnya'; # XXX
+$PALANG['api_last_used'] = 'Senast använd'; # XXX
+$PALANG['api_once'] = 'Kopiera denna token nu. Den visas bara en gång.'; # XXX
+$PALANG['api_create'] = 'Skapa'; # XXX
+$PALANG['api_replace'] = 'Förnya token och ogiltigförklara den gamla nyckeln?'; # XXX
 $PALANG['pMenu_viewlog'] = 'Visa logg';
 $PALANG['pMenu_logout'] = 'Logga ut';
 

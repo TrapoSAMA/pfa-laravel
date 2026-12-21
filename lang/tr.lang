@@ -81,6 +81,13 @@ $PALANG['pMenu_password'] = 'Şifre';
 $PALANG['pMenu_totp'] = 'TOTP';
 $PALANG['pMenu_totp_exceptions'] = 'TOTP istisnaları';
 $PALANG['pMenu_app_passwords'] = 'Başvuru şifreleri';
+$PALANG['pMenu_api_tokens'] = 'API belirteçleri'; # XXX
+$PALANG['api_permissions'] = 'İzinler'; # XXX
+$PALANG['api_renew'] = 'Yenile'; # XXX
+$PALANG['api_last_used'] = 'Son kullanım'; # XXX
+$PALANG['api_once'] = 'Belirteci şimdi kopyalayın. Yalnızca bir kez gösterilir.'; # XXX
+$PALANG['api_create'] = 'Oluştur'; # XXX
+$PALANG['api_replace'] = 'Belirteç yenilenip eski anahtar geçersiz kılınsın mı?'; # XXX
 $PALANG['pMenu_viewlog'] = 'Logları İncele';
 $PALANG['pMenu_logout'] = 'Çıkış';
 

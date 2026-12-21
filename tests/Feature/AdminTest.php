@@ -134,7 +134,9 @@ final class AdminTest extends TestCase
         self::assertSame(['other.test'], array_column(db_query_all("SELECT domain FROM test_domain_admins WHERE username = '$target'"), 'domain'));
         self::assertTrue((new Login('admin'))->login($target, self::NEXT));
         self::assertArrayHasKey($target, $edit->search(['active' => 1], [], 1, 1));
+        $issued = \App\Models\ApiAdmin::findOrFail($target)->createToken('delete-test');
         self::assertTrue($edit->remove($target)['saved']);
+        self::assertNull($issued->accessToken->fresh());
         self::assertSame([], db_query_all("SELECT domain FROM test_domain_admins WHERE username = '$target'"));
         self::assertSame(['create_admin', 'edit_admin', 'delete_admin'], array_column(db_query_all("SELECT action FROM test_log WHERE data = '$target' ORDER BY rowid"), 'action'));
     }

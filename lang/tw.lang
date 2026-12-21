@@ -81,6 +81,13 @@ $PALANG['pMenu_password'] = '修改密碼';
 $PALANG['pMenu_totp'] = '附 件';
 $PALANG['pMenu_totp_exceptions'] = '附 件';
 $PALANG['pMenu_app_passwords'] = '申请密码';
+$PALANG['pMenu_api_tokens'] = 'API 權杖'; # XXX
+$PALANG['api_permissions'] = '權限'; # XXX
+$PALANG['api_renew'] = '更新'; # XXX
+$PALANG['api_last_used'] = '上次使用'; # XXX
+$PALANG['api_once'] = '請立即複製此權杖。它只會顯示一次。'; # XXX
+$PALANG['api_create'] = '建立'; # XXX
+$PALANG['api_replace'] = '要更新權杖並使舊金鑰失效嗎？'; # XXX
 $PALANG['pMenu_viewlog'] = '查看日誌';
 $PALANG['pMenu_logout'] = '退出';
 

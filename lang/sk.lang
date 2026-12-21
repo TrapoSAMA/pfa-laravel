@@ -81,6 +81,13 @@ $PALANG['pMenu_password'] = 'Zmeniť heslo';
 $PALANG['pMenu_totp'] = 'TOTP';
 $PALANG['pMenu_totp_exceptions'] = 'TOTP výnimky';
 $PALANG['pMenu_app_passwords'] = 'Aplikačné heslá';
+$PALANG['pMenu_api_tokens'] = 'Tokeny API'; # XXX
+$PALANG['api_permissions'] = 'Oprávnenia'; # XXX
+$PALANG['api_renew'] = 'Obnoviť'; # XXX
+$PALANG['api_last_used'] = 'Posledné použitie'; # XXX
+$PALANG['api_once'] = 'Skopírujte token teraz. Zobrazí sa iba raz.'; # XXX
+$PALANG['api_create'] = 'Vytvoriť'; # XXX
+$PALANG['api_replace'] = 'Obnoviť token a zneplatniť predchádzajúci kľúč?'; # XXX
 $PALANG['pMenu_viewlog'] = 'Prehliadať log';
 $PALANG['pMenu_logout'] = 'Odhlásiť';
 

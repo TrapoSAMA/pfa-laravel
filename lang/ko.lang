@@ -83,6 +83,13 @@ $PALANG['pMenu_password'] = '비밀번호';
 $PALANG['pMenu_totp'] = 'TOTP';
 $PALANG['pMenu_totp_exceptions'] = 'TOTP 예외 설정';
 $PALANG['pMenu_app_passwords'] = '앱 비밀번호';
+$PALANG['pMenu_api_tokens'] = 'API 토큰'; # XXX
+$PALANG['api_permissions'] = '권한'; # XXX
+$PALANG['api_renew'] = '갱신'; # XXX
+$PALANG['api_last_used'] = '마지막 사용'; # XXX
+$PALANG['api_once'] = '지금 토큰을 복사하세요. 한 번만 표시됩니다.'; # XXX
+$PALANG['api_create'] = '생성'; # XXX
+$PALANG['api_replace'] = '토큰을 갱신하고 이전 키를 무효화하시겠습니까?'; # XXX
 $PALANG['pMenu_viewlog'] = '로그 보기';
 $PALANG['pMenu_logout'] = '로그아웃';
 

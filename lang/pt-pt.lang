@@ -82,6 +82,13 @@ $PALANG['pMenu_password'] = 'Alterar Password';
 $PALANG['pMenu_totp'] = 'TOPO';
 $PALANG['pMenu_totp_exceptions'] = 'Excepções TOTP';
 $PALANG['pMenu_app_passwords'] = 'Senhas de aplicação';
+$PALANG['pMenu_api_tokens'] = 'Tokens da API'; # XXX
+$PALANG['api_permissions'] = 'Permissões'; # XXX
+$PALANG['api_renew'] = 'Renovar'; # XXX
+$PALANG['api_last_used'] = 'Última utilização'; # XXX
+$PALANG['api_once'] = 'Copie já o token. Só será apresentado uma vez.'; # XXX
+$PALANG['api_create'] = 'Criar'; # XXX
+$PALANG['api_replace'] = 'Renovar o token e invalidar a chave anterior?'; # XXX
 $PALANG['pMenu_viewlog'] = 'Histórico';
 $PALANG['pMenu_logout'] = 'Sair';
 

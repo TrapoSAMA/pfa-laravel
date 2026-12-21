@@ -81,6 +81,13 @@ $PALANG['pMenu_password'] = 'Mot de passe';
 $PALANG['pMenu_totp'] = 'TOTP';
 $PALANG['pMenu_totp_exceptions'] = 'Exceptions TOTP';
 $PALANG['pMenu_app_passwords'] = 'Mots de passe d\'application';
+$PALANG['pMenu_api_tokens'] = 'Jetons API'; # XXX
+$PALANG['api_permissions'] = 'Autorisations'; # XXX
+$PALANG['api_renew'] = 'Renouveler'; # XXX
+$PALANG['api_last_used'] = 'Dernière utilisation'; # XXX
+$PALANG['api_once'] = 'Copiez ce jeton maintenant. Il ne sera affiché qu’une seule fois.'; # XXX
+$PALANG['api_create'] = 'Créer'; # XXX
+$PALANG['api_replace'] = 'Renouveler le jeton et invalider la clé précédente ?'; # XXX
 $PALANG['pMenu_viewlog'] = 'Journal';
 $PALANG['pMenu_logout'] = 'Déconnexion';
 

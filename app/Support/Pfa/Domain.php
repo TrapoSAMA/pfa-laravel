@@ -174,34 +174,29 @@ final class Domain extends AccountRecord
 
     protected function authorized(): bool
     {
-        return $this->administratorPortal !== 0 && ($this->actor === '' || $this->activeActor()->exists());
+        return $this->administratorPortal !== 0 && ($this->actor === '' || $this->domainScope()->active());
     }
 
-    private function activeActor(): Builder
+    private function domainScope(): DomainScope
     {
-        return $this->database->table('admin')->where('username', $this->actor)->where('active', true);
+        return new DomainScope($this->actor, $this->database);
     }
 
     private function canManage(): bool
     {
         return $this->administratorPortal !== 0
-            && ($this->actor === '' || $this->activeActor()->where('superadmin', true)->exists());
+            && ($this->actor === '' || $this->domainScope()->global());
     }
 
     protected function scope(): Builder
     {
+        if ($this->administratorPortal !== 0 && $this->actor !== '') {
+            return $this->domainScope()->domains();
+        }
+
         $query = $this->database->table(self::TABLE)->where('domain', '<>', 'ALL');
-        if (! $this->authorized()) {
-            return $query->whereRaw('1 = 0');
-        }
-        if ($this->canManage()) {
-            return $query;
-        }
 
-        $assigned = $this->database->table('domain_admins')->select('domain')
-            ->where('username', $this->actor)->where('active', true);
-
-        return $query->where('active', true)->where('backupmx', false)->whereIn('domain', $assigned);
+        return $this->administratorPortal === 0 ? $query->whereRaw('1 = 0') : $query;
     }
 
     /** @return array<string, mixed>|null */

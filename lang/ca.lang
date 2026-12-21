@@ -80,6 +80,13 @@ $PALANG['pMenu_password'] = 'Contrasenya';
 $PALANG['pMenu_totp'] = 'TOTP';
 $PALANG['pMenu_totp_exceptions'] = 'excepcions TOTP';
 $PALANG['pMenu_app_passwords'] = 'contrasenyes d\'aplicació';
+$PALANG['pMenu_api_tokens'] = 'Tokens API'; # XXX
+$PALANG['api_permissions'] = 'Permisos'; # XXX
+$PALANG['api_renew'] = 'Renova'; # XXX
+$PALANG['api_last_used'] = 'Últim ús'; # XXX
+$PALANG['api_once'] = 'Copia el token ara. Només es mostrarà una vegada.'; # XXX
+$PALANG['api_create'] = 'Crea'; # XXX
+$PALANG['api_replace'] = 'Vols renovar el token i invalidar la clau anterior?'; # XXX
 $PALANG['pMenu_viewlog'] = 'Veure Logs';
 $PALANG['pMenu_logout'] = 'Sortir';
 

@@ -284,9 +284,9 @@ connection and table mappings. Restore into an empty test database with
 `psql -X -v ON_ERROR_STOP=1 -d test_restore -f backup.sql`. Create custom
 schemas or external dependencies first. Ownership and grants are omitted.
 
-The download covers the 21 application tables in schema revision 1860,
+The download covers the 22 application tables in schema revision 1862,
 including administrator preferences, broadcast jobs, target domains and
-recipients. It excludes unrelated tables in shared databases. Protect the
+recipients. The backup includes the structure of admin_api_tokens only. Restored databases require new API tokens. It excludes unrelated tables in shared databases. Protect the
 file as sensitive data. Pause broadcast workers before restoring and check
 pending jobs before restarting workers to avoid duplicate delivery.
 Keep full database backups separately and test restoration. External
@@ -344,15 +344,17 @@ Install PFA Laravel in a separate directory and point it at a backup or clone
 first. Copy the applicable database, table-prefix and hook settings to
 `pfa-config/config.local.php`.
 
-PFA Laravel 4.1.0-rc.6 and the current branch target schema revision **1860**.
+PFA Laravel 4.1.0-rc.6 targets schema revision **1860**. The current branch targets **1862**.
 Open `/setup.php` to read the installed revision. The upgrade starts only when
 you submit **Update schema** with the setup password or run the CLI worker.
 
 | Starting database | Required action |
 | --- | --- |
-| PostfixAdmin [master at `ac6a4db`](https://github.com/postfixadmin/postfixadmin/blob/ac6a4db22fe770dfe06678a527881b6d7a6d399d/public/upgrade.php), revision 1859 | Apply revision 1860. It adds `fetchmail.validation_state`. |
-| PostfixAdmin [4.0 branch at `99784a9`](https://github.com/postfixadmin/postfixadmin/blob/99784a9b0d7ddb5e19a415dfa75b79a3c8c0ac80/public/upgrade.php), revision 1852 or earlier | Upgrade directly with PFA Laravel. The worker applies the pending revisions through 1860 for the configured database engine. |
-| Database already upgraded to 1860 | Skip the schema upgrade. |
+| PostfixAdmin [master at `ac6a4db`](https://github.com/postfixadmin/postfixadmin/blob/ac6a4db22fe770dfe06678a527881b6d7a6d399d/public/upgrade.php), revision 1859 | Apply revisions 1860 (Fetchmail validation state), 1861 (administrator API tokens) and 1862 (optional network restrictions). |
+| PostfixAdmin [4.0 branch at `99784a9`](https://github.com/postfixadmin/postfixadmin/blob/99784a9b0d7ddb5e19a415dfa75b79a3c8c0ac80/public/upgrade.php), revision 1852 or earlier | Upgrade directly with PFA Laravel. The worker applies the pending revisions through 1862 for the configured database engine. |
+| Database at 1860 | Apply revisions 1861 and 1862 to create and configure admin_api_tokens. |
+| Database at 1861 | Apply revision 1862 to add the nullable allowed_ips column to admin_api_tokens. |
+| Database already upgraded to 1862 | Skip the schema upgrade. |
 
 Revision 1859 decodes HTML entities once in existing app-password and
 TOTP-exception descriptions. It is skipped when the database already records

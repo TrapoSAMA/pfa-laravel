@@ -80,6 +80,13 @@ $PALANG['pMenu_password'] = 'Pasahitza';
 $PALANG['pMenu_totp'] = 'TOTP'; # XXX
 $PALANG['pMenu_totp_exceptions'] = 'TOTP exceptions'; # XXX
 $PALANG['pMenu_app_passwords'] = 'Application passwords'; # XXX
+$PALANG['pMenu_api_tokens'] = 'API tokenak'; # XXX
+$PALANG['api_permissions'] = 'Baimenak'; # XXX
+$PALANG['api_renew'] = 'Berritu'; # XXX
+$PALANG['api_last_used'] = 'Azken erabilera'; # XXX
+$PALANG['api_once'] = 'Kopiatu tokena orain. Behin bakarrik erakutsiko da.'; # XXX
+$PALANG['api_create'] = 'Sortu'; # XXX
+$PALANG['api_replace'] = 'Tokena berritu eta aurreko gakoa baliogabetu?'; # XXX
 $PALANG['pMenu_viewlog'] = 'Logak ikusi';
 $PALANG['pMenu_logout'] = 'Irten';
 

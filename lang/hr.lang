@@ -80,6 +80,13 @@ $PALANG['pMenu_password'] = 'Lozinka';
 $PALANG['pMenu_totp'] = 'TOTP'; # XXX
 $PALANG['pMenu_totp_exceptions'] = 'TOTP exceptions'; # XXX
 $PALANG['pMenu_app_passwords'] = 'Application passwords'; # XXX
+$PALANG['pMenu_api_tokens'] = 'API tokeni'; # XXX
+$PALANG['api_permissions'] = 'Dozvole'; # XXX
+$PALANG['api_renew'] = 'Obnovi'; # XXX
+$PALANG['api_last_used'] = 'Zadnja upotreba'; # XXX
+$PALANG['api_once'] = 'Kopirajte token sada. Prikazat će se samo jednom.'; # XXX
+$PALANG['api_create'] = 'Izradi'; # XXX
+$PALANG['api_replace'] = 'Obnoviti token i poništiti prethodni ključ?'; # XXX
 $PALANG['pMenu_viewlog'] = 'Pregledaj zapis';
 $PALANG['pMenu_logout'] = 'Odjava';
 

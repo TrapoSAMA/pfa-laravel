@@ -133,6 +133,7 @@ $CONF['database_socket'] = '';
 $CONF['database_prefix'] = '';
 $CONF['database_tables'] = array (
     'admin' => 'admin',
+    'admin_api_tokens' => 'admin_api_tokens',
     'alias' => 'alias',
     'alias_domain' => 'alias_domain',
     'config' => 'config',
@@ -811,6 +812,15 @@ $CONF['theme_css'] = 'css/bootstrap.css';
 $CONF['theme_custom_css'] = '';
 
 // Optional XML-RPC interface for compatible clients.
+// Administrative REST API (HTTPS, Bearer tokens only).
+$CONF['api_enabled'] = false;
+// Requests per minute. The IP budget includes unauthenticated attempts.
+$CONF['api_rate_limit'] = 60;
+$CONF['api_ip_rate_limit'] = 120;
+$CONF['api_global_rate_limit'] = 600;
+$CONF['api_auth_failure_limit'] = 10;
+$CONF['api_issuance_limit'] = 5;
+
 // XML-RPC has no TOTP challenge flow. Mailbox accounts with a TOTP
 // secret cannot authenticate through this interface.
 //  change to boolean true to enable xmlrpc

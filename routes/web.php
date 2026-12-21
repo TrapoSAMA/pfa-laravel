@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\ApiTokensController;
 use App\Http\Controllers\AppPasswordsController;
 use App\Http\Controllers\BroadcastController;
 use App\Http\Controllers\DeleteAccountItemController;
@@ -77,6 +78,7 @@ Route::middleware([PostfixAdminHeaders::class, ValidatePortalSession::class])->g
     Route::match(['get', 'post'], '/totp.php', TotpSettingsController::class)->name('postfixadmin.admin.totp');
     Route::match(['get', 'post'], '/password-change.php', RecoveredPasswordController::class)->name('postfixadmin.admin.password_change');
     Route::match(['get', 'post'], '/password-recover.php', PasswordRecoveryController::class)->name('postfixadmin.admin.password_recover');
+    Route::match(['get', 'post'], '/api-tokens.php', ApiTokensController::class)->block()->name('postfixadmin.admin.api_tokens');
     Route::match(['get', 'post'], '/app-passwords.php', AppPasswordsController::class)->name('postfixadmin.admin.app_passwords');
     Route::match(['get', 'post'], '/totp-exceptions.php', TotpExceptionsController::class)->name('postfixadmin.admin.totp_exceptions');
     Route::match(['get', 'post'], '/vacation.php', VacationController::class)->name('postfixadmin.admin.vacation');

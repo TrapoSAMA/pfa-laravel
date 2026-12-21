@@ -15,6 +15,8 @@ use RuntimeException;
 
 final class PostfixAdminDatabase
 {
+    public function __construct(private readonly ?string $connectionName = null) {}
+
     private ?Connection $connection = null;
 
     /**
@@ -65,10 +67,11 @@ final class PostfixAdminDatabase
     {
         if ($this->connection === null) {
             $pdo = db_connect();
+            $config = $this->connectionName === null ? [] : ['name' => $this->connectionName];
             $this->connection = match ($pdo->getAttribute(PDO::ATTR_DRIVER_NAME)) {
-                'mysql' => new MySqlConnection($pdo),
-                'pgsql' => new PostgresConnection($pdo),
-                'sqlite' => new SQLiteConnection($pdo),
+                'mysql' => new MySqlConnection($pdo, config: $config),
+                'pgsql' => new PostgresConnection($pdo, config: $config),
+                'sqlite' => new SQLiteConnection($pdo, config: $config),
                 default => throw new RuntimeException('Unsupported Postfix Admin database driver.'),
             };
         }

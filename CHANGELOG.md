@@ -4,6 +4,14 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ## Unreleased
 
+### Administrative API
+
+- Require TOTP for token creation and renewal by enrolled administrators. Add optional IPv4 and IPv6 restrictions per token in schema revision 1862, configurable request and issuance limits, and a dedicated daily audit log. Existing tokens remain unrestricted by address until replaced.
+- Add personal API token management to the administrator account menu in all 36 locales. Show each key once, rotate or revoke tokens and restrict permission choices by role. Redirect after submission and reject repeated creation requests from the same form.
+- Add /api/v1/me/permissions and restrict token abilities by administrator role. Share active domain assignments with the Domain handler and recheck scope on each request.
+- Add an opt-in HTTPS JSON endpoint at /api/v1/me for active administrators using Laravel Sanctum bearer tokens. Keep XML-RPC independent.
+- Add admin_api_tokens in schema revision 1861. Include its structure in application backups and omit token rows. Remove tokens when administrators are disabled or deleted through the admin handler.
+
 ### Changed
 
 - Replace the Composer password-hashing dependency with the internal

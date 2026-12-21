@@ -81,6 +81,13 @@ $PALANG['pMenu_password'] = 'Salasana';
 $PALANG['pMenu_totp'] = 'Totta';
 $PALANG['pMenu_totp_exceptions'] = 'TOTP-poikkeukset';
 $PALANG['pMenu_app_passwords'] = 'Käytä salasanoja';
+$PALANG['pMenu_api_tokens'] = 'API-tunnisteet'; # XXX
+$PALANG['api_permissions'] = 'Oikeudet'; # XXX
+$PALANG['api_renew'] = 'Uusi'; # XXX
+$PALANG['api_last_used'] = 'Viimeksi käytetty'; # XXX
+$PALANG['api_once'] = 'Kopioi tunniste nyt. Se näytetään vain kerran.'; # XXX
+$PALANG['api_create'] = 'Luo'; # XXX
+$PALANG['api_replace'] = 'Uusitaanko tunniste ja mitätöidäänkö vanha avain?'; # XXX
 $PALANG['pMenu_viewlog'] = 'Näytä loki';
 $PALANG['pMenu_logout'] = 'Kirjaudu ulos';
 

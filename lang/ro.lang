@@ -82,6 +82,13 @@ $PALANG['pMenu_password'] = 'Parola';
 $PALANG['pMenu_totp'] = 'TOTP'; # XXX
 $PALANG['pMenu_totp_exceptions'] = 'TOTP exceptions'; # XXX
 $PALANG['pMenu_app_passwords'] = 'Application passwords'; # XXX
+$PALANG['pMenu_api_tokens'] = 'Tokenuri API'; # XXX
+$PALANG['api_permissions'] = 'Permisiuni'; # XXX
+$PALANG['api_renew'] = 'Reînnoiește'; # XXX
+$PALANG['api_last_used'] = 'Ultima utilizare'; # XXX
+$PALANG['api_once'] = 'Copiați tokenul acum. Va fi afișat o singură dată.'; # XXX
+$PALANG['api_create'] = 'Creează'; # XXX
+$PALANG['api_replace'] = 'Reînnoiți tokenul și invalidați cheia anterioară?'; # XXX
 $PALANG['pMenu_viewlog'] = 'Vizualizare Log';
 $PALANG['pMenu_logout'] = 'Deconectare';
 

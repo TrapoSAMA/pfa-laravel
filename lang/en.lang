@@ -84,6 +84,13 @@ $PALANG['pMenu_password'] = 'Password';
 $PALANG['pMenu_totp'] = 'TOTP';
 $PALANG['pMenu_totp_exceptions'] = 'TOTP exemptions';
 $PALANG['pMenu_app_passwords'] = 'Application passwords';
+$PALANG['pMenu_api_tokens'] = 'API tokens';
+$PALANG['api_permissions'] = 'Permissions';
+$PALANG['api_renew'] = 'Renew';
+$PALANG['api_last_used'] = 'Last used';
+$PALANG['api_once'] = 'Copy this token now. It will only be shown once.';
+$PALANG['api_create'] = 'Create';
+$PALANG['api_replace'] = 'Replace this token and invalidate the previous key?';
 $PALANG['pMenu_viewlog'] = 'View Log';
 $PALANG['pMenu_logout'] = 'Logout';
 

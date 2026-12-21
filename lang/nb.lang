@@ -81,6 +81,13 @@ $PALANG['pMenu_password'] = 'Passord';
 $PALANG['pMenu_totp'] = 'TOTP'; # XXX
 $PALANG['pMenu_totp_exceptions'] = 'TOTP exceptions'; # XXX
 $PALANG['pMenu_app_passwords'] = 'Application passwords'; # XXX
+$PALANG['pMenu_api_tokens'] = 'API-tokener'; # XXX
+$PALANG['api_permissions'] = 'Tillatelser'; # XXX
+$PALANG['api_renew'] = 'Forny'; # XXX
+$PALANG['api_last_used'] = 'Sist brukt'; # XXX
+$PALANG['api_once'] = 'Kopier tokenet nå. Det vises bare én gang.'; # XXX
+$PALANG['api_create'] = 'Opprett'; # XXX
+$PALANG['api_replace'] = 'Fornye tokenet og ugyldiggjøre den gamle nøkkelen?'; # XXX
 $PALANG['pMenu_viewlog'] = 'Vis logg';
 $PALANG['pMenu_logout'] = 'Logg ut';
 

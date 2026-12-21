@@ -83,6 +83,13 @@ $PALANG['pMenu_password'] = 'Пароль';
 $PALANG['pMenu_totp'] = 'Твитнуть';
 $PALANG['pMenu_totp_exceptions'] = 'Виняток TOTP';
 $PALANG['pMenu_app_passwords'] = 'Заявка паролів';
+$PALANG['pMenu_api_tokens'] = 'Токени API'; # XXX
+$PALANG['api_permissions'] = 'Дозволи'; # XXX
+$PALANG['api_renew'] = 'Оновити'; # XXX
+$PALANG['api_last_used'] = 'Останнє використання'; # XXX
+$PALANG['api_once'] = 'Скопіюйте токен зараз. Він відображається лише один раз.'; # XXX
+$PALANG['api_create'] = 'Створити'; # XXX
+$PALANG['api_replace'] = 'Оновити токен і скасувати попередній ключ?'; # XXX
 $PALANG['pMenu_viewlog'] = 'Переглянути журнал';
 $PALANG['pMenu_logout'] = 'Вихід';
 

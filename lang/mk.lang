@@ -81,6 +81,13 @@ $PALANG['pMenu_password'] = 'Промена на лозинка';
 $PALANG['pMenu_totp'] = 'TOTP'; # XXX
 $PALANG['pMenu_totp_exceptions'] = 'TOTP exceptions'; # XXX
 $PALANG['pMenu_app_passwords'] = 'Application passwords'; # XXX
+$PALANG['pMenu_api_tokens'] = 'API токени'; # XXX
+$PALANG['api_permissions'] = 'Дозволи'; # XXX
+$PALANG['api_renew'] = 'Обнови'; # XXX
+$PALANG['api_last_used'] = 'Последна употреба'; # XXX
+$PALANG['api_once'] = 'Копирајте го токенот сега. Се прикажува само еднаш.'; # XXX
+$PALANG['api_create'] = 'Создај'; # XXX
+$PALANG['api_replace'] = 'Да се обнови токенот и да се поништи стариот клуч?'; # XXX
 $PALANG['pMenu_viewlog'] = 'Преглед на записи';
 $PALANG['pMenu_logout'] = 'Одјава';
 

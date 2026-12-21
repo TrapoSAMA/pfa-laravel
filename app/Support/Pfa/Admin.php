@@ -227,8 +227,16 @@ final class Admin extends AccountRecord
         ]);
     }
 
+    private function revokeApiTokens(string $username): void
+    {
+        if (check_db_version(false) >= 1861) {
+            $this->database->table('admin_api_tokens')->where('tokenable_id', $username)->delete();
+        }
+    }
+
     protected function beforeDelete(int|string $id): bool
     {
+        $this->revokeApiTokens((string) $id);
         $this->database->table('domain_admins')->where('username', $id)->delete();
 
         return true;
@@ -328,6 +336,9 @@ final class Admin extends AccountRecord
                         return false;
                     }
                     $account->update(array_replace($values, ['modified' => $now]));
+                }
+                if ($creating || (isset($values['active']) && ! $values['active'])) {
+                    $this->revokeApiTokens($name);
                 }
                 $this->saveAssignments($name, $assignments, $values);
 

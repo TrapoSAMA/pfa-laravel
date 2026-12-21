@@ -81,6 +81,13 @@ $PALANG['pMenu_password'] = '修改密码';
 $PALANG['pMenu_totp'] = '附 件';
 $PALANG['pMenu_totp_exceptions'] = '附 件';
 $PALANG['pMenu_app_passwords'] = '申请密码';
+$PALANG['pMenu_api_tokens'] = 'API 令牌'; # XXX
+$PALANG['api_permissions'] = '权限'; # XXX
+$PALANG['api_renew'] = '续订'; # XXX
+$PALANG['api_last_used'] = '上次使用'; # XXX
+$PALANG['api_once'] = '请立即复制此令牌。它只会显示一次。'; # XXX
+$PALANG['api_create'] = '创建'; # XXX
+$PALANG['api_replace'] = '要更新令牌并使旧密钥失效吗？'; # XXX
 $PALANG['pMenu_viewlog'] = '查看日志';
 $PALANG['pMenu_logout'] = '退出';
 

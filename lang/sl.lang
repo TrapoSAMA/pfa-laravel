@@ -81,6 +81,13 @@ $PALANG['pMenu_password'] = 'Geslo';
 $PALANG['pMenu_totp'] = 'TOTP'; # XXX
 $PALANG['pMenu_totp_exceptions'] = 'TOTP exceptions'; # XXX
 $PALANG['pMenu_app_passwords'] = 'Application passwords'; # XXX
+$PALANG['pMenu_api_tokens'] = 'Žetoni API'; # XXX
+$PALANG['api_permissions'] = 'Dovoljenja'; # XXX
+$PALANG['api_renew'] = 'Obnovi'; # XXX
+$PALANG['api_last_used'] = 'Zadnja uporaba'; # XXX
+$PALANG['api_once'] = 'Kopirajte žeton zdaj. Prikazan bo le enkrat.'; # XXX
+$PALANG['api_create'] = 'Ustvari'; # XXX
+$PALANG['api_replace'] = 'Obnovim žeton in razveljavim prejšnji ključ?'; # XXX
 $PALANG['pMenu_viewlog'] = 'Preglej log';
 $PALANG['pMenu_logout'] = 'Odjavi';
 

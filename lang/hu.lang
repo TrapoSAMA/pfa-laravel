@@ -82,6 +82,13 @@ $PALANG['pMenu_password'] = 'Jelszó';
 $PALANG['pMenu_totp'] = 'TOTP';
 $PALANG['pMenu_totp_exceptions'] = 'TOTP kivételek';
 $PALANG['pMenu_app_passwords'] = 'Alkalmazási jelszavak';
+$PALANG['pMenu_api_tokens'] = 'API-tokenek'; # XXX
+$PALANG['api_permissions'] = 'Jogosultságok'; # XXX
+$PALANG['api_renew'] = 'Megújítás'; # XXX
+$PALANG['api_last_used'] = 'Utolsó használat'; # XXX
+$PALANG['api_once'] = 'Másolja le most a tokent. Csak egyszer jelenik meg.'; # XXX
+$PALANG['api_create'] = 'Létrehozás'; # XXX
+$PALANG['api_replace'] = 'Megújítja a tokent és érvényteleníti a régi kulcsot?'; # XXX
 $PALANG['pMenu_viewlog'] = 'Napló megtekintése';
 $PALANG['pMenu_logout'] = 'Kilépés';
 
