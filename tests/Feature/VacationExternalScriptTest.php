@@ -30,6 +30,7 @@ final class PostfixCommand {
     public static function run(array $command): string { return $command[1] === '-M' ? '' : '1'; }
 }
 PHP);
+            copy($source.'/app/Support/Pfa/Vacation.php', $root.'/app/Support/Pfa/Vacation.php');
             copy($source.'/app/Support/Pfa/VacationPipe.php', $root.'/app/Support/Pfa/VacationPipe.php');
             file_put_contents($root.'/app/Support/Pfa/VacationTransportMap.php', <<<'PHP'
 <?php

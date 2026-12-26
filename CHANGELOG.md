@@ -14,6 +14,12 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ### Changed
 
+- Reduce Laravel startup work for Vacation delivery and message inspection. Preserve PFA configuration, environment and cached settings. Use `bootstrap = full` under `[postfixadmin]` in vacation.ini for installations that need application providers. Document the fallback and test equivalent responses from both modes.
+
+- Share SMTP delivery between Vacation test and production messages. Query the mailbox display name only when requested. Reuse the mailbox alias encoder in delivery and domain migration and skip redundant lookups. Respect each configured recipient delimiter and skip inactive direct aliases, catch-all aliases and alias domains. Update the guide and transport tests.
+
+- Move Vacation mail handling into app/Support/Pfa/ and remove its Vacation subdirectory. Consolidate reply composition in VacationTransport, replace the two message exceptions with VacationException, and rename the inspection result to VacationMessageInspectionResult. Simplify the CLI loader and preserve Postfix exit codes, including errors before application startup. Add regression tests for exit statuses without Composer. Update external launchers together with the application.
+
 - Replace the Composer password-hashing dependency with the internal
   PasswordHasher service. Existing passwords and configuration remain in place.
   Run Composer install during the update. No database migration is required.

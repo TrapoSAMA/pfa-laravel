@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Support\Pfa\Vacation;
+namespace App\Support\Pfa;
 
 // Virtual Vacation. See DOCUMENTS/VACATION-CREDITS.txt for contributors.
 
@@ -25,9 +25,9 @@ final class VacationMessageInspector
         string $envelopeSender,
         string $envelopeRecipient,
         array $configuration,
-    ): MessageInspectionResult {
+    ): VacationMessageInspectionResult {
         if (! extension_loaded('mailparse')) {
-            throw new InvalidVacationConfiguration('The mailparse extension is required to inspect a message stream');
+            throw VacationException::configuration('The mailparse extension is required to inspect a message stream');
         }
 
         return $this->inspectHeaders(
@@ -47,11 +47,11 @@ final class VacationMessageInspector
         string $envelopeSender,
         string $envelopeRecipient,
         array $configuration = [],
-    ): MessageInspectionResult {
+    ): VacationMessageInspectionResult {
         $headers = $this->normalizeHeaders($headers);
         $rejection = $this->headerRejectionReason($headers);
         if ($rejection !== null) {
-            return new MessageInspectionResult(false, $rejection);
+            return new VacationMessageInspectionResult(false, $rejection);
         }
 
         $fromRaw = $this->firstHeader($headers, 'from');
@@ -70,14 +70,14 @@ final class VacationMessageInspector
         if ($fromRaw === '' || $toRaw === '' || $messageId === ''
             || $envelopeSender === '' || $envelopeRecipient === ''
         ) {
-            return new MessageInspectionResult(false, 'a required message or envelope field is missing');
+            return new VacationMessageInspectionResult(false, 'a required message or envelope field is missing');
         }
 
         $noVacationPattern = trim((string) (
             $configuration['message_no_vacation_pattern'] ?? self::DEFAULT_NO_VACATION_PATTERN
         ));
         if ($noVacationPattern !== '' && $this->matchesPattern($toRaw, $noVacationPattern)) {
-            return new MessageInspectionResult(false, 'the To header matches no_vacation_pattern');
+            return new VacationMessageInspectionResult(false, 'the To header matches no_vacation_pattern');
         }
 
         $from = $this->extractAddresses($fromRaw);
@@ -85,26 +85,26 @@ final class VacationMessageInspector
         $cc = $this->extractAddresses($ccRaw);
         $replyTo = $this->extractAddresses($replyToRaw);
         if ($from === [] || $to === []) {
-            return new MessageInspectionResult(false, 'a required header contains no valid address');
+            return new VacationMessageInspectionResult(false, 'a required header contains no valid address');
         }
         if ($replyToRaw !== '' && $replyTo === []) {
-            return new MessageInspectionResult(false, 'the Reply-To header contains no valid address');
+            return new VacationMessageInspectionResult(false, 'the Reply-To header contains no valid address');
         }
 
         $addressesToCheck = array_merge($from, $replyTo, [$envelopeSender, $envelopeRecipient]);
         foreach ($addressesToCheck as $address) {
             if ($this->isNoReplyAddress($address, $configuration)) {
-                return new MessageInspectionResult(false, "no-reply address detected: {$address}");
+                return new VacationMessageInspectionResult(false, "no-reply address detected: {$address}");
             }
         }
         if ($envelopeSender === $envelopeRecipient) {
-            return new MessageInspectionResult(false, 'envelope sender and recipient are the same');
+            return new VacationMessageInspectionResult(false, 'envelope sender and recipient are the same');
         }
         if (in_array($envelopeSender, array_merge($to, $cc), true)) {
-            return new MessageInspectionResult(false, 'the envelope sender is also a To or Cc recipient');
+            return new VacationMessageInspectionResult(false, 'the envelope sender is also a To or Cc recipient');
         }
 
-        return new MessageInspectionResult(
+        return new VacationMessageInspectionResult(
             true,
             'message is eligible for Vacation processing',
             implode(', ', $from),
@@ -127,17 +127,14 @@ final class VacationMessageInspector
         }
         $encoded = substr($recipient, 0, -strlen($suffix));
         $restored = str_replace('#', '@', $encoded);
-        $at = strrpos($restored, '@');
-        if ($at === false) {
+        if ($delimiter === '') {
             return $restored;
         }
-        $local = substr($restored, 0, $at);
-        $domain = substr($restored, $at + 1);
-        if ($delimiter !== '' && ($position = strpos($local, $delimiter)) !== false) {
-            $local = substr($local, 0, $position);
+        if (! function_exists('recipient_delimiter_base_address')) {
+            require_once __DIR__.'/functions.inc.php';
         }
 
-        return "{$local}@{$domain}";
+        return \recipient_delimiter_base_address($restored, $delimiter);
     }
 
     /** @param resource $stream @return array<string, string|list<string>> */
@@ -159,11 +156,11 @@ final class VacationMessageInspector
                 }
             }
             if ($headerData !== '' && call_user_func('mailparse_msg_parse', $message, $headerData) === false) {
-                throw new MessageDataException('mailparse could not parse the message headers');
+                throw VacationException::messageData('mailparse could not parse the message headers');
             }
             $partData = call_user_func('mailparse_msg_get_part_data', $message);
             if (! isset($partData['headers']) || ! is_array($partData['headers'])) {
-                throw new MessageDataException('mailparse did not return message headers');
+                throw VacationException::messageData('mailparse did not return message headers');
             }
             $headers = [];
             foreach ($partData['headers'] as $name => $values) {
@@ -326,7 +323,7 @@ final class VacationMessageInspector
     {
         $result = @preg_match('~'.str_replace('~', '\\~', $pattern).'~i', $value);
         if ($result === false) {
-            throw new InvalidVacationConfiguration("Invalid configured message pattern: {$pattern}");
+            throw VacationException::configuration("Invalid configured message pattern: {$pattern}");
         }
 
         return $result === 1;

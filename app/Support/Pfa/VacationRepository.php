@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Support\Pfa\Vacation;
+namespace App\Support\Pfa;
 
 // Virtual Vacation. See DOCUMENTS/VACATION-CREDITS.txt for contributors.
 
@@ -23,7 +23,7 @@ final class VacationRepository
         foreach (['vacation', 'vacation_notification', 'alias', 'alias_domain', 'mailbox'] as $key) {
             $identifier = (string) ($tables[$key] ?? $key);
             if (! preg_match('/^[A-Za-z_][A-Za-z0-9_$]*$/', $identifier)) {
-                throw new InvalidVacationConfiguration("Unsafe table identifier: {$identifier}");
+                throw VacationException::configuration("Unsafe table identifier: {$identifier}");
             }
             $this->tables[$key] = $this->quoteIdentifier($identifier);
         }
@@ -47,22 +47,18 @@ final class VacationRepository
             return $vacation;
         }
 
-        $encodedVacation = strtolower(str_replace('@', '#', $email).'@'.$vacationDomain);
-        $statement = $this->database->prepare("SELECT goto FROM {$this->tables['alias']} WHERE address = ?");
+        $encodedVacation = strtolower(Vacation::aliasTarget($email, $vacationDomain));
+        $statement = $this->database->prepare("SELECT goto FROM {$this->tables['alias']} WHERE address = ? AND active");
         $statement->execute([$email]);
         foreach ($statement->fetchAll(PDO::FETCH_COLUMN) as $targets) {
             $aliases = array_values(array_filter(array_map('trim', explode(',', strtolower((string) $targets)))));
-            $hasVacationAlias = false;
-            foreach ($aliases as $alias) {
-                if ($alias === $encodedVacation) {
-                    $hasVacationAlias = true;
-                    break;
-                }
-            }
-            if (! $hasVacationAlias) {
+            if (! in_array($encodedVacation, $aliases, true)) {
                 continue;
             }
             foreach ($aliases as $alias) {
+                if ($alias === $encodedVacation || $alias === $email) {
+                    continue;
+                }
                 $vacation = $this->activeVacation($alias);
                 if ($vacation !== null) {
                     return $vacation;
@@ -75,7 +71,7 @@ final class VacationRepository
         }
         [$user, $domain] = explode('@', $email, 2);
         $statement = $this->database->prepare(
-            "SELECT target_domain FROM {$this->tables['alias_domain']} WHERE alias_domain = ?"
+            "SELECT target_domain FROM {$this->tables['alias_domain']} WHERE alias_domain = ? AND active"
         );
         $statement->execute([$domain]);
         $targetDomain = $statement->fetchColumn();
@@ -88,7 +84,7 @@ final class VacationRepository
             );
         }
 
-        $statement = $this->database->prepare("SELECT goto FROM {$this->tables['alias']} WHERE address = ?");
+        $statement = $this->database->prepare("SELECT goto FROM {$this->tables['alias']} WHERE address = ? AND active");
         $statement->execute(["@{$domain}"]);
         $wildcard = $statement->fetchColumn();
         if (! is_string($wildcard) || $wildcard === '') {

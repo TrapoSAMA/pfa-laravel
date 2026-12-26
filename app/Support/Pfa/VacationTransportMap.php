@@ -194,17 +194,18 @@ final class VacationTransportMap
                 }
                 $read->execute(['%#%@'.$old.'%']);
                 foreach ($read->fetchAll(PDO::FETCH_ASSOC) as $row) {
-                    $prefix = str_replace('@', '#', $row['address']).'@';
+                    $oldTarget = Vacation::aliasTarget($row['address'], $old);
+                    $newTarget = Vacation::aliasTarget($row['address'], $domain);
                     $targets = explode(',', $row['goto']);
                     $updated = [];
                     $found = false;
                     $added = false;
                     foreach ($targets as $target) {
-                        if (strcasecmp(trim($target), $prefix.$old) === 0) {
+                        if (strcasecmp(trim($target), $oldTarget) === 0) {
                             $found = true;
-                            $target = $prefix.$domain;
+                            $target = $newTarget;
                         }
-                        if (strcasecmp(trim($target), $prefix.$domain) === 0) {
+                        if (strcasecmp(trim($target), $newTarget) === 0) {
                             if ($added) {
                                 continue;
                             }

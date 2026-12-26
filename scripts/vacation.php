@@ -14,40 +14,30 @@ declare(strict_types=1);
 
 namespace PostfixAdmin\VirtualVacation;
 
-use App\Support\Pfa\Vacation\InvalidVacationConfiguration;
-use App\Support\Pfa\Vacation\MessageDataException;
-use App\Support\Pfa\Vacation\VacationMessageInspector;
-use App\Support\Pfa\Vacation\VacationRepository;
-use App\Support\Pfa\Vacation\VacationTransport;
+use App\Support\Pfa\VacationException;
+use App\Support\Pfa\VacationMessageInspector;
+use App\Support\Pfa\VacationRepository;
+use App\Support\Pfa\VacationTransport;
 use App\Support\Pfa\VacationPipe;
 use App\Support\Pfa\VacationTransportMap;
 use DateTimeImmutable;
 use DateTimeZone;
+use Illuminate\Foundation\Bootstrap;
 use PDO;
 use RuntimeException;
 use Throwable;
 
-abstract class VacationCliException extends RuntimeException
+/** A copied launcher must report usage and configuration errors before it finds PFA. */
+final class VacationCliException extends RuntimeException
 {
-    public function __construct(string $message, public readonly int $exitStatus)
+    public static function usage(string $message): self
     {
-        parent::__construct($message);
+        return new self($message, 64);
     }
-}
 
-final class UsageException extends VacationCliException
-{
-    public function __construct(string $message)
+    public static function configuration(string $message): self
     {
-        parent::__construct($message, 64);
-    }
-}
-
-final class ConfigurationException extends VacationCliException
-{
-    public function __construct(string $message)
-    {
-        parent::__construct($message, 78);
+        return new self($message, 78);
     }
 }
 
@@ -140,12 +130,9 @@ final class VacationCli
                 . '--inspect-message, or --show-config-path.' . PHP_EOL
             );
             return 69;
-        } catch (MessageDataException|InvalidVacationConfiguration $exception) {
+        } catch (VacationCliException|VacationException $exception) {
             $this->writeError('ERROR: ' . $exception->getMessage() . PHP_EOL);
-            return $exception instanceof MessageDataException ? 65 : 78;
-        } catch (VacationCliException $exception) {
-            $this->writeError('ERROR: ' . $exception->getMessage() . PHP_EOL);
-            return $exception->exitStatus;
+            return $exception->getCode();
         } catch (Throwable $exception) {
             $this->writeError('ERROR: ' . $exception->getMessage() . PHP_EOL);
             return 75;
@@ -156,7 +143,7 @@ final class VacationCli
     private function expire(array $options): int
     {
         if (array_diff($options, ['--dry-run', '--help', '-h'])) {
-            throw new UsageException('Usage: vacation.php --expire [--dry-run]');
+            throw VacationCliException::usage('Usage: vacation.php --expire [--dry-run]');
         }
         $root = $this->projectRoot;
         if ($root === null) {
@@ -164,7 +151,7 @@ final class VacationCli
             $root = basename($config) === 'pfa-config' ? dirname($config) : $config;
         }
         if (!is_file($root.'/vendor/autoload.php') || !is_file($root.'/bootstrap/app.php')) {
-            throw new ConfigurationException('Expiration requires a Laravel installation with Composer dependencies');
+            throw VacationCliException::configuration('Expiration requires a Laravel installation with Composer dependencies');
         }
         require_once $root.'/vendor/autoload.php';
         $app = require $root.'/bootstrap/app.php';
@@ -177,7 +164,7 @@ final class VacationCli
      * @param list<string> $argv
      * @return array<string, bool|string|null>
      */
-    public function parseArguments(array $argv): array
+    private function parseArguments(array $argv): array
     {
         $arguments = [
             'fix' => false,
@@ -230,7 +217,7 @@ final class VacationCli
             }
             if (!$positional && $argument === '--inspect-message') {
                 if (!isset($argv[$index + 1])) {
-                    throw new UsageException('Missing value for --inspect-message');
+                    throw VacationCliException::usage('Missing value for --inspect-message');
                 }
                 $arguments['inspect_message'] = $argv[++$index];
                 ++$selectedActions;
@@ -255,7 +242,7 @@ final class VacationCli
             }
             if (!$positional && isset($values[$argument])) {
                 if (!isset($argv[$index + 1])) {
-                    throw new UsageException("Missing value for {$argument}");
+                    throw VacationCliException::usage("Missing value for {$argument}");
                 }
                 $arguments[$values[$argument]] = $argv[++$index];
                 continue;
@@ -268,25 +255,25 @@ final class VacationCli
                 }
             }
             if (!$positional && str_starts_with($argument, '-')) {
-                throw new UsageException("Unknown option: {$argument}");
+                throw VacationCliException::usage("Unknown option: {$argument}");
             }
             if ($arguments['recipient'] !== null) {
-                throw new UsageException("Unexpected argument: {$argument}");
+                throw VacationCliException::usage("Unexpected argument: {$argument}");
             }
             $arguments['recipient'] = $argument;
         }
 
         if ($arguments['pipe_user'] !== null && !$arguments['fix']) {
-            throw new UsageException('--pipe-user requires --fix');
+            throw VacationCliException::usage('--pipe-user requires --fix');
         }
         if ($selectedActions > 1) {
-            throw new UsageException('Select only one action');
+            throw VacationCliException::usage('Select only one action');
         }
         return $arguments;
     }
 
     /** @return list<string> */
-    public function defaultConfigPaths(): array
+    private function defaultConfigPaths(): array
     {
         return $this->configPaths ?? [
             '/etc/mail/postfixadmin/vacation.ini',
@@ -295,7 +282,7 @@ final class VacationCli
         ];
     }
 
-    public function findVacationConfig(?string $explicit): ?string
+    private function findVacationConfig(?string $explicit): ?string
     {
         $candidates = $explicit !== null ? [$explicit] : $this->defaultConfigPaths();
         foreach ($candidates as $candidate) {
@@ -308,7 +295,7 @@ final class VacationCli
     }
 
     /** @return list<string> */
-    public function discoverPostfixAdminRoots(?string $explicit = null): array
+    private function discoverPostfixAdminRoots(?string $explicit = null): array
     {
         $candidates = [];
         $environment = getenv('POSTFIXADMIN_ROOT');
@@ -365,16 +352,16 @@ final class VacationCli
     }
 
     /** @param list<string> $roots */
-    public function choosePostfixAdminRoot(array $roots, bool $nonInteractive): string
+    private function choosePostfixAdminRoot(array $roots, bool $nonInteractive): string
     {
         if ($roots === []) {
-            throw new ConfigurationException('No PostfixAdmin installation with config.local.php was found');
+            throw VacationCliException::configuration('No PostfixAdmin installation with config.local.php was found');
         }
         if (count($roots) === 1) {
             return $roots[0];
         }
         if ($nonInteractive) {
-            throw new ConfigurationException(
+            throw VacationCliException::configuration(
                 'Multiple PostfixAdmin installations found: ' . implode(', ', $roots)
                 . '; use --postfixadmin-root'
             );
@@ -394,18 +381,18 @@ final class VacationCli
     }
 
     /** @return array<string, mixed> */
-    public function loadPostfixAdminConfig(string $root): array
+    private function loadPostfixAdminConfig(string $root, bool $light = false): array
     {
         $configFile = $root . DIRECTORY_SEPARATOR . 'config.inc.php';
         $localFile = $root . DIRECTORY_SEPARATOR . 'config.local.php';
         if (!is_file($configFile) || !is_file($localFile)) {
-            throw new ConfigurationException("Invalid PostfixAdmin root: {$root}");
+            throw VacationCliException::configuration("Invalid PostfixAdmin root: {$root}");
         }
 
         $previous = $GLOBALS['CONF'] ?? null;
         $hadPrevious = array_key_exists('CONF', $GLOBALS);
         try {
-            $configuration = $this->includePostfixAdminConfig($configFile);
+            $configuration = $this->includePostfixAdminConfig($configFile, $light);
         } finally {
             if ($hadPrevious) {
                 $GLOBALS['CONF'] = $previous;
@@ -414,7 +401,7 @@ final class VacationCli
             }
         }
         if (!is_array($configuration)) {
-            throw new ConfigurationException('PostfixAdmin configuration did not produce $CONF');
+            throw VacationCliException::configuration('PostfixAdmin configuration did not produce $CONF');
         }
 
         $prefix = (string)($configuration['database_prefix'] ?? '');
@@ -428,7 +415,7 @@ final class VacationCli
         return $configuration;
     }
 
-    private function includePostfixAdminConfig(string $configFile): mixed
+    private function includePostfixAdminConfig(string $configFile, bool $light): mixed
     {
         global $CONF;
 
@@ -436,11 +423,23 @@ final class VacationCli
         $root = dirname($directory);
         if (basename($directory) === 'pfa-config' && is_file($root . '/bootstrap/app.php')) {
             if (!is_file($root . '/vendor/autoload.php')) {
-                throw new ConfigurationException('Install Laravel Composer dependencies before using Vacation');
+                throw VacationCliException::configuration('Install Laravel Composer dependencies before using Vacation');
             }
             require_once $root . '/vendor/autoload.php';
             $application = require $root . '/bootstrap/app.php';
-            $application->make(\Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+            if ($light) {
+                // Keep Laravel's environment, cached configuration and console context.
+                // A message does not need application providers or Artisan commands.
+                $application->bootstrapWith([
+                    Bootstrap\LoadEnvironmentVariables::class,
+                    Bootstrap\LoadConfiguration::class,
+                    Bootstrap\HandleExceptions::class,
+                    Bootstrap\RegisterFacades::class,
+                    Bootstrap\SetRequestForConsole::class,
+                ]);
+            } else {
+                $application->make(\Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+            }
             $application->make(\App\Support\PostfixAdmin::class)->boot();
 
             return \App\Support\Pfa\Config::getInstance()->getAll();
@@ -451,62 +450,48 @@ final class VacationCli
         return $CONF;
     }
 
-    private function loadMessageServices(string $root, bool $delivery): void
+    /** The root has already been resolved. Plain config installations may lack Composer. */
+    private function loadSupportClasses(string $root, string ...$names): void
     {
-        $services = ['InvalidVacationConfiguration', 'MessageDataException', 'MessageInspectionResult', 'VacationMessageInspector'];
-        if ($delivery) {
-            array_push($services, 'VacationRepository', 'VacationReplyComposer', 'VacationTransport');
-        }
-        foreach ($services as $service) {
-            // Laravel has already booted Composer. Plain config installations need the file loader.
-            if (!class_exists('App\\Support\\Pfa\\Vacation\\' . $service)) {
-                $this->loadSupportClass('Vacation\\' . $service, $root);
+        $project = basename($root) === 'pfa-config' ? dirname($root) : $root;
+        foreach ($names as $name) {
+            $class = 'App\\Support\\Pfa\\' . $name;
+            if (class_exists($class)) {
+                continue;
             }
-        }
-    }
-
-    private function loadSupportClass(string $name, ?string $root): void
-    {
-        $class = 'App\\Support\\Pfa\\' . $name;
-        if (class_exists($class, false)) {
-            return;
-        }
-        $roots = $this->discoverPostfixAdminRoots($root);
-        $directories = [];
-        if ($roots !== []) {
-            $config = $this->choosePostfixAdminRoot($roots, true);
-            $directories[] = basename($config) === 'pfa-config' ? dirname($config) : $config;
-        }
-        if ($this->projectRoot !== null) {
-            $directories[] = $this->projectRoot;
-        }
-        $relative = 'app/Support/Pfa/' . str_replace('\\', '/', $name) . '.php';
-        foreach (array_unique($directories) as $directory) {
-            $file = $directory . '/' . $relative;
-            if (is_file($file) && is_readable($file)) {
-                require_once $file;
+            $relative = 'app/Support/Pfa/' . $name . '.php';
+            foreach (array_unique([$project, $this->projectRoot]) as $directory) {
+                if ($directory === null || !is_readable($directory . '/' . $relative)) {
+                    continue;
+                }
+                require_once $directory . '/' . $relative;
                 if (class_exists($class, false)) {
-                    return;
+                    continue 2;
                 }
             }
+            throw VacationCliException::configuration(
+                "Cannot load {$relative}. Set [postfixadmin] root in vacation.ini "
+                . 'or use --postfixadmin-root with the full PFA Laravel installation.'
+            );
         }
-        throw new ConfigurationException(
-            "Cannot load {$relative}. Set [postfixadmin] root in vacation.ini "
-            . 'or use --postfixadmin-root with the full PFA Laravel installation.'
-        );
     }
 
     /** @return array{values: array<string, mixed>, warnings: list<string>, obsoleteIntervals: bool} */
-    public function loadVacationConfig(?string $path): array
+    private function loadVacationConfig(?string $path): array
     {
         $parsed = $path === null ? [] : @parse_ini_file($path, true, INI_SCANNER_RAW);
         if ($parsed === false) {
-            throw new ConfigurationException("Invalid INI configuration: {$path}");
+            throw VacationCliException::configuration("Invalid INI configuration: {$path}");
         }
         $warnings = [];
         $values = [];
         if (isset($parsed['postfixadmin']) && is_array($parsed['postfixadmin'])) {
             $values['postfixadmin_root'] = trim((string)($parsed['postfixadmin']['root'] ?? ''));
+            $bootstrap = $parsed['postfixadmin']['bootstrap'] ?? 'light';
+            if (!in_array($bootstrap, ['light', 'full'], true)) {
+                throw VacationCliException::configuration('Set [postfixadmin] bootstrap to light or full in vacation.ini');
+            }
+            $values['postfixadmin_bootstrap'] = $bootstrap;
         } else {
             $warnings[] = 'missing [postfixadmin] section';
         }
@@ -616,7 +601,7 @@ final class VacationCli
     }
 
     /** @return array{values: array<string, bool|int|string>, warnings: list<string>} */
-    public function loadLegacyConfig(string $path): array
+    private function loadLegacyConfig(string $path): array
     {
         $contents = file($path, FILE_IGNORE_NEW_LINES);
         if ($contents === false) {
@@ -637,7 +622,7 @@ final class VacationCli
         return ['values' => $values, 'warnings' => $warnings];
     }
 
-    public function isLegacyConfig(string $path): bool
+    private function isLegacyConfig(string $path): bool
     {
         if (!is_file($path)) {
             return false;
@@ -664,7 +649,7 @@ final class VacationCli
      * @param array<string, mixed> $replyOptions
      * @param array<string, mixed> $loggingOptions
      */
-    public function renderConfig(
+    private function renderConfig(
         string $root,
         string $server,
         int $port,
@@ -901,7 +886,7 @@ final class VacationCli
      * @param array<string, mixed> $configuration
      * @param list<CheckResult> $results
      */
-    public function checkDependencies(array $configuration, array &$results): bool
+    private function checkDependencies(array $configuration, array &$results): bool
     {
         $ok = true;
         $runtimeVersion = phpversion();
@@ -976,7 +961,7 @@ final class VacationCli
     }
 
     /** @param array<string, mixed> $configuration */
-    public function connectDatabase(array $configuration): PDO
+    private function connectDatabase(array $configuration): PDO
     {
         $type = $this->normalizeDatabaseType($configuration['database_type'] ?? '');
         $host = (string)($configuration['database_host'] ?? '');
@@ -1021,7 +1006,7 @@ final class VacationCli
             $user = '';
             $password = '';
         } else {
-            throw new ConfigurationException('Unsupported database type: ' . ($type ?: '(empty)'));
+            throw VacationCliException::configuration('Unsupported database type: ' . ($type ?: '(empty)'));
         }
 
         return new PDO($dsn, $user, $password, $options);
@@ -1142,16 +1127,16 @@ final class VacationCli
         // Keep the inode so that ownership, permissions and ACLs survive the upgrade.
         $file = @fopen($path, 'r+b');
         if (!$file) {
-            throw new ConfigurationException("Cannot update {$path}");
+            throw VacationCliException::configuration("Cannot update {$path}");
         }
         try {
             if (!flock($file, LOCK_EX)) {
-                throw new ConfigurationException("Cannot lock {$path}");
+                throw VacationCliException::configuration("Cannot lock {$path}");
             }
             $original = stream_get_contents($file);
             $expected = $original === false ? false : @parse_ini_string($original, true, INI_SCANNER_RAW);
             if ($expected === false) {
-                throw new ConfigurationException('Configuration changed. Run --check again.');
+                throw VacationCliException::configuration('Configuration changed. Run --check again.');
             }
             $updated = $original;
             if ($intervals) {
@@ -1165,16 +1150,16 @@ final class VacationCli
                     $updated);
             }
             if ($updated === null || @parse_ini_string($updated, true, INI_SCANNER_RAW) !== $expected) {
-                throw new ConfigurationException('Cannot safely update vacation.ini. Review it manually.');
+                throw VacationCliException::configuration('Cannot safely update vacation.ini. Review it manually.');
             }
             $replace = function (string $contents) use ($file, $path): void {
                 $error = "Cannot save {$path}";
                 if (!rewind($file)) {
-                    throw new ConfigurationException($error);
+                    throw VacationCliException::configuration($error);
                 }
                 $this->writeAll($file, $contents, $error);
                 if (!fflush($file) || !ftruncate($file, strlen($contents))) {
-                    throw new ConfigurationException($error);
+                    throw VacationCliException::configuration($error);
                 }
             };
             try {
@@ -1234,8 +1219,7 @@ final class VacationCli
         $migration = null;
         if (!$dependenciesOnly && $postfixAdmin !== null) {
             try {
-                $this->loadSupportClass('PostfixCommand', $root);
-                $this->loadSupportClass('VacationPipe', $root);
+                $this->loadSupportClasses($root, 'PostfixCommand', 'VacationPipe');
                 $pipe = new VacationPipe(approveAccess: function (string $user, string $permissions, string $path) use ($arguments): bool {
                     $this->write("Proposed ACL: setfacl -m u:{$user}:{$permissions} {$path}" . PHP_EOL);
                     return $this->confirm('Grant the pipe account this access?', $arguments['non_interactive']);
@@ -1272,10 +1256,9 @@ final class VacationCli
         if (!$dependenciesOnly && $postfixAdmin !== null && $vacationDomain !== '') {
             try {
                 if ($domainChanged && !$arguments['fix']) {
-                    throw new ConfigurationException('Vacation domain differs in vacation.ini. Run --fix to synchronize with PostfixAdmin.');
+                    throw VacationCliException::configuration('Vacation domain differs in vacation.ini. Run --fix to synchronize with PostfixAdmin.');
                 }
-                $this->loadSupportClass('PostfixCommand', $root);
-                $this->loadSupportClass('VacationTransportMap', $root);
+                $this->loadSupportClasses($root, 'PostfixCommand', 'Vacation', 'VacationTransportMap');
                 $map = new VacationTransportMap();
                 $details = $map->check(
                     $vacationDomain,
@@ -1360,7 +1343,7 @@ final class VacationCli
         $configuration = $this->resolveSettings($arguments, smtpOnly: true)['values'];
         $server = (string)($configuration['smtp_server'] ?? 'localhost');
         if ($server === '') {
-            throw new ConfigurationException(
+            throw VacationCliException::configuration(
                 '--test requires a configured SMTP server; dynamic MX delivery is message-specific'
             );
         }
@@ -1368,30 +1351,16 @@ final class VacationCli
         $helo = $this->resolveSmtpHelo($configuration);
         $sender = $this->prompt('MAIL FROM', $this->defaultTestSender($helo));
         if (!$this->validEmailAddress($sender)) {
-            throw new UsageException('Invalid test sender address');
+            throw VacationCliException::usage('Invalid test sender address');
         }
         $recipient = $this->prompt('RCPT TO');
         if (!$this->validEmailAddress($recipient)) {
-            throw new UsageException('Invalid test recipient address');
+            throw VacationCliException::usage('Invalid test recipient address');
         }
 
         $this->write("Sending test message from {$sender} to {$recipient} using {$server}:{$port}..." . PHP_EOL);
-        $socket = $this->smtpConnect($configuration, $helo);
-        try {
-            $this->smtpExpect($this->smtpCommand($socket, "MAIL FROM:<{$sender}>"), [250], 'MAIL FROM');
-            $this->smtpExpect($this->smtpCommand($socket, "RCPT TO:<{$recipient}>"), [250, 251], 'RCPT TO');
-            $this->smtpExpect($this->smtpCommand($socket, 'DATA'), [354], 'DATA');
-            $message = $this->testMessage($sender, $recipient, $helo, $server, $port);
-            $message = preg_replace('/(?m)^\./', '..', $message) ?? $message;
-            $this->writeAll(
-                $socket,
-                str_replace("\n", "\r\n", str_replace("\r\n", "\n", $message)) . "\r\n.\r\n",
-                'Could not write the test message to SMTP',
-            );
-            $this->smtpExpect($this->smtpReadResponse($socket), [250], 'message body');
-        } finally {
-            $this->smtpQuit($socket);
-        }
+        $message = $this->testMessage($sender, $recipient, $helo, $server, $port);
+        $this->deliverWithSmtp($configuration, $sender, $recipient, $message, $helo);
         $this->write('Test message sent successfully.' . PHP_EOL);
         return 0;
     }
@@ -1402,7 +1371,7 @@ final class VacationCli
         $envelopeSender = $this->nullableString($arguments['envelope_sender']);
         $envelopeRecipient = $this->nullableString($arguments['recipient']);
         if ($envelopeSender === null || $envelopeRecipient === null) {
-            throw new UsageException('Vacation transport requires -f sender -- recipient');
+            throw VacationCliException::usage('Vacation transport requires -f sender -- recipient');
         }
         $configuration = $this->runtimeConfiguration($arguments);
         try {
@@ -1462,7 +1431,7 @@ final class VacationCli
         $explicit = $this->nullableString($arguments['config']);
         $path = $this->findVacationConfig($explicit);
         if ($explicit !== null && $path === null) {
-            throw new ConfigurationException("Vacation configuration not found: {$explicit}");
+            throw VacationCliException::configuration("Vacation configuration not found: {$explicit}");
         }
         $override = $this->nullableString($arguments['postfixadmin_root']);
         $loaded = $this->loadVacationConfig($path);
@@ -1474,7 +1443,10 @@ final class VacationCli
             try {
                 $requested = $override ?? ($loaded['values']['postfixadmin_root'] ?? null);
                 $root = $this->choosePostfixAdminRoot($this->discoverPostfixAdminRoots($requested), true);
-                $pfa = $this->loadPostfixAdminConfig($root);
+                // If PFA must locate the INI, its bootstrap preference is not known yet.
+                $light = !$diagnostics && !$smtpOnly && $path !== null
+                    && ($loaded['values']['postfixadmin_bootstrap'] ?? 'light') === 'light';
+                $pfa = $this->loadPostfixAdminConfig($root, $light);
             } catch (Throwable $exception) {
                 if (!$diagnostics) {
                     throw $exception;
@@ -1489,7 +1461,7 @@ final class VacationCli
                     if ($override === null && $target !== null
                         && $this->choosePostfixAdminRoot($this->discoverPostfixAdminRoots($target), true) !== $root
                     ) {
-                        throw new ConfigurationException('vacation_config points to a different PostfixAdmin installation');
+                        throw VacationCliException::configuration('vacation_config points to a different PostfixAdmin installation');
                     }
                 }
             }
@@ -1510,12 +1482,15 @@ final class VacationCli
     {
         $settings = $this->resolveSettings($arguments);
         if ($settings['path'] === null) {
-            throw new ConfigurationException('Missing vacation.ini. Run --init-config.');
+            throw VacationCliException::configuration('Missing vacation.ini. Run --init-config.');
         }
-        $this->loadMessageServices($settings['root'], $delivery);
+        $this->loadSupportClasses($settings['root'], 'VacationException', 'VacationMessageInspectionResult', 'VacationMessageInspector');
+        if ($delivery) {
+            $this->loadSupportClasses($settings['root'], 'Vacation', 'VacationRepository', 'VacationTransport');
+        }
         $configuration = $settings['values'];
         if (trim((string)($configuration['vacation_domain'] ?? '')) === '') {
-            throw new ConfigurationException('vacation_domain is required for Vacation transport');
+            throw VacationCliException::configuration('vacation_domain is required for Vacation transport');
         }
         return $configuration;
     }
@@ -1556,8 +1531,9 @@ final class VacationCli
         string $sender,
         string $recipient,
         string $message,
+        ?string $helo = null,
     ): void {
-        $helo = $this->resolveSmtpHelo($configuration, false);
+        $helo ??= $this->resolveSmtpHelo($configuration, false);
         $socket = $this->smtpConnect($configuration, $helo);
         try {
             $this->smtpExpect($this->smtpCommand($socket, "MAIL FROM:<{$sender}>"), [250], 'MAIL FROM');
@@ -1578,10 +1554,10 @@ final class VacationCli
     private function deliverWithSendmail(string $path, string $sender, string $recipient, string $message): void
     {
         if (!str_starts_with($path, '/') || !is_executable($path)) {
-            throw new ConfigurationException('sendmail must be an absolute executable path');
+            throw VacationCliException::configuration('sendmail must be an absolute executable path');
         }
         if (!function_exists('proc_open')) {
-            throw new ConfigurationException('The proc_open function is required for sendmail delivery');
+            throw VacationCliException::configuration('The proc_open function is required for sendmail delivery');
         }
         $process = proc_open(
             [$path, '-f', $sender, $recipient],
@@ -1621,7 +1597,7 @@ final class VacationCli
         if (!empty($configuration['log_file_enabled'])) {
             $path = trim((string)($configuration['log_file'] ?? ''));
             if ($path === '') {
-                throw new ConfigurationException('File logging is enabled but logging.file is empty');
+                throw VacationCliException::configuration('File logging is enabled but logging.file is empty');
             }
             $line = sprintf("%s %-5s %s%s", date(DATE_ATOM), strtoupper($level), $message, PHP_EOL);
             if (file_put_contents($path, $line, FILE_APPEND | LOCK_EX) === false) {
@@ -1636,14 +1612,14 @@ final class VacationCli
         $envelopeSender = $this->nullableString($arguments['envelope_sender']);
         $envelopeRecipient = $this->nullableString($arguments['recipient']);
         if ($envelopeSender === null || $envelopeRecipient === null) {
-            throw new UsageException('--inspect-message requires -f sender -- recipient');
+            throw VacationCliException::usage('--inspect-message requires -f sender -- recipient');
         }
 
         $configuration = $this->runtimeConfiguration($arguments, false);
 
         $messagePath = $this->nullableString($arguments['inspect_message']);
         if ($messagePath === null) {
-            throw new UsageException('--inspect-message requires a file path or - for standard input');
+            throw VacationCliException::usage('--inspect-message requires a file path or - for standard input');
         }
         $closeStream = false;
         if ($messagePath === '-') {
@@ -1712,7 +1688,7 @@ final class VacationCli
         $timeout = $this->validTimeout($configuration['smtp_timeout'] ?? 120);
         $security = $this->normalizeSmtpSecurity($configuration['smtp_security'] ?? 'none');
         if ($security !== 'none' && !extension_loaded('openssl')) {
-            throw new ConfigurationException('The openssl extension is required for SMTP TLS');
+            throw VacationCliException::configuration('The openssl extension is required for SMTP TLS');
         }
         $socketOptions = [];
         $localAddress = trim((string)($configuration['smtp_local_address'] ?? ''));
@@ -1752,7 +1728,7 @@ final class VacationCli
             if (in_array($security, ['starttls', 'maybestarttls'], true)) {
                 $supportsStartTls = preg_match('/^250[ -]STARTTLS\b/im', $hello[1]) === 1;
                 if (!$supportsStartTls && $security === 'starttls') {
-                    throw new ConfigurationException('SMTP server does not advertise STARTTLS');
+                    throw VacationCliException::configuration('SMTP server does not advertise STARTTLS');
                 }
                 if ($supportsStartTls) {
                     $this->smtpExpect($this->smtpCommand($socket, 'STARTTLS'), [220], 'STARTTLS');
@@ -1766,7 +1742,7 @@ final class VacationCli
             if ($username !== '') {
                 $password = (string)($configuration['smtp_password'] ?? '');
                 if ($password === '') {
-                    throw new ConfigurationException('SMTP password is required when username is configured');
+                    throw VacationCliException::configuration('SMTP password is required when username is configured');
                 }
                 $this->smtpAuthenticate($socket, $hello[1], $username, $password);
             }
@@ -1803,7 +1779,7 @@ final class VacationCli
             );
             return;
         }
-        throw new ConfigurationException(
+        throw VacationCliException::configuration(
             'SMTP authentication is configured but the server offers neither PLAIN nor LOGIN'
         );
     }
@@ -1888,7 +1864,7 @@ final class VacationCli
     {
         $date = new DateTimeImmutable('now', new DateTimeZone(date_default_timezone_get()));
         $messageId = sprintf('<%s@%s>', bin2hex(random_bytes(16)), $helo);
-        return implode("\n", [
+        return implode("\r\n", [
             "From: {$sender}",
             "To: {$recipient}",
             'Subject: PostfixAdmin vacation.php test',
@@ -1908,7 +1884,7 @@ final class VacationCli
     }
 
     /** @param array<string, mixed> $configuration */
-    public function resolveSmtpHelo(array $configuration, bool $allowPrompt = true): string
+    private function resolveSmtpHelo(array $configuration, bool $allowPrompt = true): string
     {
         $configured = trim((string)($configuration['smtp_helo'] ?? ''));
         $helo = $configured !== '' ? $configured : $this->detectedFqdn();
@@ -1916,17 +1892,17 @@ final class VacationCli
             $helo = $this->prompt('SMTP HELO');
         }
         if ($helo === null) {
-            throw new ConfigurationException(
+            throw VacationCliException::configuration(
                 'A valid smtp.helo setting is required when no system FQDN can be detected'
             );
         }
         if (!$this->validHelo($helo)) {
-            throw new ConfigurationException('A valid SMTP HELO name is required');
+            throw VacationCliException::configuration('A valid SMTP HELO name is required');
         }
         return $helo;
     }
 
-    public function detectedFqdn(): ?string
+    private function detectedFqdn(): ?string
     {
         $hostname = gethostname();
         if (!is_string($hostname)) {
@@ -1949,7 +1925,7 @@ final class VacationCli
         return null;
     }
 
-    public function baseDomain(string $hostname): string
+    private function baseDomain(string $hostname): string
     {
         $labels = array_values(array_filter(explode('.', strtolower(trim($hostname, '.'))), static fn ($label) => $label !== ''));
         if (count($labels) >= 3) {
@@ -1958,12 +1934,12 @@ final class VacationCli
         return $labels !== [] ? implode('.', $labels) : 'localhost';
     }
 
-    public function defaultTestSender(string $helo): string
+    private function defaultTestSender(string $helo): string
     {
         return 'noreply@' . $this->baseDomain($helo);
     }
 
-    public function validEmailAddress(string $address): bool
+    private function validEmailAddress(string $address): bool
     {
         return !str_contains($address, "\r")
             && !str_contains($address, "\n")
@@ -1979,7 +1955,7 @@ final class VacationCli
     {
         $port = filter_var($value, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 65535]]);
         if ($port === false) {
-            throw new ConfigurationException('SMTP port must be between 1 and 65535');
+            throw VacationCliException::configuration('SMTP port must be between 1 and 65535');
         }
         return $port;
     }
@@ -1988,7 +1964,7 @@ final class VacationCli
     {
         $timeout = filter_var($value, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 3600]]);
         if ($timeout === false) {
-            throw new ConfigurationException('SMTP timeout must be between 1 and 3600 seconds');
+            throw VacationCliException::configuration('SMTP timeout must be between 1 and 3600 seconds');
         }
         return $timeout;
     }
@@ -2001,7 +1977,7 @@ final class VacationCli
             '1', 'true', 'ssl', 'tls' => 'ssl',
             'starttls' => 'starttls',
             'maybestarttls' => 'maybestarttls',
-            default => throw new ConfigurationException(
+            default => throw VacationCliException::configuration(
                 'SMTP security must be none, ssl, starttls, or maybestarttls'
             ),
         };
@@ -2011,7 +1987,7 @@ final class VacationCli
     {
         $level = strtolower(trim((string)$value));
         if (!in_array($level, ['error', 'info', 'debug'], true)) {
-            throw new ConfigurationException('Logging level must be error, info, or debug');
+            throw VacationCliException::configuration('Logging level must be error, info, or debug');
         }
         return $level;
     }
@@ -2076,7 +2052,7 @@ final class VacationCli
         return $nonInteractive ? $default : $this->prompt($label, $default);
     }
 
-    public function prompt(string $label, ?string $default = null): string
+    private function prompt(string $label, ?string $default = null): string
     {
         $suffix = $default !== null ? " [{$default}]" : '';
         $this->write("{$label}{$suffix}: ");

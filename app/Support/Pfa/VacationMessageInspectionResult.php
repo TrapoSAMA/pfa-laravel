@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace App\Support\Pfa\Vacation;
+namespace App\Support\Pfa;
 
 // Virtual Vacation. See DOCUMENTS/VACATION-CREDITS.txt for contributors.
 
-final class MessageInspectionResult
+final class VacationMessageInspectionResult
 {
     public function __construct(
         public readonly bool $eligible,

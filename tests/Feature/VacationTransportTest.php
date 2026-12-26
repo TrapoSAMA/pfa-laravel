@@ -4,9 +4,10 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
-use App\Support\Pfa\Vacation\VacationMessageInspector;
-use App\Support\Pfa\Vacation\VacationRepository;
-use App\Support\Pfa\Vacation\VacationTransport;
+use App\Support\Pfa\Vacation;
+use App\Support\Pfa\VacationMessageInspector;
+use App\Support\Pfa\VacationRepository;
+use App\Support\Pfa\VacationTransport;
 use Illuminate\Filesystem\Filesystem;
 use PDO;
 use PHPUnit\Framework\TestCase;
@@ -28,10 +29,55 @@ final class VacationTransportTest extends TestCase
         $db = new PDO('sqlite:'.$path);
         $db->exec("CREATE TABLE vacation (email TEXT, subject TEXT, body TEXT, activefrom TEXT, activeuntil TEXT, interval_time INTEGER, active INTEGER);
             INSERT INTO vacation VALUES ('user@example.org', 'Away', 'Back soon', '2000-01-01', '2099-01-01', 86400, 1);
+            CREATE TABLE alias (address TEXT, goto TEXT, active INTEGER);
+            CREATE TABLE alias_domain (alias_domain TEXT, target_domain TEXT, active INTEGER);
             CREATE TABLE mailbox (username TEXT, name TEXT);
             CREATE TABLE vacation_notification (on_vacation TEXT, notified TEXT, notified_at TEXT DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(on_vacation, notified))");
 
         return $db;
+    }
+
+    public function test_delimiters_apply_to_the_local_part_only(): void
+    {
+        $inspector = new VacationMessageInspector;
+        $domain = self::CONFIG['vacation_domain'];
+        foreach (['user+tag.info', 'user.tag+info', 'user'] as $local) {
+            $target = Vacation::aliasTarget($local.'@example.org', $domain);
+            self::assertSame('user@example.org', $inspector->restoreVacationRecipient($target, $domain, '+.'));
+        }
+        self::assertSame('user.tag@example.org', $inspector->restoreVacationRecipient('user.tag#example.org@'.$domain, $domain));
+    }
+
+    public function test_only_active_alias_routes_are_followed(): void
+    {
+        $db = $this->database();
+        $repository = new VacationRepository($db, [], 'sqlite');
+        $domain = self::CONFIG['vacation_domain'];
+        $db->exec("INSERT INTO alias_domain VALUES ('alias.org','example.org',0);
+            INSERT INTO alias VALUES ('other@example.org','other#example.org@reply.example.org,user@example.org',0);
+            INSERT INTO alias VALUES ('@wild.org','user@example.org',0)");
+        foreach (['user@alias.org', 'other@example.org', 'anything@wild.org'] as $address) {
+            self::assertNull($repository->findActiveVacation($address, $domain));
+        }
+        $db->exec('UPDATE alias_domain SET active=1; UPDATE alias SET active=1');
+        foreach (['user@alias.org', 'other@example.org', 'anything@wild.org'] as $address) {
+            self::assertSame('user@example.org', $repository->findActiveVacation($address, $domain)['email']);
+        }
+    }
+
+    public function test_mailbox_name_is_loaded_only_when_requested(): void
+    {
+        $incoming = (new VacationMessageInspector)->inspectHeaders(self::HEADERS, self::SENDER, self::TARGET, self::CONFIG);
+        foreach ([false, true] as $enabled) {
+            $db = $this->database();
+            $db->exec($enabled ? "INSERT INTO mailbox VALUES ('user@example.org', 'Alice')" : 'DROP TABLE mailbox');
+            $transport = new VacationTransport(fn () => new VacationRepository($db, [], 'sqlite'));
+            $reply = null;
+            $transport->process($incoming, self::CONFIG + ['reply_account_name' => $enabled], function ($from, $to, $message) use (&$reply) {
+                $reply = $message;
+            }, fn () => null);
+            self::assertStringContainsString($enabled ? 'From: Alice <user@example.org>' : 'From: user@example.org', $reply);
+        }
     }
 
     public function test_automatic_messages_never_open_the_database(): void
@@ -77,22 +123,135 @@ final class VacationTransportTest extends TestCase
         $dir = sys_get_temp_dir().'/pfa-reply-'.bin2hex(random_bytes(8));
         try {
             $files->makeDirectory($dir.'/pfa-config', 0700, true);
-            $files->copyDirectory($source.'/app/Support/Pfa/Vacation', $dir.'/app/Support/Pfa/Vacation');
+            $files->makeDirectory($dir.'/app/Support/Pfa', 0700, true);
+            copy($source.'/app/Support/Pfa/functions.inc.php', $dir.'/app/Support/Pfa/functions.inc.php');
+            foreach (glob($source.'/app/Support/Pfa/Vacation*.php') as $service) {
+                copy($service, $dir.'/app/Support/Pfa/'.basename($service));
+            }
             copy($source.'/scripts/vacation.php', $dir.'/vacation.php');
             $db = $this->database($dir.'/test.db');
             $config = self::CONFIG + ['vacation_config' => $dir.'/vacation.ini', 'database_type' => 'sqlite', 'database_name' => $dir.'/test.db'];
             file_put_contents($dir.'/pfa-config/config.inc.php', '<?php $CONF = '.var_export($config, true).';');
             touch($dir.'/pfa-config/config.local.php');
-            file_put_contents($dir.'/vacation.ini', "[postfixadmin]\nroot = \"$dir\"\n");
+            file_put_contents($dir.'/vacation.ini', "[postfixadmin]\nroot = \"$dir\"\n[message]\nrecipient_delimiter = +.\n");
             $this->writeIsolatedLauncher($dir);
             foreach ([$dir.'/vacation.php', $source.'/scripts/vacation.php', $dir.'/isolated.php'] as $script) {
                 $options = $script === $dir.'/isolated.php' ? [] : ['--config', $dir.'/vacation.ini'];
                 $db->exec('DELETE FROM vacation_notification');
-                $process = new Process([PHP_BINARY, $script, ...$options, '-t', 'yes', '-f', self::SENDER, '--', self::TARGET], $dir, ['POSTFIXADMIN_ROOT' => false]);
+                $process = new Process([PHP_BINARY, $script, ...$options, '-t', 'yes', '-f', self::SENDER, '--', 'user.tag#example.org@reply.example.org'], $dir, ['POSTFIXADMIN_ROOT' => false]);
                 $process->setInput("From: sender@example.net\r\nTo: user@example.org\r\nMessage-ID: <test@example.net>\r\nSubject: Hello\r\n\r\nHello\r\n");
                 self::assertSame(0, $process->run(), $process->getErrorOutput());
                 self::assertStringContainsString('Back soon', $process->getOutput());
                 self::assertSame(1, $db->query('SELECT COUNT(*) FROM vacation_notification')->fetchColumn());
+            }
+        } finally {
+            $files->deleteDirectory($dir);
+        }
+    }
+
+    public function test_laravel_message_bootstrap_preserves_configuration_and_supports_full_mode(): void
+    {
+        if (! extension_loaded('mailparse') || DIRECTORY_SEPARATOR !== '/') {
+            self::markTestSkipped('Requires mailparse and Unix symlinks');
+        }
+        $source = dirname(__DIR__, 2);
+        $dir = sys_get_temp_dir().'/pfa-vacation-boot-'.bin2hex(random_bytes(8));
+        $files = new Filesystem;
+        try {
+            foreach (['bootstrap/cache', 'pfa-config', 'storage/logs', 'storage/framework/views', 'scripts'] as $path) {
+                $files->makeDirectory("$dir/$path", 0700, true);
+            }
+            foreach (['app', 'vendor', 'config', 'routes', 'resources', 'lang', 'public'] as $path) {
+                symlink("$source/$path", "$dir/$path");
+            }
+            foreach (['bootstrap/app.php', 'bootstrap/providers.php', 'scripts/vacation.php', 'pfa-config/config.inc.php'] as $path) {
+                copy("$source/$path", "$dir/$path");
+            }
+            file_put_contents($dir.'/.env', "PFA_TEST_VACATION_DOMAIN=reply.example.org\n");
+            file_put_contents($dir.'/pfa-config/config.local.php', <<<'PHP'
+<?php
+$CONF['configured'] = true;
+$CONF['database_type'] = 'sqlite';
+$CONF['database_name'] = base_path('mail.db');
+$CONF['database_tables'] = ['mailbox' => 'users'];
+$CONF['vacation_domain'] = env('PFA_TEST_VACATION_DOMAIN');
+$CONF['recipient_delimiter'] = '+.';
+if (!config('postfixadmin.package_version') || !class_exists('Config')) {
+    throw new RuntimeException('Missing configuration context');
+}
+file_put_contents(base_path('boot-state'), app()->isBooted() ? 'full' : 'light');
+PHP);
+            $db = $this->database($dir.'/mail.db');
+            $db->exec("ALTER TABLE mailbox RENAME TO users; INSERT INTO users VALUES ('user@example.org', 'Alice')");
+            $ini = $dir.'/vacation.ini';
+            $cmd = [PHP_BINARY, $dir.'/scripts/vacation.php', '--config', $ini, '-t', 'yes', '-f', self::SENDER, '--', 'user.tag#example.org@reply.example.org'];
+            $message = "From: sender@example.net\r\nTo: user@example.org\r\nSubject: Hello\r\nMessage-ID: <test@example.net>\r\n\r\nHello\r\n";
+            $replies = [];
+            foreach (['default', 'light', 'full', 'invalid'] as $mode) {
+                $db->exec('DELETE FROM vacation_notification');
+                $setting = $mode === 'default' ? '' : "bootstrap = $mode\n";
+                file_put_contents($ini, "[postfixadmin]\nroot = \"$dir\"\n".$setting."[smtp]\nserver = localhost\n[reply]\naccount_name = true\n[logging]\nsyslog = false\n");
+                $process = new Process($cmd, $dir, ['POSTFIXADMIN_ROOT' => false, 'PFA_TEST_VACATION_DOMAIN' => false, 'APP_CONFIG_CACHE' => false]);
+                $process->setInput($message);
+                if ($mode === 'invalid') {
+                    self::assertSame(78, $process->run());
+                    self::assertStringContainsString('bootstrap', $process->getErrorOutput());
+
+                    continue;
+                }
+                self::assertSame(0, $process->run(), $process->getErrorOutput());
+                self::assertSame($mode === 'full' ? 'full' : 'light', file_get_contents($dir.'/boot-state'));
+                self::assertStringContainsString('From: Alice <user@example.org>', $process->getOutput());
+                $replies[] = $process->getOutput();
+            }
+            self::assertCount(1, array_unique($replies));
+        } finally {
+            $files->deleteDirectory($dir);
+        }
+    }
+
+    public function test_copied_launcher_preserves_postfix_exit_codes_without_composer(): void
+    {
+        $source = dirname(__DIR__, 2);
+        $dir = sys_get_temp_dir().'/vacation-status-'.bin2hex(random_bytes(8));
+        $files = new Filesystem;
+        try {
+            $files->makeDirectory($dir.'/pfa-config', 0700, true);
+            $support = $dir.'/app/Support/Pfa';
+            $files->makeDirectory($support, 0700, true);
+            copy($source.'/scripts/vacation.php', $dir.'/vacation.php');
+            foreach (['VacationException', 'VacationMessageInspectionResult'] as $name) {
+                copy($source."/app/Support/Pfa/$name.php", "$support/$name.php");
+            }
+            file_put_contents($dir.'/pfa-config/config.inc.php', '<?php $CONF = '.var_export(self::CONFIG, true).';');
+            touch($dir.'/pfa-config/config.local.php');
+            file_put_contents($dir.'/vacation.ini', "[postfixadmin]\nroot = \"$dir\"\n");
+            $command = [PHP_BINARY, $dir.'/vacation.php', '--config', $dir.'/vacation.ini', '--inspect-message', '-', '-f', self::SENDER, '--', self::TARGET];
+            $missing = new Process($command, $dir);
+            self::assertSame(78, $missing->run());
+            self::assertStringContainsString('VacationMessageInspector.php', $missing->getErrorOutput());
+
+            // Simulate parser failures deterministically, independently of the mailparse version.
+            file_put_contents($support.'/VacationMessageInspector.php', <<<'PHP'
+<?php
+namespace App\Support\Pfa;
+
+final class VacationMessageInspector
+{
+    public function inspectStream($stream): never
+    {
+        throw match (trim(stream_get_contents($stream))) {
+            'data' => VacationException::messageData('bad headers'),
+            'configuration' => VacationException::configuration('bad configuration'),
+            default => new \RuntimeException('temporary failure', 65),
+        };
+    }
+}
+PHP);
+            foreach (['data' => 65, 'configuration' => 78, 'temporary' => 75] as $input => $status) {
+                $process = new Process($command, $dir);
+                $process->setInput($input);
+                self::assertSame($status, $process->run(), $process->getErrorOutput());
             }
         } finally {
             $files->deleteDirectory($dir);

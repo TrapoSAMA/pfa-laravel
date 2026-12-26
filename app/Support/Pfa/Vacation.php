@@ -21,9 +21,9 @@ final readonly class Vacation
 
     public function __construct(private PostfixAdminDatabase $database) {}
 
-    public static function aliasTarget(string $mailbox): string
+    public static function aliasTarget(string $mailbox, ?string $domain = null): string
     {
-        return str_replace('@', '#', $mailbox).'@'.Config::read_string('vacation_domain');
+        return str_replace('@', '#', $mailbox).'@'.($domain ?? Config::read_string('vacation_domain'));
     }
 
     public function supported(): bool

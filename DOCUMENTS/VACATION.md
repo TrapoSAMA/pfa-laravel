@@ -33,6 +33,9 @@ diagnostics and expiration. Run these commands from the project root.
 You can link or copy this same executable to `/opt/postfixadmin/vacation.php`.
 An external copy needs access to the matching Laravel installation. Use
 `POSTFIXADMIN_ROOT` or the `[postfixadmin]` root in vacation.ini to locate it.
+Vacation classes now live directly in `app/Support/Pfa/`. When upgrading
+from RC6, replace any standalone copy of `scripts/vacation.php` alongside
+the application. Older copies look for classes in the retired subdirectory.
 Keep the application and any external copies at the same revision. A symlink
 automatically follows updates to the executable.
 
@@ -98,6 +101,35 @@ non-interactive checks require an explicit path.
 PHP loads PostfixAdmin's normal `pfa-config/config.inc.php` and `pfa-config/config.local.php` flow.
 It does not parse PHP assignments as text, and it never displays the database
 password.
+
+### Laravel startup for incoming mail
+
+Delivery and `--inspect-message` default to `light` when the launcher finds
+`vacation.ini` before loading PFA. This mode uses Composer, Laravel's
+environment and configuration loaders (including cached configuration),
+facades and console request, then runs the usual PostfixAdmin configuration.
+It skips application service provider registration and booting, and Artisan
+command discovery. Existing database settings, table mappings and mailbox
+intervals remain in effect.
+
+If `config.local.php` relies on a service registered by a provider, add
+`bootstrap = full` to the existing `[postfixadmin]` section. For example,
+
+```ini
+[postfixadmin]
+root = "/var/www/html/postfixadmin"
+bootstrap = full
+```
+
+Omit the setting or use `bootstrap = light` to restore the default. Only
+`light` and `full` are accepted. No automatic retry executes custom PHP twice.
+If the only way to locate the INI is through PFA's `vacation_config`, the
+launcher must start PFA in full first. Use `--config` or a standard INI
+location to enable light startup in that case.
+
+Administrative checks, repairs and expiration retain their existing startup
+paths. To validate a custom configuration under the actual message startup
+mode, use `--inspect-message` with a sample message as shown in section 11.
 
 ## 4. Check dependencies
 
@@ -274,7 +306,8 @@ if needed. If `--check` reports an obsolete `[reply_intervals]` section, run `--
   storing it in the file and takes precedence over `smtp.password`.
 - `smtp.sendmail`: absolute executable path used instead of SMTP when set.
 - `message.recipient_delimiter`: optional override for the value inherited
-  from PostfixAdmin.
+  from PostfixAdmin. Each character is a separate delimiter. With "+.",
+  both user+tag@example.org and user.tag@example.org resolve to user@example.org.
 - `message.no_vacation_pattern`: optional regular-expression fragment for To
   addresses that must never trigger a Vacation reply.
 - `message.custom_noreply_pattern` and `message.noreply_pattern`: enable and
@@ -285,7 +318,8 @@ if needed. If `--check` reports an obsolete `[reply_intervals]` section, run `--
   that protection and is not recommended.
 - `reply.friendly_from`: optional display name used in the From header.
 - `reply.account_name`: use the mailbox `name` value instead of
-  `reply.friendly_from` when the database value is not empty.
+  `reply.friendly_from` when the database value is not empty. The transport skips
+  the name lookup when this option is disabled.
 - `reply.replace_from` and `reply.replace_until`: placeholders replaced in the
   body with the Vacation start and end dates.
 - `reply.date_format`: PHP date format for those replacements. Default `Y-m-d`.
@@ -423,6 +457,7 @@ Vacation domain inherited from PostfixAdmin or selected by the optional
 php /path/to/pfa-laravel/scripts/vacation.php --test --config /etc/postfixadmin/vacation.ini
 ```
 
+The test and automatic replies use the same SMTP sending routine.
 SMTP server, port, and HELO come from `vacation.ini` or defaults and are
 not prompted again. HELO is prompted only when it is neither configured nor
 detectable. The test asks only for the envelope addresses:

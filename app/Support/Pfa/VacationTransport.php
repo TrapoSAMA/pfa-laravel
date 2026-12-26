@@ -2,18 +2,73 @@
 
 declare(strict_types=1);
 
-namespace App\Support\Pfa\Vacation;
+namespace App\Support\Pfa;
 
 // Virtual Vacation. See DOCUMENTS/VACATION-CREDITS.txt for contributors.
 
+use Closure;
 use DateTimeImmutable;
+use Throwable;
 
-final class VacationReplyComposer
+final class VacationTransport
 {
+    /** @param Closure():VacationRepository $openRepository */
+    public function __construct(
+        private readonly Closure $openRepository,
+    ) {}
+
+    /**
+     * Callers provide an inspected envelope and trusted transport configuration.
+     * Delivery must throw on failure so a retry can claim the notification again.
+     *
+     * @param  callable(string,string,string):void  $deliver
+     * @param  callable(string,string):void  $log
+     */
+    public function process(VacationMessageInspectionResult $incoming, array $configuration, callable $deliver, callable $log): void
+    {
+        if (! $incoming->eligible) {
+            $log('debug', 'Message ignored: '.$incoming->reason);
+
+            return;
+        }
+
+        $repository = ($this->openRepository)();
+        $recipient = $incoming->envelopeRecipient;
+        $sender = $incoming->envelopeSender;
+        $vacation = $repository->findActiveVacation($recipient, (string) $configuration['vacation_domain']);
+        if ($vacation === null) {
+            $log('debug', "No active Vacation record for {$recipient}");
+
+            return;
+        }
+
+        $address = strtolower((string) $vacation['email']);
+        if (! $repository->claimNotification($vacation, $sender)) {
+            $log('debug', "Notification interval has not elapsed for {$address} and {$sender}");
+
+            return;
+        }
+
+        try {
+            $name = ! empty($configuration['reply_account_name']) ? $repository->accountName($address) : '';
+            $message = $this->compose($vacation, $incoming, $configuration, $name);
+            $deliver($address, $sender, $message);
+        } catch (Throwable $error) {
+            try {
+                $repository->forgetNotification($address, $sender);
+            } catch (Throwable) {
+                // Keep the original failure available to the transport.
+            }
+            throw $error;
+        }
+
+        $log('info', "Vacation response sent from {$address} to {$sender}");
+    }
+
     /** @param array<string, mixed> $vacation @param array<string, mixed> $configuration */
-    public function compose(
+    private function compose(
         array $vacation,
-        MessageInspectionResult $incoming,
+        VacationMessageInspectionResult $incoming,
         array $configuration,
         string $accountName = '',
     ): string {
@@ -21,7 +76,7 @@ final class VacationReplyComposer
         $subject = str_replace('$SUBJECT', $this->decodeHeader($incoming->subject), (string) $vacation['subject']);
         $body = $this->replaceDates((string) $vacation['body'], $vacation, $configuration);
         $friendly = trim((string) ($configuration['reply_friendly_from'] ?? ''));
-        if (! empty($configuration['reply_account_name']) && $accountName !== '') {
+        if ($accountName !== '') {
             $friendly = $accountName;
         }
         $from = $friendly === '' ? $email : $this->encodeHeader($friendly)." <{$email}>";
