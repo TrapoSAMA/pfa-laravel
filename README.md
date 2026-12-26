@@ -2,8 +2,6 @@
 
 <h1 align="center">PFA Laravel (NEW PostfixAdmin)</h1>
 
-<p align="center"><a href="LICENSE.txt"><img src="https://img.shields.io/github/license/TrapoSAMA/pfa-laravel" alt="License: GPL-2.0"></a></p>
-
 This application ports PostfixAdmin to Laravel and uses the existing PostfixAdmin database schema. See the [changelog](CHANGELOG.md), [installation and upgrades](INSTALL.md), [integration tools](ADDITIONS/README.md), and [Virtual Vacation](DOCUMENTS/VACATION.md). Blade views live in `resources/views/postfixadmin` and translations in `lang/`.
 
 ## Screenshots
@@ -22,8 +20,8 @@ or contribute translations.
 PFA Laravel is derived from [PostfixAdmin](https://github.com/postfixadmin/postfixadmin)
 and is licensed under the **GNU General Public License v2.0 (or later)**.
 
-- See [LICENSE.txt](LICENSE.txt) for the full GPLv2 text.
-- See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) for the original
+- See [GPL-LICENSE.TXT](GPL-LICENSE.TXT) for the full GPLv2 text.
+- See [LICENSE.TXT](LICENSE.TXT) for the original
   PostfixAdmin notice, MIT notices for Laravel and Tabler, Composer dependency
   licenses, and release packaging guidelines.
 

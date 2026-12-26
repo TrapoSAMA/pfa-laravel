@@ -15,6 +15,6 @@ security details out of public issues.
    checks in the pull request. Check both UI modes if a shared screen changes.
 4. Record user-visible changes under **Unreleased** in [CHANGELOG.md](CHANGELOG.md).
 5. Preserve upstream copyright notices and document any third-party code or
-   assets you add. See the [licensing notes](THIRD-PARTY-NOTICES.md).
+   assets you add. See the [licensing notes](LICENSE.TXT).
 
 For translations, follow the [translation guide](DOCUMENTS/Translations.md).

@@ -49,4 +49,4 @@ Run `postfix check`, review diagnostics and reload Postfix. Test delivery to
 a valid recipient and confirm rejection of an unknown recipient during SMTP.
 
 Based on the original guide by Mischa Peters. Copyright (c) 2002-2005 High5!
-See the [license](../LICENSE.txt).
+See the [license](../GPL-LICENSE.TXT).
