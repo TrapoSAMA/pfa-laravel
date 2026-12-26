@@ -4,248 +4,137 @@ namespace App\Support\Pfa;
 
 // Derived from Postfix Admin model/CliEdit.php. See licenses/postfixadmin.
 
-# $Id$
-
-/**
- * class to handle add and edit in Cli
- *
- * extends the "Shell" class
- */
-class CliEdit extends Shell
+final class CliEdit extends CliTask
 {
-    public string $handler_to_use = "";
-    public $new = 0;
-
-
-    /**
-     * Execution method always used for tasks
-     */
-    public function execute()
+    public function execute(): int
     {
-        if (empty($this->args)) {
-            return $this->__interactive();
-        } else {
-            return $this->__handle_params();
-        }
+        return $this->id === null ? $this->interactive() : $this->saveFields($this->id);
     }
 
-    /**
-     * non-interactive mode
-     * read, check and handle all --* parameters
-     * The list of allowed params is based on $handler->struct
-     */
-    private function __handle_params()
+    private function saveFields(string $id): int
     {
-        $handler = new $this->handler_to_use($this->new);
-        $form_fields = $handler->getStruct();
-        $id_field = $handler->getId_field();
+        $fields = $this->handler->getStruct();
+        $values = [];
+        foreach ($this->fields as $key => $value) {
+            $field = $fields[$key] ?? null;
+            if (! $field || ! $field['editable'] || ! $field['display_in_form'] || $key === $this->handler->getId_field()) {
+                $this->failure("Invalid parameter --$key");
 
-        $values = array();
+                return 1;
+            }
+            $values[$key] = match ($field['type']) {
+                'txtl' => explode(',', $value),
+                'bool' => match (strtolower($value)) {
+                    'y' => 1,
+                    'n' => 0,
+                    default => $value,
+                },
+                default => $value,
+            };
+        }
 
-        foreach ($this->params as $key => $val) {
-            $key = preg_replace('/^-/', '', $key); # allow --param, not only -param
-            $key = str_replace('-', '_', $key);    # allow --foo-bar even if field is named foo_bar
+        return $this->save($id, $values);
+    }
 
-            if (isset($form_fields[$key]) && $form_fields[$key]['editable'] && $form_fields[$key]['display_in_form'] && $key != $id_field) {
-                if ($form_fields[$key]['type'] == 'txtl') {
-                    $values[$key] = explode(',', $val);
-                } elseif ($form_fields[$key]['type'] == 'bool') {
-                    if (strtolower($val) == 'y') {
-                        $val = 1;
-                    } # convert y to 1
-                    elseif (strtolower($val) == 'n') {
-                        $val = 0;
-                    } # convert n to 0
-                    $values[$key] = $val; # don't modify any other value - *Handler will complain if it's invalid ;-)
-                } else {
-                    $values[$key] = $val;
+    private function interactive(): int
+    {
+        $handler = $this->handler;
+        $fields = $handler->getStruct();
+        $key = $handler->getId_field();
+        $id = '';
+        if (! $this->creating || $fields[$key]['editable']) {
+            do {
+                $id = $this->prompt($fields[$key]['label'].':');
+                $errors = $handler->writeTargetErrors($id);
+                if ($errors) {
+                    $this->failure($errors);
                 }
-            } elseif ($key == 'webroot') {
-                # always set, ignore
-            } else { # not editable, unknown field etc.
-                $this->err("invalid parameter --$key => $val");
+            } while ($errors);
+        }
+
+        $fields = match (true) {
+            $handler instanceof Mailbox => $handler->editFields($id),
+            $handler instanceof Alias && ! $this->creating => $handler->editFields($handler->find($id) ?? []),
+            default => $fields,
+        };
+        $values = [$key => $id];
+        foreach ($fields as $name => $field) {
+            if (! $field['editable'] || ! $field['display_in_form'] || $key === $name) {
+                continue;
+            }
+            $question = $field['label'].': '.($field['desc'] ?? '');
+            $value = match ($field['type']) {
+                'bool' => (int) ($this->prompt($question, ['y', 'n']) === 'y'),
+                'enum' => $this->selectValue($question, array_values($field['options'])),
+                'txtl' => $this->readList($question),
+                'pass' => (string) $this->console->askHidden($question),
+                default => $this->prompt($question),
+            };
+            if ($value === '' && ! $this->creating) {
+                continue;
+            }
+            $values[$name] = $value;
+            $errors = $handler->writeInputErrors($id, $values);
+            if (isset($errors[$name])) {
+                $this->failure($errors[$name]);
+
                 return 1;
             }
         }
 
-        return $this->__handle($this->args[0], $values);
+        return $this->save($id, $values);
     }
 
-    /**
-     * Interactive mode
-     */
-    private function __interactive()
+    private function selectValue(string $question, array $options): string
     {
-        $handler = new $this->handler_to_use($this->new);
-
-        $form_fields = $handler->getStruct();
-        $id_field = $handler->getId_field();
-
-
-        $values = array($id_field => '');
-        $askForId = ! $this->new || $form_fields[$id_field]['editable'];
-        while ($askForId) { # an existing domain alias still needs an ID for lookup
-            $question = $form_fields[$id_field]['label'] . ":";
-            if ($form_fields[$id_field]['desc'] != '') {
-                $question .= "\n(" . $form_fields[$id_field]['desc'] . ')';
-            }
-
-            $this->out($question);
-
-            $values[$id_field] = $this->in($form_fields[$id_field]['label'] . ':');
-
-            $errors = $handler->writeTargetErrors($values[$id_field]);
-            if ($errors === []) {
-                break;
-            }
-            $this->err($errors);
+        if (! $options) {
+            throw new \RuntimeException('No choices available for '.$question);
+        }
+        foreach ($options as $index => $option) {
+            $this->display(sprintf('[%d] %s', $index + 1, $option));
         }
 
-        $form_fields = match (true) {
-            $handler instanceof Mailbox => $handler->editFields($values[$id_field]),
-            $handler instanceof Alias && ! $this->new => $handler->editFields($handler->find($values[$id_field]) ?? []),
-            default => $form_fields,
-        };
-
-        foreach ($form_fields as $key => $field) {
-            if ($field['editable'] && $field['display_in_form'] && $key != $id_field) {
-                while (true) { # endlees loop - except if input is valid
-                    $question = $field['label'] . ':';
-                    if ($field['desc'] != '') {
-                        $question .= "\n(" . $field['desc'] . ')';
-                    }
-
-                    if ($field['type'] == 'bool') {
-                        $values[$key] = $this->in($question, array('y', 'n'));
-
-                        if ($values[$key] == 'y') {
-                            $values[$key] = 1;
-                        } else {
-                            $values[$key] = 0;
-                        }
-                    } elseif ($field['type'] == 'enum') {
-                        $optiontxt = array();
-                        $optionlist = array();
-
-                        foreach ($field['options'] as $optionkey => $optionval) {
-                            // $this->in hates number 0
-                            $optionkey = $optionkey + 1;
-                            $optiontxt[] = '[' . $optionkey . '] - ' . $optionval;
-                            $optionlist[] = $optionkey;
-                        }
-
-                        $question .= "\n" . join("\n", $optiontxt) . "\n";
-
-                        $selected = (int) $this->in($question, $optionlist);
-
-                        $values[$key] = $field['options'][$selected - 1]; # convert int to option name
-                    } elseif ($field['type'] == 'txtl') {
-                        $values[$key] = array();
-                        $nextval = $this->in($question);
-                        while ($nextval != '') {
-                            if ($nextval != '') {
-                                $values[$key][] = $nextval;
-                            }
-                            $nextval = $this->in("");
-                        }
-                    } else {
-                        $values[$key] = $this->in($question);
-                    }
-
-                    if (is_null($values[$key])) { # TODO: insull() is probably obsoleted by change in Shell class
-                        $this->err("*** value of $key is NULL - this should not happen! ***");
-                        return 1;
-                    }
-
-                    if ($values[$key] == '' && (!$this->new)) { # edit mode
-                        unset($values[$key]); # empty input - don't change
-                    }
-
-                    $errors = $handler->writeInputErrors($values[$id_field], $values);
-                    if (isset($errors[$key])) {
-                        $this->err($errors[$key]);
-                        return 1;
-                    } else {
-                        break;
-                    }
-                } # end while
-            } # end if $field[editable] etc.
-        } # end foreach
-
-        return $this->__handle($values[$id_field], $values);
+        return $options[(int) $this->prompt($question, range(1, count($options))) - 1];
     }
 
-    /**
-     * (try to) store values
-     */
-    private function __handle($id, $values)
+    private function readList(string $question): array
     {
-        $handler = new $this->handler_to_use($this->new);
-        $result = $this->new ? $handler->create($id, $values) : $handler->update($id, $values);
+        $values = [];
+        while (($item = $this->prompt($question)) !== '') {
+            $values[] = $item;
+            $question = 'Next item (leave blank to finish)';
+        }
+
+        return $values;
+    }
+
+    private function save(string $id, array $values): int
+    {
+        $handler = $this->handler;
+        $result = $this->creating ? $handler->create($id, $values) : $handler->update($id, $values);
         if ($result['errors'] !== []) {
-            $this->err($result['errors']);
+            $this->failure($result['errors']);
         }
-        if (!$result['saved']) {
+        if (! $result['saved']) {
             return 1;
         }
-        $this->out("");
-        $this->out($result['messages']);
-        $this->hr();
+        $this->display('');
+        $this->display($result['messages']);
+        $this->display(str_repeat('-', 60));
 
         return 0;
     }
 
-    /**
-     * Displays help contents
-     */
-    public function help()
+    public function help(): void
     {
-        if ($this->new) {
-            $cmd = 'add';
-            $cmdtext = 'Adds';
-        } else {
-            $cmd = 'update';
-            $cmdtext = 'Changes';
-        }
-
-        $module = $this->cliHandlerModule();
-
-        $this->out(
-            "Usage:
-
-    postfixadmin-cli $module $cmd
-
-        $cmdtext $module in interactive mode.
-
-- or -
-
-    postfixadmin-cli $module $cmd <address> --option value --option2 value [...]
-
-        $cmdtext $module in non-interactive mode.
-
-        Available options are:
-"
-        );
-
-        $handler = new $this->handler_to_use($this->new);
-
-        $form_fields = $handler->getStruct();
-        $id_field = $handler->getId_field();
-
-        foreach ($form_fields as $key => $field) {
-            if ($field['editable'] && $field['display_in_form'] && $key != $id_field) {
-                $optkey = str_replace('_', '-', $key);
-                $this->out("        --$optkey");
-                $this->out("            " . $field['label']);
-                if ($field['desc']) {
-                    $this->out("            " . $field['desc']);
-                }
-                $this->out("");
+        $task = $this->creating ? 'add' : 'update';
+        $this->display("Usage: postfixadmin-cli {$this->module} $task [id --field value ...]");
+        $this->display("       php artisan pfa:manage {$this->module} $task [id field=value ...]");
+        $this->display('Omit the ID for interactive input. Available fields:');
+        foreach ($this->handler->getStruct() as $key => $field) {
+            if ($field['editable'] && $field['display_in_form'] && $key !== $this->handler->getId_field()) {
+                $this->display('  --'.str_replace('_', '-', $key).'  '.$field['label'].' '.($field['desc'] ?? ''));
             }
         }
-
-
-        $this->_stop(1);
     }
 }
-/* vim: set expandtab softtabstop=4 tabstop=4 shiftwidth=4: */

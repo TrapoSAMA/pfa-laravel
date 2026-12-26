@@ -14,6 +14,12 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ### Changed
 
+- Move record management to `php artisan pfa:manage`. Replace the legacy
+  dispatcher and shell base class with Laravel console input and output.
+  Both CLI launchers continue to accept existing module and task names and
+  field options. Update the launchers with the application. The executable
+  launcher now requires PHP on PATH. Clarify CLI attribution in LICENSE.TXT.
+
 - Reduce Laravel startup work for Vacation delivery and message inspection. Preserve PFA configuration, environment and cached settings. Use `bootstrap = full` under `[postfixadmin]` in vacation.ini for installations that need application providers. Document the fallback and test equivalent responses from both modes.
 
 - Share SMTP delivery between Vacation test and production messages. Query the mailbox display name only when requested. Reuse the mailbox alias encoder in delivery and domain migration and skip redundant lookups. Respect each configured recipient delimiter and skip inactive direct aliases, catch-all aliases and alias domains. Update the guide and transport tests.

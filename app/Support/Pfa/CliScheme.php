@@ -4,27 +4,13 @@ namespace App\Support\Pfa;
 
 // Derived from Postfix Admin model/CliScheme.php. See licenses/postfixadmin.
 
-/**
- * class to display the database scheme (for usage in upgrade.php) in Cli
- *
- * extends the "Shell" class
- */
-
-class CliScheme extends Shell
+final class CliScheme extends CliTask
 {
-    public string $handler_to_use = "";
-    public $new = 0;
-
-    /**
-    * Execution method always used for tasks
-    */
-    public function execute()
+    public function execute(): int
     {
-        $module = $this->cliHandlerModule(true);
+        $module = $this->module;
 
-        $class = $this->handler_to_use;
-
-        $handler =  new $class($this->new);
+        $handler = $this->handler;
         $struct = $handler->getStruct();
 
         foreach ($struct as $field => $_) {
@@ -46,65 +32,50 @@ class CliScheme extends Shell
             }
         }
 
-        $this->out("For creating a new table with upgrade.php:");
-        $this->out("");
+        $this->display('For creating a new table with upgrade.php:');
+        $this->display('');
 
-        $this->out('db_query_parsed("');
+        $this->display('db_query_parsed("');
         $table = table_by_key($module);
 
-        $this->out("    CREATE TABLE {IF_NOT_EXISTS} $table  (");
-        # TODO: $module is not really correct - $handler->db_table would be
+        $this->display("    CREATE TABLE {IF_NOT_EXISTS} $table  (");
+        // TODO: $module is not really correct - $handler->db_table would be
 
         foreach (array_keys($struct) as $field) {
             if ($struct[$field]['not_in_db'] == 0 && $struct[$field]['dont_write_to_db'] == 0) {
-                $this->out("        $field " . $struct[$field]['db_code'] . ",");
+                $this->display("        $field ".$struct[$field]['db_code'].',');
             }
         }
 
-        $this->out("        INDEX domain(domain,username), // <--- change as needed");
-        $this->out("        PRIMARY KEY (" . $handler->getId_field() . ")");
-        $this->out('    ) {MYISAM} ');
-        $this->out('");');
+        $this->display('        INDEX domain(domain,username), // <--- change as needed');
+        $this->display('        PRIMARY KEY ('.$handler->getId_field().')');
+        $this->display('    ) {MYISAM} ');
+        $this->display('");');
 
-        $this->out('');
-        $this->hr();
-        $this->out('For adding fields with upgrade.php:');
-        $this->out('');
+        $this->display('');
+        $this->display(str_repeat('-', 60));
+        $this->display('For adding fields with upgrade.php:');
+        $this->display('');
 
         $prev_field = '';
         foreach (array_keys($struct) as $field) {
             if ($struct[$field]['not_in_db'] == 0 && $struct[$field]['dont_write_to_db'] == 0) {
-                $this->out("        _db_add_field('$module', '$field',\t'" . $struct[$field]['db_code'] . "',\t'$prev_field');");
+                $this->display("        _db_add_field('$module', '$field',\t'".$struct[$field]['db_code']."',\t'$prev_field');");
                 $prev_field = $field;
             }
         }
 
-        $this->out('');
-        $this->hr();
-        $this->out('Note that the above is only a template.');
-        $this->out('You might need to adjust some parts.');
+        $this->display('');
+        $this->display(str_repeat('-', 60));
+        $this->display('Note that the above is only a template.');
+        $this->display('You might need to adjust some parts.');
+
         return 0;
     }
 
-    /**
-    * Displays help contents
-    */
-    public function help()
+    public function help(): void
     {
-        $module = $this->cliHandlerModule(true);
-
-        $this->out(
-            "Usage:
-
-    postfixadmin-cli $module scheme
-
-        Print the $module database scheme in a way that can be 
-        pasted into upgrade.php.
-
-"
-        );
-
-        $this->_stop(1);
+        $this->display("Usage: postfixadmin-cli {$this->module} scheme");
+        $this->display("       php artisan pfa:manage {$this->module} scheme");
     }
 }
-/* vim: set expandtab softtabstop=4 tabstop=4 shiftwidth=4: */

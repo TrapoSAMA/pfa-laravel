@@ -7,47 +7,46 @@ namespace App\Support\Pfa;
 use Exception;
 
 /** Reset MFA for an existing administrator or mailbox from the local CLI. */
-class CliResetmfa extends Shell
+final class CliResetmfa extends CliTask
 {
-    public function execute()
+    public function execute(): int
     {
-        if (! in_array($this->handler_to_use, [Admin::class, Mailbox::class], true)
-            || count($this->args) !== 1
-            || array_diff(array_keys($this->params), ['webroot'])
+        if (! in_array($this->handler::class, [Admin::class, Mailbox::class], true)
+            || $this->id === null
         ) {
             $this->help();
 
             return 1;
         }
 
-        $handler = new $this->handler_to_use;
-        $row = $handler->find($this->args[0]);
+        $handler = $this->handler;
+        $row = $handler->find($this->id);
         if ($row === null) {
-            $this->err($handler->notFoundMessage());
+            $this->failure($handler->notFoundMessage());
 
             return 1;
         }
         $username = $row[$handler->getId_field()];
         try {
             if (! $handler->resetMfa($username)) {
-                $this->err(Config::lang_f('pTOTP_reset_failed', $username));
+                $this->failure(Config::lang_f('pTOTP_reset_failed', $username));
 
                 return 1;
             }
         } catch (Exception $e) {
-            $this->err(Config::lang_f('pTOTP_reset_failed', $username));
+            $this->failure(Config::lang_f('pTOTP_reset_failed', $username));
 
             return 1;
         }
 
-        $this->out(Config::lang_f('pTOTP_reset_success', $username));
+        $this->display(Config::lang_f('pTOTP_reset_success', $username));
 
         return 0;
     }
 
-    public function help()
+    public function help(): void
     {
-        $this->out('Usage: postfixadmin-cli <admin|mailbox> resetmfa <address>');
-        $this->out('Remove the MFA secret from an existing account, even when web reset is disabled.');
+        $this->display('Usage: postfixadmin-cli <admin|mailbox> resetmfa <address>');
+        $this->display('Remove the MFA secret from an existing account, even when web reset is disabled.');
     }
 }

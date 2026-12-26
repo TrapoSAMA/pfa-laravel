@@ -56,7 +56,13 @@ The application uses Tabler 1.8.4 and Tabler Icons 3.34.1 from
 
 Run the scripts with the demo's PHP runtime from the Laravel checkout.
 
-- php8.4 scripts/postfixadmin-cli.php help uses the migrated CLI modules and the Postfix Admin database configured in pfa-config/config.local.php. The executable scripts/postfixadmin-cli launcher remains available for installations where php on PATH uses the correct version.
+- Run `php artisan pfa:manage help` to list modules and tasks. Use
+  `php artisan pfa:manage mailbox update help` for the configured fields.
+  For example, `php artisan pfa:manage domain view example.org` looks up a domain.
+  For writes, supply `field=value` after the ID or omit the ID for interactive
+  input. Prefer interactive input for passwords to keep them out of shell history.
+  Both `scripts/postfixadmin-cli` and `php scripts/postfixadmin-cli.php` invoke
+  the same command and accept the existing `--field value` syntax.
 - php8.4 artisan pfa:domain-dns-check --dry-run counts domains without DNS lookups. The original scripts/domain-dns-check.php path invokes the same command. Without the flag, exit status 2 indicates inactive domains.
 - Run `php8.4 scripts/vacation.php --check` to diagnose the [Vacation transport](DOCUMENTS/VACATION.md). Use `php8.4 scripts/vacation.php --expire --dry-run` to count expired replies. See the [complete setup example](DOCUMENTS/VACATION-EXAMPLE.md).
 - ADDITIONS/HOOKS/sync-roundcubemail-totp.php remains an optional external hook. It uses the original arguments, stdin and Roundcube configuration. See [the hook examples](ADDITIONS/HOOKS/README.md) for the available scripts.

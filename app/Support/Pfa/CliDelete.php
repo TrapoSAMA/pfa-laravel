@@ -4,91 +4,34 @@ namespace App\Support\Pfa;
 
 // Derived from Postfix Admin model/CliDelete.php. See licenses/postfixadmin.
 
-# $Id$
-/**
- * class to handle 'delete' in Cli
- */
-
-class CliDelete extends Shell
+final class CliDelete extends CliTask
 {
-    /**
-     * Execution method always used for tasks
-     */
-    public function execute()
+    public function execute(): int
     {
-        if (empty($this->args)) {
-            return $this->__interactive();
+        $address = $this->id ?? $this->prompt("Which {$this->module} do you want to delete?");
+        if ($address === '') {
+            return 1;
         }
-
-        if (!empty($this->args[0])) {
-            return $this->__handle($this->args[0]);
+        if ($this->id === null && ! $this->console->confirm("Delete '$address'?")) {
+            return 0;
         }
-    }
-
-    /**
-     * Interactive mode
-     */
-    protected function __interactive()
-    {
-        $module = $this->cliHandlerModule();
-
-        $question = "Which $module do you want to delete?";
-        $address = $this->in($question);
-
-        $question = "Do you really want to delete '$address'?";
-        $create = $this->in($question, array('y','n'));
-
-        if ($create == 'y') {
-            return $this->__handle($address);
-        }
-    }
-
-    /**
-    * actually delete something
-    *
-    * @param string address to delete
-    */
-    protected function __handle($address)
-    {
-        $handler =  new $this->handler_to_use($this->new);
+        $handler = $this->handler;
 
         $result = $handler->remove($address);
         if ($result['errors'] !== []) {
-            $this->err($result['errors']);
+            $this->failure($result['errors']);
         }
         if (! $result['saved']) {
             return 1;
         }
-        $this->out($result['messages']);
+        $this->display($result['messages']);
 
         return 0;
     }
 
-    /**
-    * Display help contents
-    *
-    * @access public
-    */
-    public function help()
+    public function help(): void
     {
-        $module = $this->cliHandlerModule();
-
-        $this->out(
-            "Usage:
-
-    postfixadmin-cli $module delete
-
-        Deletes $module in interactive mode.
-
-- or -
-
-    postfixadmin-cli $module delete <address>
-
-        Deletes $module <address> in non-interactive mode.
-"
-        );
-        $this->_stop(1);
+        $this->display("Usage: postfixadmin-cli {$this->module} delete [id]");
+        $this->display("       php artisan pfa:manage {$this->module} delete [id]");
     }
 }
-
-/* vim: set expandtab softtabstop=4 tabstop=4 shiftwidth=4: */

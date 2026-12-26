@@ -27,6 +27,11 @@ The original notice grants version 2 or any later version. The upstream Composer
 metadata declares GPL-2.0-only. Source-file notices remain in place while the
 scope of that difference is reviewed.
 
+The command-line launchers and the pfa:manage Artisan command are part of
+PFA Laravel and use the project license above. The record operations retain
+their PostfixAdmin attribution. The archived upstream notice describes the
+original distribution, including components absent from PFA Laravel.
+
 The project also incorporates the Laravel application skeleton (https://github.com/laravel/laravel)
 and uses the Laravel framework. Laravel's MIT terms apply to those components.
 The Laravel MIT notice (licenses/laravel/LICENSE.md) is included in this

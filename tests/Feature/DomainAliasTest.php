@@ -7,55 +7,25 @@ namespace Tests\Feature;
 use App\Support\DomainAliasCli;
 use App\Support\DomainAliases;
 use App\Support\Pfa\AccountField;
-use App\Support\PostfixAdmin;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use Tests\Fixtures\UsesDomainAliasDatabase;
 use Tests\TestCase;
 
 #[RunTestsInSeparateProcesses]
 #[PreserveGlobalState(false)]
 final class DomainAliasTest extends TestCase
 {
-    private string $database;
+    use UsesDomainAliasDatabase;
 
     protected function setUp(): void
     {
         parent::setUp();
 
-        $database = tempnam(sys_get_temp_dir(), 'pfa-domain-alias-');
-        self::assertIsString($database);
-        $this->database = $database;
-        config(['app.key' => 'base64:'.base64_encode(random_bytes(32)), 'postfixadmin.configured' => true]);
+        $this->prepareDomainAliasDatabase();
         $this->withoutVite();
 
-        global $CONF;
-        require_once base_path('pfa-config/config.inc.php');
-        $CONF = array_replace($CONF, [
-            'configured' => true,
-            'database_type' => 'sqlite',
-            'database_name' => $database,
-            'database_prefix' => 'test_',
-            'database_tables' => ['alias_domain' => 'domain_redirect'],
-            'alias_domain' => true,
-            'logging' => true,
-            'language_hook' => '',
-            'modern_ui' => false,
-        ]);
-
-        $backend = app(PostfixAdmin::class);
-        $backend->labels('en');
-        ob_start();
-        try {
-            $upgraded = require base_path('scripts/pfa-schema.php');
-        } finally {
-            $schemaOutput = ob_get_clean();
-        }
-        self::assertTrue($upgraded, (string) $schemaOutput);
-
-        foreach (['ALL', 'source.test', 'target.test', 'other.test', 'spare.test', 'outside.test'] as $domain) {
-            db_insert('domain', ['domain' => $domain, 'description' => '', 'transport' => 'virtual'], throw_exceptions: true);
-        }
         foreach (['domain-admin', 'global-admin', 'disabled-admin'] as $admin) {
             db_insert('admin', [
                 'username' => $admin,
@@ -74,15 +44,6 @@ final class DomainAliasTest extends TestCase
             'pfa.language' => 'en',
             'pfa.virtual.domain' => 'target.test',
         ]);
-    }
-
-    protected function tearDown(): void
-    {
-        if (isset($this->database)) {
-            unlink($this->database);
-        }
-
-        parent::tearDown();
     }
 
     public function test_domain_admin_can_manage_an_alias_in_both_interface_modes(): void
