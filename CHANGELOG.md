@@ -20,6 +20,8 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 - Update Tabler to 1.8.4.
 
+- Added a README badge showing the license detected by GitHub.
+
 - Declared GPL-2.0-or-later in Composer and the README. The full GPLv2 text
   is now in [LICENSE.txt](LICENSE.txt). Third-party notices and release packaging
   guidance moved to [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
