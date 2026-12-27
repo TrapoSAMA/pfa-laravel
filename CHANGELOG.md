@@ -4,6 +4,13 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ## Unreleased
 
+## 4.1.0-rc.7 (2026-12-27)
+
+### Upgrade from RC6
+
+- Back up the database and configuration. Install the locked Composer dependencies and use setup.php to upgrade schema revision 1860 to 1862, even if the API remains disabled. Clear cached routes with `php artisan route:clear`.
+- XML-RPC clients must migrate. See [Administrative API](https://github.com/TrapoSAMA/pfa-laravel/blob/v4.1.0-rc.7/DOCUMENTS/API.md) for the new endpoints and authentication requirements.
+
 ### Administrative API
 
 - Breaking change. Remove /xmlrpc.php, its CSRF exception, controller, mailbox proxies, shardj/zf1-future dependency and xmlrpc_enabled setting. Existing mailbox clients must use the web portal for self-service. See DOCUMENTS/API.md for administrator migration instructions.
@@ -33,7 +40,7 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 - Replace the Composer password-hashing dependency with the internal
   PasswordHasher service. Existing passwords and configuration remain in place.
-  Run Composer install during the update. No database migration is required.
+  The password hashing change itself requires no data conversion.
 
 - Update Tabler to 1.8.4.
 
