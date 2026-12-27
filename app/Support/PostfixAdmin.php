@@ -68,12 +68,17 @@ final class PostfixAdmin
     {
         global $min_db_version;
 
+        return ($this->schemaRevision() ?? 0) >= $min_db_version;
+    }
+
+    public function schemaRevision(): ?int
+    {
         $this->boot();
 
         $table = table_by_key('config');
         $row = db_query_one("SELECT value FROM $table WHERE name = :name", ['name' => 'version']);
 
-        return isset($row['value']) && (int) $row['value'] >= $min_db_version;
+        return isset($row['value']) ? (int) $row['value'] : null;
     }
 
     public function asActor(string $username, array $roles, \Closure $operation): mixed

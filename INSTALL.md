@@ -164,7 +164,12 @@ the checks, Artisan, and the PHAR.
 The script creates missing Laravel runtime directories, displays dependency
 funding links, and clears compiled configuration, routes, and Blade views.
 It also checks file access, the application key, compiled assets, and the
-PostfixAdmin schema. It leaves Redis, sessions, and database records untouched.
+PostfixAdmin schema. On an existing installation with pending revisions,
+the script displays the installed and target revisions. Back up the database
+before answering `y` or `yes` to apply updates. The installer uses the same
+maintenance lock and upgrade worker as setup.php and verifies the revision.
+Pressing Enter, declining, or running without an interactive terminal leaves
+the upgrade pending and exits with status 1. Use setup.php for a new database.
 
 ## Install from source
 
@@ -345,8 +350,8 @@ first. Copy the applicable database, table-prefix and hook settings to
 `pfa-config/config.local.php`.
 
 PFA Laravel 4.1.0-rc.7 targets schema revision **1862**. Upgrades from RC6 require revisions 1861 and 1862.
-Open `/setup.php` to read the installed revision. The upgrade starts only when
-you submit **Update schema** with the setup password or run the CLI worker.
+Open `/setup.php` to read the installed revision. To start an upgrade, confirm the prompt in install.sh, submit **Update schema**
+with the setup password or run the CLI worker.
 
 | Starting database | Required action |
 | --- | --- |

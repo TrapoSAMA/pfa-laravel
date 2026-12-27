@@ -30,9 +30,7 @@ final class SetupController
             $backend->boot();
             $setupPassword = $access->configured();
             $connected = db_connect() instanceof \PDO;
-            $table = table_by_key('config');
-            $row = db_query_one("SELECT value FROM $table WHERE name = :name", ['name' => 'version']);
-            $schema = isset($row['value']) ? (int) $row['value'] : null;
+            $schema = $backend->schemaRevision();
         } catch (Throwable $failure) {
             if ($request->isMethod('POST') && $request->input('action') !== 'hash') {
                 abort(503);

@@ -129,40 +129,4 @@ for cache in config route view; do
     "$php_bin" artisan "${cache}:clear" --no-interaction
 done
 
-"$php_bin" <<'PHP'
-<?php
-declare(strict_types=1);
-
-$step = 'Composer autoload';
-try {
-    require 'vendor/autoload.php';
-    $app = require 'bootstrap/app.php';
-    $app->make(\Illuminate\Contracts\Console\Kernel::class)->bootstrap();
-
-    $step = 'application encryption key';
-    $app->make('encrypter');
-
-    $step = 'compiled assets';
-    $manifest = json_decode(file_get_contents('public/build/manifest.json'), true, 512, JSON_THROW_ON_ERROR);
-    foreach (['resources/css/postfixadmin.css', 'resources/js/postfixadmin-navigation.js', 'resources/js/postfixadmin-theme.js'] as $entry) {
-        if (!isset($manifest[$entry]['file'])) {
-            throw new RuntimeException('Missing manifest entry.');
-        }
-    }
-    foreach ($manifest as $asset) {
-        if (!isset($asset['file']) || !is_readable('public/build/'.$asset['file'])) {
-            throw new RuntimeException('Missing compiled asset.');
-        }
-    }
-
-    $step = 'PostfixAdmin configuration and database schema';
-    if (! config('postfixadmin.configured') || ! $app->make(\App\Support\PostfixAdmin::class)->hasSupportedSchema()) {
-        throw new RuntimeException('PostfixAdmin is not configured or the schema needs setup.');
-    }
-} catch (Throwable $error) {
-    fwrite(STDERR, "Check failed: $step (".get_class($error)."). Check configuration and application logs.\n");
-    exit(1);
-}
-
-printf("PFA Laravel %s passed the installation checks on PHP %s.\n", config('postfixadmin.version'), PHP_VERSION);
-PHP
+"$php_bin" scripts/install-check.php

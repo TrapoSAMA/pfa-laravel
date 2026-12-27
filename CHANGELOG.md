@@ -8,7 +8,9 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ### Upgrade from RC6
 
-- Back up the database and configuration. Install the locked Composer dependencies and use setup.php to upgrade schema revision 1860 to 1862, even if the API remains disabled. Clear cached routes with `php artisan route:clear`.
+- Prompt before applying pending database revisions in install.sh. Move installation checks to scripts/install-check.php, share revision detection with the schema worker and reuse the web setup maintenance lock. Declined or unattended upgrades return status 1 without applying revisions.
+
+- Back up the database and configuration. Run `bash ./install.sh` and confirm the prompt, or use `/setup.php` or `php scripts/pfa-upgrade.php` to upgrade schema revision 1860 to 1862, even if the API remains disabled. Clear cached routes with `php artisan route:clear`.
 - XML-RPC clients must migrate. See [Administrative API](https://github.com/TrapoSAMA/pfa-laravel/blob/v4.1.0-rc.7/DOCUMENTS/API.md) for the new endpoints and authentication requirements.
 
 ### Administrative API

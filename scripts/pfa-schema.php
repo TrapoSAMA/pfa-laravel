@@ -135,6 +135,22 @@ function printdebug($text)
     }
 }
 
+function schema_target_revision(): int
+{
+    $target = 0;
+    foreach (get_defined_functions()['user'] as $name) {
+        if (preg_match('/^upgrade_(\d+)(?:_mysql|_pgsql|_sqlite|_mysql_pgsql)?$/', $name, $matches)) {
+            $target = max($target, (int) $matches[1]);
+        }
+    }
+
+    return $target;
+}
+
+if (defined('PFA_SCHEMA_TARGET_ONLY')) {
+    return schema_target_revision();
+}
+
 $table = table_by_key('config');
 if ($CONF['database_type'] == 'pgsql') {
     // check if table already exists, if so, don't recreate it
@@ -178,34 +194,7 @@ function _do_upgrade(int $current_version): bool
 {
     global $CONF;
 
-    $target_version = $current_version;
-    // Rather than being bound to an svn revision number, just look for the largest function name that matches upgrade_\d+...
-    // $target_version = preg_replace('/[^0-9]/', '', '$Revision$');
-    $funclist = get_defined_functions();
-
-    $filter = function (string $name): bool {
-        return preg_match('/upgrade_[\d]+(_mysql|_pgsql|_sqlite|_mysql_pgsql)?$/', $name) == 1;
-    };
-
-    $our_upgrade_functions = array_filter(
-        $funclist['user'],
-        $filter
-    );
-
-
-    foreach ($our_upgrade_functions as $function_name) {
-        $bits = explode("_", $function_name);
-        $function_number = $bits[1];
-        // just find the highest number we need to go to, later on we go through numerically ascending.
-        if ($function_number > $current_version && $function_number > $target_version) {
-            $target_version = $function_number;
-        }
-    }
-
-    if ($target_version == 0) {
-        $target_version = $current_version;
-    }
-
+    $target_version = max($current_version, schema_target_revision());
 
     if ($current_version == $target_version) {
         echo_out("all database updates are applied (version $current_version)");
