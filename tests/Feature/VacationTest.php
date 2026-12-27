@@ -6,7 +6,6 @@ namespace Tests\Feature;
 
 use App\Support\Pfa\Vacation;
 use App\Support\PostfixAdmin;
-use App\Support\XmlRpc\VacationProxy;
 use DateTimeImmutable;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -132,7 +131,7 @@ final class VacationTest extends TestCase
         $this->assertSame($owner.',forward@example.test', db_query_one('SELECT goto FROM test_alias WHERE address = ?', [$owner])['goto']);
     }
 
-    public function test_web_and_xmlrpc_use_the_same_vacation_operations(): void
+    public function test_web_and_service_use_the_same_vacation_operations(): void
     {
         global $CONF;
         $owner = self::OWNER;
@@ -158,24 +157,24 @@ final class VacationTest extends TestCase
         $payload['fIntervalAmount'] = '0';
         $this->post($url, $payload)->assertOk()->assertSee('Invalid value');
         app(PostfixAdmin::class)->labels('en');
-        $proxy = new VacationProxy($owner, app(Vacation::class));
-        $this->assertTrue($proxy->isVacationSupported());
-        $this->assertTrue($proxy->checkVacation());
-        $this->assertSame('Fixture vacation', $proxy->getDetails()['subject']);
-        $this->assertSame(43200, (int) $proxy->getDetails()['interval_time']);
+        $service = app(Vacation::class);
+        $this->assertTrue($service->supported());
+        $this->assertTrue($service->isAway($owner));
+        $this->assertSame('Fixture vacation', $service->details($owner)['subject']);
+        $this->assertSame(43200, (int) $service->details($owner)['interval_time']);
         $payload['fIntervalAmount'] = '3';
         $payload['fIntervalUnit'] = 'days';
         $this->post('/vacation.php?username='.rawurlencode($owner), $payload)->assertRedirect();
-        $this->assertSame(259200, (int) $proxy->getDetails()['interval_time']);
+        $this->assertSame(259200, (int) $service->details($owner)['interval_time']);
         $this->get($url)->assertOk()->assertSee('value="days" selected', false)->assertSee('value="3"', false);
         app(PostfixAdmin::class)->labels('en');
-        $this->assertTrue($proxy->remove());
-        $this->assertFalse($proxy->checkVacation());
-        $this->assertTrue($proxy->setAway('Legacy XML-RPC', 'Reply'));
-        $this->assertTrue($proxy->checkVacation());
+        $this->assertTrue($service->disable($owner, $owner));
+        $this->assertFalse($service->isAway($owner));
+        $this->assertTrue($service->enable($owner, $owner, false, 'Fixture', 'Reply', 0, new DateTimeImmutable('yesterday'), $service->defaultEnd()));
+        $this->assertTrue($service->isAway($owner));
         $CONF['vacation_control'] = 'NO';
         $this->get($url)->assertForbidden();
         app(PostfixAdmin::class)->labels('en');
-        $this->assertFalse($proxy->remove());
+        $this->assertFalse($service->disable($owner, $owner));
     }
 }

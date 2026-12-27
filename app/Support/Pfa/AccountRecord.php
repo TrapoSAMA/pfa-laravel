@@ -75,9 +75,12 @@ abstract class AccountRecord implements AccountRead, AccountWrite
         protected readonly string $actor = '',
         protected readonly int $administratorPortal = 1,
         protected readonly PostfixAdminDatabase $database = new PostfixAdminDatabase,
+        bool $activeAssignmentsOnly = false,
     ) {
         /** @var list<string> $domains */
-        $domains = $actor === '' ? list_domains() : list_domains_for_admin($actor);
+        $domains = $activeAssignmentsOnly
+            ? (new DomainScope($actor, $database))->domains()->orderBy('domain')->pluck('domain')->all()
+            : ($actor === '' ? list_domains() : list_domains_for_admin($actor));
         $this->domains = $administratorPortal ? $domains : [];
         $this->fields = $this->recordFields() + [
             '_can_edit' => AccountField::define(0, 0, 1, 'vnum', '', '', dont_write_to_db: 1, select: '1 as _can_edit'),

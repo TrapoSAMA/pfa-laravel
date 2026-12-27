@@ -21,18 +21,8 @@ final class ApiTokensController
     public function __invoke(Request $request, PostfixAdmin $backend): RedirectResponse|Response
     {
         $session = $request->session();
-        if ($session->has('pfa.admin_pending')) {
-            return redirect()->route('postfixadmin.admin.mfa');
-        }
+        /** @var string $username */
         $username = $session->get('pfa.admin.username');
-        if (! is_string($username) || $username === '') {
-            return redirect()->route('postfixadmin.admin.login');
-        }
-        $backend->boot();
-        abort_unless(Config::bool('api_enabled'), 404);
-        abort_unless($request->isSecure(), 403, 'HTTPS required.');
-        abort_if(check_db_version(false) < 1862, 503);
-
         $language = $session->get('pfa.language', Languages::check_language(false));
         if (! is_string($language)) {
             $language = 'en';

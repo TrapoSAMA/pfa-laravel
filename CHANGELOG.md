@@ -6,10 +6,15 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ### Administrative API
 
+- Breaking change. Remove /xmlrpc.php, its CSRF exception, controller, mailbox proxies, shardj/zf1-future dependency and xmlrpc_enabled setting. Existing mailbox clients must use the web portal for self-service. See DOCUMENTS/API.md for administrator migration instructions.
+- Add a local Swagger UI at /api-docs and the OpenAPI 3.0.3 contract at /openapi.json for signed-in administrators. Add PHP and cURL examples, session checks and route coverage tests. Run composer install to install the locked Swagger UI assets.
+- Update locked versions of league/commonmark to 2.11.5 and nesbot/carbon to 3.17.0 to address Composer advisories.
+- Expose nine administrative resources under /api/v1. Apply token abilities, active domain assignments, module settings and PFA handler validations. Limit collection sizes and expose quota limits and logs as read-only resources. Require access to both endpoints of a domain alias.
+- Distinguish enabling Vacation from changing an active response under the mailbox lock. Preserve the existing web and CLI behavior. No schema change is required beyond revision 1862.
 - Require TOTP for token creation and renewal by enrolled administrators. Add optional IPv4 and IPv6 restrictions per token in schema revision 1862, configurable request and issuance limits, and a dedicated daily audit log. Existing tokens remain unrestricted by address until replaced.
 - Add personal API token management to the administrator account menu in all 36 locales. Show each key once, rotate or revoke tokens and restrict permission choices by role. Redirect after submission and reject repeated creation requests from the same form.
 - Add /api/v1/me/permissions and restrict token abilities by administrator role. Share active domain assignments with the Domain handler and recheck scope on each request.
-- Add an opt-in HTTPS JSON endpoint at /api/v1/me for active administrators using Laravel Sanctum bearer tokens. Keep XML-RPC independent.
+- Add an opt-in HTTPS JSON endpoint at /api/v1/me for active administrators using Laravel Sanctum bearer tokens.
 - Add admin_api_tokens in schema revision 1861. Include its structure in application backups and omit token rows. Remove tokens when administrators are disabled or deleted through the admin handler.
 
 ### Changed

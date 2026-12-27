@@ -7,7 +7,6 @@ namespace Tests\Feature;
 use App\Support\Pfa\Alias;
 use App\Support\Pfa\Vacation;
 use App\Support\PostfixAdmin;
-use App\Support\XmlRpc\AliasProxy;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Tests\TestCase;
@@ -149,7 +148,7 @@ final class AliasTest extends TestCase
         self::assertStringNotContainsString('news@outside.test', $csv);
     }
 
-    public function test_mailbox_forwarding_rechecks_vacation_and_reuses_xmlrpc_and_web_operations(): void
+    public function test_mailbox_forwarding_rechecks_vacation_and_preserves_local_delivery_in_web_forms(): void
     {
         global $CONF;
         $owner = self::OWNER;
@@ -163,11 +162,9 @@ final class AliasTest extends TestCase
         self::assertSame("first@outside.test,$vacation,$owner", $row['goto']);
         self::assertContains($row['active'], [true, 1, '1', 't']);
 
-        $proxy = new AliasProxy($owner);
-        self::assertSame(['first@outside.test'], $proxy->get());
-        self::assertTrue($proxy->hasStoreAndForward());
-        self::assertTrue($proxy->update(['second@outside.test'], 'remote_only'));
-        self::assertFalse($proxy->hasStoreAndForward());
+        self::assertSame(['first@outside.test'], $update->find($owner)['goto']);
+        self::assertTrue($update->update($owner, ['goto' => ['second@outside.test'], 'goto_mailbox' => false])['saved']);
+        self::assertFalse((bool) $update->find($owner)['goto_mailbox']);
 
         $this->withPortalSession(['pfa.admin.username' => 'scoped-admin', 'pfa.mailbox.username' => $owner, 'pfa.virtual.domain' => 'allowed.test', 'pfa.language' => 'en']);
         foreach ([false, true] as $modern) {

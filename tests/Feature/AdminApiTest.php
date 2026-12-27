@@ -7,6 +7,7 @@ namespace Tests\Feature;
 use App\Models\AdminAccessToken;
 use App\Models\ApiAdmin;
 use App\Support\Pfa\AdminApiAccess;
+use App\Support\Pfa\ApiResources;
 use App\Support\PostfixAdmin;
 use OTPHP\TOTP;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
@@ -276,5 +277,223 @@ final class AdminApiTest extends TestCase
         self::assertSame(1, substr_count(file_get_contents($this->audit), '"status":429'));
         $this->travel(61)->seconds();
         $this->get($url)->assertUnauthorized();
+    }
+
+    private function resourceFixture(bool $global = false, array $abilities = ['*']): string
+    {
+        global $CONF;
+        $CONF = array_replace($CONF, [
+            'api_enabled' => true, 'api_auth_failure_limit' => 50, 'vacation' => 'YES', 'vacation_control_admin' => 'YES',
+            'vacation_domain' => 'reply.example.test', 'fetchmail' => 'YES', 'alias_domain' => 'YES', 'logging' => true,
+            'quota' => 'YES', 'emailcheck_resolve_domain' => false, 'encrypt' => 'php_crypt:SHA512', 'domain_path' => 'YES',
+            'domain_in_mailbox' => 'NO', 'language_hook' => '', 'default_aliases' => [],
+        ]);
+        app(PostfixAdmin::class)->labels('en');
+        foreach (['allowed.test', 'second.test', 'outside.test'] as $domain) {
+            db_insert('domain', ['domain' => $domain, 'description' => '', 'transport' => 'virtual', 'mailboxes' => 20, 'aliases' => 20, 'maxquota' => 100], throw_exceptions: true);
+        }
+        db_insert('admin', ['username' => 'actor', 'password' => 'private-hash', 'superadmin' => $global], throw_exceptions: true);
+        foreach (['allowed.test', 'second.test'] as $domain) {
+            db_insert('domain_admins', ['username' => 'actor', 'domain' => $domain], ['created'], true);
+        }
+        $this->withToken(ApiAdmin::findOrFail('actor')->createToken('fixture', $abilities)->plainTextToken);
+
+        return 'https://localhost/api/v1';
+    }
+
+    public function test_resource_permissions_and_scope(): void
+    {
+        $api = $this->resourceFixture(false, ['domains:read', 'mailboxes:read', 'aliases:read']);
+        $this->getJson("$api/domains")->assertOk()->assertJsonCount(2, 'data')->assertDontSee('outside.test');
+        $this->getJson("$api/domains?limit=1&offset=1")->assertOk()->assertJsonPath('data.0.domain', 'second.test');
+        $this->getJson("$api/domains/outside.test")->assertNotFound();
+        $this->getJson("$api/domains/allowed.test")->assertOk()->assertJsonPath('data.domain', 'allowed.test');
+        $this->getJson("$api/admins")->assertForbidden();
+        $this->getJson("$api/quotas")->assertForbidden();
+        $this->postJson("$api/aliases", ['address' => 'a@allowed.test', 'goto' => ['x@allowed.test']])->assertForbidden();
+        $this->deleteJson("$api/domains/allowed.test")->assertForbidden();
+        $this->getJson("$api/domains?limit=200")->assertStatus(422);
+        self::assertSame(0, (int) db_connect()->query('SELECT COUNT(*) FROM test_alias')->fetchColumn());
+    }
+
+    public function test_resource_global_writes_and_safe_projection(): void
+    {
+        $api = $this->resourceFixture(true);
+        $this->getJson("$api/admins")->assertOk()->assertDontSee('private-hash');
+        $this->postJson("$api/domains", ['domain' => 'new.test', 'default_aliases' => 0])->assertCreated();
+        $this->patchJson("$api/domains/new.test", ['description' => 'New'])->assertOk();
+        $this->getJson("$api/domains/new.test")->assertJsonPath('data.description', 'New');
+        $this->postJson("$api/admins", ['username' => 'new@new.test', 'password' => 'Test-Password-123!', 'domains' => ['new.test']])->assertCreated();
+        $this->patchJson("$api/admins/new@new.test", ['active' => false])->assertOk();
+        $this->getJson("$api/admins/new@new.test")->assertOk()->assertJsonMissingPath('data.password')->assertJsonMissingPath('data.totp_secret');
+        $this->deleteJson("$api/admins/new@new.test")->assertOk();
+        $this->deleteJson("$api/domains/new.test")->assertOk();
+    }
+
+    public function test_resource_mailbox_alias_quota_and_logs(): void
+    {
+        $api = $this->resourceFixture();
+        $values = ['password' => 'Test-Password-123!', 'quota' => 10, 'name' => 'Test', 'welcome_mail' => 0];
+        $this->postJson("$api/mailboxes", ['username' => 'owner@outside.test'] + $values)->assertStatus(422);
+        $this->postJson("$api/mailboxes", ['username' => 'owner@allowed.test'] + $values)->assertCreated();
+        $this->getJson("$api/mailboxes")->assertOk()->assertJsonCount(1, 'data')->assertJsonMissingPath('data.0.password');
+        $this->patchJson("$api/mailboxes/owner@allowed.test", ['name' => 'Changed'])->assertOk();
+        $this->getJson("$api/quotas/owner@allowed.test")->assertOk()->assertJsonPath('data.quota', 10);
+        $this->postJson("$api/aliases", ['address' => 'team@allowed.test', 'goto' => ['owner@allowed.test']])->assertCreated();
+        $this->patchJson("$api/aliases/team@allowed.test", ['active' => false])->assertOk();
+        $this->getJson("$api/aliases/team@allowed.test")->assertJsonPath('data.active', 0);
+        $this->deleteJson("$api/aliases/team@allowed.test")->assertOk();
+        $this->deleteJson("$api/mailboxes/owner@allowed.test")->assertOk();
+        db_log('outside.test', 'edit_alias', 'private-log', 'actor');
+        $this->getJson("$api/logs")->assertOk()->assertSee('allowed.test')->assertDontSee('private-log');
+    }
+
+    public function test_resource_domain_alias_both_ends(): void
+    {
+        $api = $this->resourceFixture();
+        $this->postJson("$api/domain-aliases", ['alias_domain' => 'second.test', 'target_domain' => 'outside.test'])->assertForbidden();
+        $this->postJson("$api/domain-aliases", ['alias_domain' => 'second.test', 'target_domain' => 'allowed.test', 'active' => true])->assertCreated();
+        $this->getJson("$api/domain-aliases")->assertOk()->assertJsonCount(1, 'data');
+        $this->patchJson("$api/domain-aliases/second.test", ['active' => false])->assertOk();
+        db_connect()->exec("UPDATE test_domain_admins SET active=0 WHERE domain='allowed.test'");
+        $this->getJson("$api/domain-aliases")->assertJsonCount(0, 'data');
+        $this->deleteJson("$api/domain-aliases/second.test")->assertNotFound();
+        db_connect()->exec('UPDATE test_domain_admins SET active=1');
+        $this->deleteJson("$api/domain-aliases/second.test")->assertOk();
+    }
+
+    public function test_resource_fetchmail_and_vacation(): void
+    {
+        $api = $this->resourceFixture();
+        $user = 'owner@allowed.test';
+        db_insert('mailbox', ['username' => $user, 'name' => 'Owner', 'local_part' => 'owner', 'domain' => 'allowed.test', 'password' => 'unused', 'maildir' => 'allowed.test/owner/'], throw_exceptions: true);
+        db_insert('alias', ['address' => $user, 'domain' => 'allowed.test', 'goto' => $user], throw_exceptions: true);
+        $this->postJson("$api/fetchmail", ['mailbox' => $user, 'src_server' => 'pop.example.test', 'src_port' => '995', 'src_auth' => 'password', 'src_user' => 'demo', 'src_password' => 'private-secret', 'src_folder' => '', 'poll_time' => '10', 'fetchall' => '0', 'keep' => '0', 'protocol' => 'POP3', 'usessl' => '1', 'sslcertck' => '1', 'active' => '1'])->assertCreated();
+        $job = $this->getJson("$api/fetchmail")->assertOk()->assertJsonMissingPath('data.0.src_password')->json('data.0.id');
+        $this->patchJson("$api/fetchmail/$job", ['poll_time' => 20])->assertOk();
+        $this->deleteJson("$api/fetchmail/$job")->assertOk();
+        $values = ['email' => $user, 'subject' => 'Away', 'body' => 'See you', 'activeFrom' => now()->format('Y-m-d H:i:s'), 'activeUntil' => now()->addDay()->format('Y-m-d H:i:s')];
+        $this->postJson("$api/vacation", $values)->assertCreated();
+        $this->postJson("$api/vacation", $values)->assertStatus(422);
+        $this->getJson("$api/vacation/$user")->assertJsonPath('data.subject', 'Away');
+        $this->patchJson("$api/vacation/$user", ['subject' => 'Away longer'])->assertOk();
+        $this->deleteJson("$api/vacation/$user")->assertOk();
+        $this->getJson("$api/vacation")->assertJsonCount(0, 'data');
+    }
+
+    public function test_resource_scoped_writes_reject_hidden_targets_and_disabled_features(): void
+    {
+        global $CONF;
+        $api = $this->resourceFixture();
+        db_insert('alias', ['address' => 'x@outside.test', 'domain' => 'outside.test', 'goto' => 'y@outside.test'], throw_exceptions: true);
+        db_insert('alias_domain', ['alias_domain' => 'second.test', 'target_domain' => 'outside.test'], throw_exceptions: true);
+        $this->getJson("$api/domain-aliases")->assertJsonCount(0, 'data');
+        $this->patchJson("$api/domain-aliases/second.test", ['target_domain' => 'allowed.test'])->assertNotFound();
+        $this->getJson("$api/aliases/x@outside.test")->assertNotFound();
+        $this->deleteJson("$api/aliases/x@outside.test")->assertNotFound();
+        $this->patchJson("$api/aliases/x@outside.test", ['active' => false])->assertNotFound();
+        $this->postJson("$api/aliases", ['address' => 'no@allowed.test', 'goto' => ['x@allowed.test'], 'domain' => 'outside.test'])->assertStatus(422);
+        $this->postJson("$api/mailboxes", ['username' => 'owner@allowed.test', 'token' => 'injected'])->assertStatus(422);
+        $this->getJson("$api/admins")->assertForbidden();
+        $this->getJson("$api/domains?offset=bad")->assertStatus(422);
+        $this->post("$api/aliases", ['address' => 'owner@allowed.test'])->assertStatus(415);
+        $this->deleteJson("$api/quotas/x@allowed.test")->assertStatus(405);
+        $this->getJson("$api/vacation/x@outside.test")->assertNotFound();
+        $CONF['logging'] = false;
+        $CONF['fetchmail'] = false;
+        $this->getJson("$api/fetchmail")->assertForbidden();
+        $this->getJson("$api/logs")->assertForbidden();
+        self::assertSame(1, (int) db_connect()->query('SELECT COUNT(*) FROM test_alias WHERE active=1')->fetchColumn());
+    }
+
+    public function test_resource_service_rechecks_assignment_without_http(): void
+    {
+        $this->resourceFixture();
+        $admin = ApiAdmin::findOrFail('actor');
+        $access = new AdminApiAccess($admin->withAccessToken($admin->createToken('direct', ['aliases:create', 'aliases:read', 'aliases:delete'])->accessToken));
+        $resources = app(ApiResources::class);
+        $address = 'direct@allowed.test';
+        self::assertTrue($resources->execute($access, 'aliases', 'create', null, ['address' => $address, 'goto' => ['user@allowed.test']])['saved']);
+        self::assertSame($address, $resources->execute($access, 'aliases', 'read', $address, [])['address']);
+        db_connect()->exec("UPDATE test_domain_admins SET active=0 WHERE domain='allowed.test'");
+        self::assertSame([], $resources->execute($access, 'aliases', 'read', null, []));
+        $this->expectException(\OutOfBoundsException::class);
+        $resources->execute($access, 'aliases', 'delete', $address, []);
+    }
+
+    public function test_resource_documentation_requires_a_completed_admin_session_and_https(): void
+    {
+        global $CONF;
+        $this->withoutVite();
+        $base = 'https://localhost';
+        $this->get("$base/api-docs")->assertRedirectToRoute('postfixadmin.admin.login');
+        $this->resourceFixture(false, ['domains:read']);
+        $this->get("$base/openapi.json")->assertRedirectToRoute('postfixadmin.admin.login');
+        $this->withPortalSession(['pfa.admin.username' => 'actor']);
+        $this->get('http://localhost/api-docs')->assertForbidden();
+        $this->get("$base/api-tokens.php")->assertOk()->assertSee('/api-docs');
+        $this->get("$base/api-docs")->assertOk()->assertSee('Swagger UI')->assertSee('/openapi.json')
+            ->assertHeader('Cache-Control', 'no-store, private');
+        foreach (['swagger-ui.css', 'swagger-ui-bundle.js'] as $file) {
+            $this->get("$base/api-docs/$file")->assertOk()->assertHeader('X-Content-Type-Options', 'nosniff');
+        }
+        $this->get("$base/api-docs/composer.json")->assertNotFound();
+        $this->get("$base/openapi.json")->assertOk()->assertHeader('content-type', 'application/json');
+        $CONF['api_enabled'] = false;
+        foreach (['api-docs', 'api-docs/swagger-ui.css', 'openapi.json'] as $path) {
+            $this->get("$base/$path")->assertNotFound();
+        }
+    }
+
+    public function test_resource_openapi_contract_matches_methods_paths_and_abilities(): void
+    {
+        $doc = json_decode(file_get_contents(base_path('DOCUMENTS/openapi.json')), true, flags: JSON_THROW_ON_ERROR);
+        self::assertSame([['Bearer' => []]], $doc['security']);
+        self::assertSame('bearer', $doc['components']['securitySchemes']['Bearer']['scheme']);
+        $expected = [];
+        foreach (app('router')->getRoutes() as $route) {
+            if (! str_starts_with($route->uri(), 'api/v1/')) {
+                continue;
+            }
+            foreach (array_diff($route->methods(), ['HEAD']) as $method) {
+                $expected[] = $method.' '.substr($route->uri(), strlen('api/v1'));
+            }
+        }
+        $actual = [];
+        $ids = [];
+        foreach ($doc['paths'] as $path => $operations) {
+            foreach ($operations as $method => $operation) {
+                $actual[] = strtoupper($method).' '.$path;
+                $ids[] = $operation['operationId'];
+                if (! str_starts_with($path, '/me')) {
+                    $ability = explode('/', $path)[1].':'.match ($method) {
+                        'get' => 'read','post' => 'create','patch','put' => 'update','delete' => 'delete',
+                    };
+                    self::assertSame($ability, $operation['x-ability']);
+                }
+                self::assertArrayHasKey($method === 'post' ? 201 : 200, $operation['responses']);
+                self::assertArrayHasKey(429, $operation['responses']);
+            }
+        }
+        self::assertSame(array_unique($ids), $ids);
+        self::assertEqualsCanonicalizing($expected, $actual);
+        $refs = [];
+        array_walk_recursive($doc, static function ($value, $key) use (&$refs): void {
+            if ($key === '$ref') {
+                $refs[$value] = true;
+            }
+        });
+        foreach (array_keys($refs) as $ref) {
+            self::assertStringStartsWith('#/components/', $ref);
+            self::assertNotNull(data_get($doc, str_replace('/', '.', substr($ref, 2))));
+        }
+    }
+
+    public function test_legacy_endpoint_stays_unavailable_with_old_configuration(): void
+    {
+        global $CONF;
+        $CONF['xmlrpc_enabled'] = true;
+        $this->get('/xmlrpc.php')->assertNotFound();
+        $this->post('/xmlrpc.php')->assertNotFound();
     }
 }

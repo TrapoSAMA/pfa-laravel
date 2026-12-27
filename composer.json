@@ -11,8 +11,8 @@
         "laravel/framework": "^13.17",
         "laravel/sanctum": "^4",
         "laravel/tinker": "^3.0",
-        "shardj/zf1-future": "^1.27.2",
-        "spomky-labs/otphp": "^11.5.1"
+        "spomky-labs/otphp": "^11.5.1",
+        "swagger-api/swagger-ui": "^5.36"
     },
     "require-dev": {
         "fakerphp/faker": "^1.23",

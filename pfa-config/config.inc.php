@@ -811,7 +811,6 @@ $CONF['theme_css'] = 'css/bootstrap.css';
 // you can add a custom CSS file. It will be included after $CONF['theme_css'].
 $CONF['theme_custom_css'] = '';
 
-// Optional XML-RPC interface for compatible clients.
 // Administrative REST API (HTTPS, Bearer tokens only).
 $CONF['api_enabled'] = false;
 // Requests per minute. The IP budget includes unauthenticated attempts.
@@ -820,11 +819,6 @@ $CONF['api_ip_rate_limit'] = 120;
 $CONF['api_global_rate_limit'] = 600;
 $CONF['api_auth_failure_limit'] = 10;
 $CONF['api_issuance_limit'] = 5;
-
-// XML-RPC has no TOTP challenge flow. Mailbox accounts with a TOTP
-// secret cannot authenticate through this interface.
-//  change to boolean true to enable xmlrpc
-$CONF['xmlrpc_enabled'] = false;
 
 //Account expiration info
 //If enabled, mailbox passwords have a password_expiry field set, which is updated each time the password is changed, based on the parent domain's password_expiry (days) value.

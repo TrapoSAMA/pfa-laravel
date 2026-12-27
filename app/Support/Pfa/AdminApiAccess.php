@@ -33,6 +33,13 @@ final readonly class AdminApiAccess
         $this->scope = new DomainScope(is_string($username) ? $username : '');
     }
 
+    public function actor(): string
+    {
+        $key = $this->admin->getKey();
+
+        return is_string($key) ? $key : '';
+    }
+
     /** @return list<string> */
     public static function available(DomainScope $scope): array
     {

@@ -15,6 +15,9 @@
         <i class="ti ti-key fs-2 text-primary" aria-hidden="true"></i>
         <h1 class="page-title">{{ $labels['pMenu_api_tokens'] }}</h1>
         <span class="badge bg-blue-lt">{{ count($tokens) }}</span>
+        <a class="btn btn-outline-primary btn-sm ms-auto" href="{{ route('postfixadmin.admin.api_docs') }}">
+            <i class="ti ti-book me-1" aria-hidden="true"></i> Swagger UI
+        </a>
     </div>
     @if ($secret !== null)
         <section class="card border-success mb-3" aria-live="polite">

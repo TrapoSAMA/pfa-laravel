@@ -108,25 +108,31 @@ final class MailboxTest extends TestCase
         parent::tearDown();
     }
 
-    public function test_xmlrpc_password_operations_share_scope_policy_and_attempt_limits(): void
+    public function test_mailbox_password_changes_require_current_password_and_apply_policy(): void
     {
         global $CONF;
         $CONF['min_password_length'] = 12;
         $original = 'Original fixture password';
         $replacement = 'Replacement fixture password 42';
-        $proxy = new \App\Support\XmlRpc\UserProxy(self::OWNER, '192.0.2.1');
+        $login = new Login('mailbox');
 
-        self::assertTrue($proxy->login(self::OWNER, $original));
-        self::assertFalse($proxy->login(self::OTHER, $original));
-        self::assertFalse($proxy->changePassword($original, 'short'));
+        self::assertTrue($login->login(self::OWNER, $original));
+        try {
+            $login->changePassword(self::OWNER, $replacement, 'wrong');
+            self::fail('Incorrect current password accepted');
+        } catch (\Exception $error) {
+            self::assertSame(Config::lang('pPassword_password_current_text_error'), $error->getMessage());
+        }
+        try {
+            $login->changePassword(self::OWNER, 'short', $original);
+            self::fail('Short password accepted');
+        } catch (\InvalidArgumentException $error) {
+            self::assertNotEmpty($error->getMessage());
+        }
         self::assertTrue(app(PostfixAdmin::class)->asActor(
-            self::OWNER, ['user'], fn (): bool => $proxy->changePassword($original, $replacement),
+            self::OWNER, ['user'], fn (): bool => $login->changePassword(self::OWNER, $replacement, $original),
         ));
-        self::assertTrue($proxy->login(self::OWNER, $replacement));
-
-        \Illuminate\Support\Facades\RateLimiter::increment('pfa-xmlrpc-password-origin:192.0.2.1', 60, 10);
-        self::assertFalse($proxy->login(self::OWNER, $replacement));
-        self::assertFalse($proxy->changePassword($replacement, $original));
+        self::assertTrue($login->login(self::OWNER, $replacement));
     }
 
     public function test_mailbox_and_alias_writes_roll_back_together_and_keep_limits(): void

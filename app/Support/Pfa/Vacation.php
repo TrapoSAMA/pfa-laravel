@@ -133,6 +133,7 @@ final readonly class Vacation
         DateTimeInterface $from,
         DateTimeInterface $until,
         ?DateTimeInterface $now = null,
+        ?bool $expectActive = null,
     ): bool {
         if ($interval < 0 || $interval > self::MAX_INTERVAL || $this->dateError($from, $until, $now ?? new DateTimeImmutable) !== null) {
             return false;
@@ -146,7 +147,7 @@ final readonly class Vacation
             'active' => true,
             'activefrom' => $from->format('Y-m-d H:i:s'),
             'activeuntil' => $until->format('Y-m-d H:i:s'),
-        ] + (db_pgsql() ? [] : ['cache' => '']));
+        ] + (db_pgsql() ? [] : ['cache' => '']), $expectActive);
     }
 
     public function disable(string $actor, string $mailbox, bool $administrator = false): bool
@@ -169,11 +170,11 @@ final readonly class Vacation
     }
 
     /** @param array<string, bool|int|string>|null $settings */
-    private function change(?string $actor, string $mailbox, bool $administrator, ?array $settings = null): bool
+    private function change(?string $actor, string $mailbox, bool $administrator, ?array $settings = null, ?bool $expectActive = null): bool
     {
         $connection = $this->database->connection();
         try {
-            $changed = $connection->transaction(function () use ($actor, $mailbox, $administrator, $settings, $connection): ?bool {
+            $changed = $connection->transaction(function () use ($actor, $mailbox, $administrator, $settings, $connection, $expectActive): ?bool {
                 if ($actor !== null && (! Config::bool('vacation') || ! $this->allows($actor, $mailbox, $administrator))) {
                     return false;
                 }
@@ -185,6 +186,9 @@ final readonly class Vacation
                 $alias = $this->alias($mailbox);
                 $goto = (clone $alias)->lockForUpdate()->value('goto');
                 $entry = $this->entry($mailbox);
+                if ($expectActive !== null && $this->isAway($mailbox) !== $expectActive) {
+                    return false;
+                }
                 if ($actor === null && $this->expired(clone $entry)->lockForUpdate()->first(['email']) === null) {
                     return null; // A user renewed or disabled this entry after the initial scan.
                 }

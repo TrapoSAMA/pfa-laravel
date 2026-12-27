@@ -53,7 +53,7 @@ unless the status section records otherwise.
 ## Completion for each operation
 
 1. Trace the existing web and CLI entry points and any consumers such as
-   XML-RPC, scripts, configured field hooks or other modules. Record which
+   the administrative API, scripts, configured field hooks or other modules. Record which
    actually apply. Preserve the schema, table settings and existing caller
    contracts.
 2. Put validation, authorization for the supplied scope, persistence, and side
@@ -76,7 +76,7 @@ editing, DKIM keys, DKIM signing rules, and Fetchmail accounts are on main.
 Administrator password editing and administrator management are also complete on main.
 Administrator management shares AccountRecord with DKIM and Fetchmail and is
 used during setup, recovery and MFA reset. Vacation is complete on main. Its web,
-XML-RPC and expiration flows share one operation. TOTP exception management is
+the administrative API and expiration flows share one operation. TOTP exception management is
 also complete on main. Domains, address aliases, and mailboxes are complete
 on main. All concrete handlers have been migrated.
 
@@ -86,4 +86,4 @@ base class and the transitional field adapter have been removed. See the
 
 The pilot is complete. The web form and CLI call Domain::create() directly.
 The domain and its default aliases commit together before the configured script runs.
-Domain edits, status changes and removal also use explicit operations from their web and CLI entry points. Domain lookup, listing, CSV, and pagination now return results directly. Address alias lookups, list, CSV, and pagination now return results directly as well. Address alias writes now use create(), update(), and remove() from web, CLI, XML-RPC and mailbox synchronization. DKIM keys, signing rules, and Fetchmail now share explicit read and write operations. Administrator and TOTP exception reads and writes are explicit in the web and CLI. Mailbox lookup, listings, CSV and selectors now use explicit queries in the local checkout. Mailbox creation, updates (including status), and removal also use explicit operations from web and CLI. Interactive CLI uses the shared target and field validation. Quota limits, alias synchronization, dependent record cleanup, and configured side effects remain part of these operations. The final block is complete in the local checkout. AccountRecord now shares field definitions, validation, queries, and the operation contracts. The web and CLI call those operations directly, including domain aliases via DomainAliasCli. Existing field and script hook configuration keys are preserved.
+Domain edits, status changes and removal also use explicit operations from their web and CLI entry points. Domain lookup, listing, CSV, and pagination now return results directly. Address alias lookups, list, CSV, and pagination now return results directly as well. Address alias writes now use create(), update(), and remove() from web, CLI, the administrative API and mailbox synchronization. DKIM keys, signing rules, and Fetchmail now share explicit read and write operations. Administrator and TOTP exception reads and writes are explicit in the web and CLI. Mailbox lookup, listings, CSV and selectors now use explicit queries in the local checkout. Mailbox creation, updates (including status), and removal also use explicit operations from web and CLI. Interactive CLI uses the shared target and field validation. Quota limits, alias synchronization, dependent record cleanup, and configured side effects remain part of these operations. The final block is complete in the local checkout. AccountRecord now shares field definitions, validation, queries, and the operation contracts. The web and CLI call those operations directly, including domain aliases via DomainAliasCli. Existing field and script hook configuration keys are preserved.

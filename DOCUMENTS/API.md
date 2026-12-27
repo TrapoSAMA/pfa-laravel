@@ -41,11 +41,8 @@ ALL assignment cannot confer global access. Changes apply on the next request.
 | mailboxes, aliases, domain-aliases, vacation, fetchmail | read, create, update, delete | Assigned domains |
 | quotas, logs | read | Assigned domains |
 
-Use resource:operation names such as mailboxes:read. For future resource
-handlers, filter lists with AdminApiAccess::domains and use allows with the
-actual domain of each record before acting. Check both sides of cross-domain
-operations. Existing handler validations and permissions still apply. Only
-the two self-inspection endpoints are available at this stage.
+Use resource:operation names such as mailboxes:read. The relevant module
+must be enabled. Existing handler validations and permissions still apply.
 
 ## Phase 3 — personal API tokens
 
@@ -107,7 +104,126 @@ headers, token values and TOTP codes are excluded. Throttling events are
 sampled once per operation per minute. Last use is written at most once per
 minute per token under sequential access.
 
-## Remaining work
-- Phases 5 and 6 cover administrative resources, OpenAPI and integration tests.
-- Phase 7 will retire XML-RPC separately. Its mailbox functions remain available
-  under the existing XML-RPC configuration until then.
+## Phase 5 — administrative resources
+
+Use HTTPS with an Authorization header containing Bearer followed by the
+token. Permissions for each operation are independent. For example, a
+mailboxes:read token cannot change a mailbox or read quota limits.
+
+| Collection | Identifier | Main fields for writes |
+| --- | --- | --- |
+| /api/v1/domains | domain | description, aliases, mailboxes, maxquota, quota, transport, backupmx, active, default_aliases, password_expiry |
+| /api/v1/admins | username | password, domains (array), superadmin, active |
+| /api/v1/mailboxes | username | name, password, quota, active, smtp_active, welcome_mail |
+| /api/v1/aliases | address | description, goto (array), goto_mailbox, active |
+| /api/v1/domain-aliases | alias_domain | target_domain, active |
+| /api/v1/fetchmail | numeric id assigned by PFA | mailbox, src_server, src_port, src_auth, src_user, src_password, src_folder, protocol, poll_time, fetchall, keep, usessl, sslcertck, active |
+| /api/v1/vacation | email | subject, body, interval_time, activeFrom, activeUntil |
+| /api/v1/quotas | username | Read only. Returns the configured limit in quota units and bytes. |
+| /api/v1/logs | Collection only | Read only. Returns PFA log records, separate from the API audit files. |
+
+- GET a collection with optional limit (default 25, maximum 100) and offset
+  (default 0, maximum 1000000). Append a slash and a URL-encoded identifier
+  to GET one record. The logs endpoint only supports listing.
+- POST a JSON object to the collection with the identifier, except for
+  Fetchmail where PFA assigns the ID. Supply a password when creating an
+  administrator or mailbox. Credential fields are write-only.
+- PATCH or PUT a JSON object to an individual record. Both update only the
+  supplied fields. Identifiers cannot be changed. DELETE targets one record.
+  Quotas and logs reject writes. Mailbox quota changes require mailboxes:update.
+- For a domain alias, both existing domains must be in scope, including the
+  previous target when changing a mapping.
+- Vacation lists active responses. POST enables a response and PATCH or PUT
+  changes one already enabled. Use YYYY-MM-DD HH:MM:SS in the application
+  time zone for both dates and seconds for interval_time. DELETE disables
+  the response and retains the saved settings for individual GET requests.
+
+For example, set PFA_URL to the application origin and PFA_TOKEN to a token
+with domains:read. Supply --cacert with the certificate path for a private CA
+or a self-signed development certificate.
+
+    curl --fail-with-body -H "Authorization: Bearer $PFA_TOKEN" "$PFA_URL/api/v1/domains?limit=10&offset=0"
+
+A successful response contains data. Collection data is an array and detail
+data is an object. Creation returns 201. Other successful operations return
+200. Writes return a saved flag. A warnings flag indicates that PFA saved
+the change but reported a follow-up problem. Check the result before retrying.
+
+Malformed JSON objects return 400, missing permissions or disabled modules
+return 403, missing or hidden records generally return 404, unsupported
+methods return 405, non-JSON writes return 415 and rejected input or operations
+return 422. Authentication and throttling follow the rules above.
+
+## Phase 6 — Swagger UI and clients
+
+Open **API tokens → Swagger UI** from the administrator menu, or visit
+[/api-docs](/api-docs) on your installation. The documentation and its assets
+require an authenticated administrator session over HTTPS. No external UI,
+CDN or online validator is required. The machine-readable contract is available
+from the **OpenAPI JSON** link or [in the repository](openapi.json).
+
+1. Create a personal token with the permissions you want to test. Start with
+   domains:read. Copy the key before leaving the token page.
+2. In Swagger UI, choose **Authorize** and paste the token without the Bearer
+   prefix. The client adds the prefix and omits the administrator session cookie
+   when calling the API. Reload the page to clear the authorization.
+3. Expand GET /me, choose **Try it out** and **Execute**, then check
+   GET /me/permissions. The response shows the effective abilities.
+4. Use test data when exercising writes. Swagger UI calls the current
+   installation directly. Deletions and other changes take effect immediately.
+
+### Command-line examples
+
+For Bash, set PFA_URL to the installation URL without a trailing slash. Read
+the token without putting its value in the shell history.
+
+    export PFA_URL=https://localhost:8443
+    read -rs -p 'PFA token: ' PFA_TOKEN && export PFA_TOKEN
+    export PFA_CA="$HOME/.config/pfa-laravel-https/localhost.crt"
+    export CURL_CA_BUNDLE="$PFA_CA"
+
+Skip the last two lines when the server certificate is already trusted.
+Use the following examples individually. The first three only read data.
+
+    curl --fail-with-body -H "Authorization: Bearer $PFA_TOKEN" "$PFA_URL/api/v1/me"
+    curl --fail-with-body -H "Authorization: Bearer $PFA_TOKEN" "$PFA_URL/api/v1/me/permissions"
+    php DOCUMENTS/examples/api-domains.php
+
+The [PHP cURL example](examples/api-domains.php) prints up to ten domain names.
+Run it from the application root with a token that has domains:read. To test
+alias creation on a disposable domain, replace both addresses below and use a
+token with aliases:create.
+
+    curl --fail-with-body -H "Authorization: Bearer $PFA_TOKEN" -H "Content-Type: application/json" -d '{"address":"team@example.org","goto":["owner@example.org"]}' "$PFA_URL/api/v1/aliases"
+
+Clear the variables when finished.
+
+    unset PFA_TOKEN PFA_URL PFA_CA CURL_CA_BUNDLE
+
+### Contract checks
+
+Run the administrative API suite with the normal project test dependencies.
+
+    vendor/bin/phpunit --filter AdminApiTest
+
+The tests compare documented paths, HTTP methods and permissions with the
+Laravel routes, check local references and exercise the administrator-only
+documentation endpoints. When adding operations, update openapi.json and
+verify it with an OpenAPI 3.0 validator. The 40 Laravel routes represent 47
+operations because PUT and PATCH share seven update routes. HEAD is implicit.
+
+## Phase 7
+
+The XML-RPC endpoint and its session-based mailbox clients are no longer
+supported. Remove xmlrpc_enabled from pfa-config/config.local.php. It has
+no effect. Clear cached routes during deployment with php artisan route:clear.
+Requests to /xmlrpc.php return 404. There is no automatic redirect or
+credential conversion.
+
+Mailbox users manage passwords, forwarding and Vacation through the web
+portal. Do not distribute administrator tokens to mailbox users. For
+administrative automation, create a separate token per integration, grant
+only the necessary abilities and check /api/v1/me/permissions before use.
+Review mailbox, alias and Vacation operations above before migrating.
+Administrative writes follow administrator permissions and do not implement
+the old mailbox password verification or login calls.

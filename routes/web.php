@@ -2,6 +2,15 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\AccountListController;
+use App\Http\Controllers\ActiveStatusController;
+use App\Http\Controllers\AdminBackupController;
+use App\Http\Controllers\AdminLogController;
+use App\Http\Controllers\AdminMainController;
+use App\Http\Controllers\AdminPreferenceController;
+use App\Http\Controllers\AdminSendMailController;
+use App\Http\Controllers\AdminUpdateController;
+use App\Http\Controllers\ApiDocumentationController;
 use App\Http\Controllers\ApiTokensController;
 use App\Http\Controllers\AppPasswordsController;
 use App\Http\Controllers\BroadcastController;
@@ -22,18 +31,9 @@ use App\Http\Controllers\TotpSettingsController;
 use App\Http\Controllers\VacationController;
 use App\Http\Controllers\ValidateFetchmailController;
 use App\Http\Controllers\VirtualListController;
-use App\Http\Controllers\XmlRpcController;
-use App\Http\Controllers\AccountListController;
-use App\Http\Controllers\ActiveStatusController;
-use App\Http\Controllers\AdminBackupController;
-use App\Http\Controllers\AdminLogController;
-use App\Http\Controllers\AdminMainController;
-use App\Http\Controllers\AdminPreferenceController;
-use App\Http\Controllers\AdminSendMailController;
-use App\Http\Controllers\AdminUpdateController;
 use App\Http\Middleware\PostfixAdminHeaders;
+use App\Http\Middleware\RequireApiAdministrator;
 use App\Http\Middleware\ValidatePortalSession;
-use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Route;
 use Illuminate\View\View;
@@ -57,9 +57,6 @@ Route::middleware([PostfixAdminHeaders::class, ValidatePortalSession::class])->g
     Route::match(['get', 'post'], '/setup.php', SetupController::class)->name('postfixadmin.setup');
     Route::get('/upgrade.php', fn (): RedirectResponse => redirect()->route('postfixadmin.setup'));
     Route::post('/upgrade.php', SchemaUpgradeController::class)->name('postfixadmin.upgrade');
-    Route::match(['get', 'post'], '/xmlrpc.php', XmlRpcController::class)
-        ->withoutMiddleware(PreventRequestForgery::class)
-        ->name('postfixadmin.xmlrpc');
     Route::get('/login.php', [LoginController::class, 'show'])->name('postfixadmin.admin.login');
     Route::post('/login.php', [LoginController::class, 'authenticate']);
     Route::get('/login-mfa.php', [LoginController::class, 'mfa'])->name('postfixadmin.admin.mfa');
@@ -78,7 +75,12 @@ Route::middleware([PostfixAdminHeaders::class, ValidatePortalSession::class])->g
     Route::match(['get', 'post'], '/totp.php', TotpSettingsController::class)->name('postfixadmin.admin.totp');
     Route::match(['get', 'post'], '/password-change.php', RecoveredPasswordController::class)->name('postfixadmin.admin.password_change');
     Route::match(['get', 'post'], '/password-recover.php', PasswordRecoveryController::class)->name('postfixadmin.admin.password_recover');
-    Route::match(['get', 'post'], '/api-tokens.php', ApiTokensController::class)->block()->name('postfixadmin.admin.api_tokens');
+    Route::middleware(RequireApiAdministrator::class)->name('postfixadmin.admin.')->group(function (): void {
+        Route::match(['get', 'post'], '/api-tokens.php', ApiTokensController::class)->block()->name('api_tokens');
+        Route::view('/api-docs', 'postfixadmin.api-docs')->name('api_docs');
+        Route::get('/openapi.json', [ApiDocumentationController::class, 'specification'])->name('api_spec');
+        Route::get('/api-docs/{file}', [ApiDocumentationController::class, 'asset'])->name('api_asset');
+    });
     Route::match(['get', 'post'], '/app-passwords.php', AppPasswordsController::class)->name('postfixadmin.admin.app_passwords');
     Route::match(['get', 'post'], '/totp-exceptions.php', TotpExceptionsController::class)->name('postfixadmin.admin.totp_exceptions');
     Route::match(['get', 'post'], '/vacation.php', VacationController::class)->name('postfixadmin.admin.vacation');

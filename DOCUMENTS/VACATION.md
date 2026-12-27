@@ -283,8 +283,8 @@ in `vacation.interval_time`. A day is 24 elapsed hours. The limit is 596523
 hours or 24855 days. The transport uses the saved value for each sender.
 A zero interval means one reply for the vacation period.
 
-Opening a mailbox preserves existing values, including intervals set by
-XML-RPC that are shorter than an hour. Saving 24 hours or 7 days selects
+Opening a mailbox preserves existing values, including legacy intervals
+shorter than an hour. Saving 24 hours or 7 days selects
 the equivalent preset the next time the form opens.
 
 The web form and `--expire` do not read `vacation.ini`. The Postfix pipe

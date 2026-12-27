@@ -44,6 +44,10 @@ Keep the notices included in each Composer package. The production package
 versions and declared licenses are recorded in composer.lock. Current release
 ZIPs install these packages separately with Composer.
 
+The administrator API documentation uses Swagger UI (Apache License 2.0).
+Composer installs the license in vendor/swagger-api/swagger-ui/LICENSE
+and bundled JavaScript notices alongside the distribution files.
+
 Distribute the following notices with the current frontend assets.
 
 | Component | Version | License notice |
