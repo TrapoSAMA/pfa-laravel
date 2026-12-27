@@ -4,26 +4,21 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ## Unreleased
 
-### Changed
-
-- Run Fetchmail from the installed scripts/fetchmail.php with Composer dependencies. Replace standalone cron copies with the installed path. Web validation and polling now share one implementation. Add --check, --fix and --test ID. Inherited configuration uses lightweight Laravel startup by default with bootstrap = full available.
-
 ## 4.1.0-rc.7 (2026-12-27)
 
-### Upgrade from RC6
+### Installation and upgrades
 
-- Prompt before applying pending database revisions in install.sh. Move installation checks to scripts/install-check.php, share revision detection with the schema worker and reuse the web setup maintenance lock. Declined or unattended upgrades return status 1 without applying revisions.
-
-- Back up the database and configuration. Run `bash ./install.sh` and confirm the prompt, or use `/setup.php` or `php scripts/pfa-upgrade.php` to upgrade schema revision 1860 to 1862, even if the API remains disabled. Clear cached routes with `php artisan route:clear`.
-- XML-RPC clients must migrate. See [Administrative API](https://github.com/TrapoSAMA/pfa-laravel/blob/v4.1.0-rc.7/DOCUMENTS/API.md) for the new endpoints and authentication requirements.
+- **Database upgrade required for existing schemas below revision 1862**, even when the API is disabled. Databases already at 1862 need no schema changes. For new installations, initialize the database in `/setup.php`.
+- A backup is recommended before upgrading. Run `bash ./install.sh` and confirm the prompt to apply pending revisions. Declining or running unattended with pending revisions leaves the database unchanged and returns status 1. You can also use **Update schema** in `/setup.php` or run `php scripts/pfa-upgrade.php`.
+- Move installation checks to `scripts/install-check.php`. Share revision detection with the schema worker and reuse the web setup maintenance lock.
 
 ### Administrative API
 
-- Breaking change. Remove /xmlrpc.php, its CSRF exception, controller, mailbox proxies, shardj/zf1-future dependency and xmlrpc_enabled setting. Existing mailbox clients must use the web portal for self-service. See DOCUMENTS/API.md for administrator migration instructions.
+- Breaking change. Remove /xmlrpc.php, its CSRF exception, controller, mailbox proxies, shardj/zf1-future dependency and xmlrpc_enabled setting. Existing mailbox clients must use the web portal for self-service. See the [administrative API migration guide](DOCUMENTS/API.md#phase-7).
 - Add a local Swagger UI at /api-docs and the OpenAPI 3.0.3 contract at /openapi.json for signed-in administrators. Add PHP and cURL examples, session checks and route coverage tests. Run composer install to install the locked Swagger UI assets.
 - Update locked versions of league/commonmark to 2.11.5 and nesbot/carbon to 3.17.0 to address Composer advisories.
 - Expose nine administrative resources under /api/v1. Apply token abilities, active domain assignments, module settings and PFA handler validations. Limit collection sizes and expose quota limits and logs as read-only resources. Require access to both endpoints of a domain alias.
-- Distinguish enabling Vacation from changing an active response under the mailbox lock. Preserve the existing web and CLI behavior. No schema change is required beyond revision 1862.
+- Distinguish enabling Vacation from changing an active response under the mailbox lock. Preserve the existing web and CLI behavior.
 - Require TOTP for token creation and renewal by enrolled administrators. Add optional IPv4 and IPv6 restrictions per token in schema revision 1862, configurable request and issuance limits, and a dedicated daily audit log. Existing tokens remain unrestricted by address until replaced.
 - Add personal API token management to the administrator account menu in all 36 locales. Show each key once, rotate or revoke tokens and restrict permission choices by role. Redirect after submission and reject repeated creation requests from the same form.
 - Add /api/v1/me/permissions and restrict token abilities by administrator role. Share active domain assignments with the Domain handler and recheck scope on each request.
@@ -31,6 +26,11 @@ This file records user-visible changes, configuration changes, and upgrade notes
 - Add admin_api_tokens in schema revision 1861. Include its structure in application backups and omit token rows. Remove tokens when administrators are disabled or deleted through the admin handler.
 
 ### Changed
+
+- Update 23 production and 8 development Composer packages within their existing major versions, including Laravel 13.49.0 and OTPHP 11.6.1. Run `composer install` to apply the lock file.
+- Mask bearer credentials in Swagger UI cURL examples and their clipboard copies. Keep authorization intact for API requests. Add a JavaScript regression test.
+
+- Run Fetchmail from the installed `scripts/fetchmail.php` with Composer dependencies. Replace standalone cron copies with the installed path. Web validation and polling now share one implementation. Add `--check`, `--fix` and `--test ID`. Inherited configuration uses lightweight Laravel startup by default with `bootstrap = full` available.
 
 - Move record management to `php artisan pfa:manage`. Replace the legacy
   dispatcher and shell base class with Laravel console input and output.
@@ -50,7 +50,7 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 - Update Tabler to 1.8.4.
 
-- Declared GPL-2.0-or-later in Composer and the README. As in PostfixAdmin,
+- Declare GPL-2.0-or-later in Composer and the README. As in PostfixAdmin,
   [LICENSE.TXT](LICENSE.TXT) contains the project and third-party notices and
   [GPL-LICENSE.TXT](GPL-LICENSE.TXT) contains the full GPLv2 text.
 

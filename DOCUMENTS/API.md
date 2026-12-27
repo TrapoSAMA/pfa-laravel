@@ -169,6 +169,9 @@ from the **OpenAPI JSON** link or [in the repository](openapi.json).
    when calling the API. Reload the page to clear the authorization.
 3. Expand GET /me, choose **Try it out** and **Execute**, then check
    GET /me/permissions. The response shows the effective abilities.
+   The displayed and copied cURL command uses `Bearer <TOKEN>`. Supply your
+   own token when using the command. Request bodies may still contain
+   sensitive data, so review examples before sharing them.
 4. Use test data when exercising writes. Swagger UI calls the current
    installation directly. Deletions and other changes take effect immediately.
 
@@ -205,6 +208,10 @@ Clear the variables when finished.
 Run the administrative API suite with the normal project test dependencies.
 
     vendor/bin/phpunit --filter AdminApiTest
+
+Check cURL credential masking with Node.js.
+
+    node --test tests/JavaScript/api-docs.test.js
 
 The tests compare documented paths, HTTP methods and permissions with the
 Laravel routes, check local references and exercise the administrator-only

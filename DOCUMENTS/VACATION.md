@@ -33,8 +33,8 @@ diagnostics and expiration. Run these commands from the project root.
 You can link or copy this same executable to `/opt/postfixadmin/vacation.php`.
 An external copy needs access to the matching Laravel installation. Use
 `POSTFIXADMIN_ROOT` or the `[postfixadmin]` root in vacation.ini to locate it.
-Vacation classes now live directly in `app/Support/Pfa/`. When upgrading
-from RC6, replace any standalone copy of `scripts/vacation.php` alongside
+Vacation classes now live directly in `app/Support/Pfa/`. When upgrading,
+replace any standalone copy of `scripts/vacation.php` alongside
 the application. Older copies look for classes in the retired subdirectory.
 Keep the application and any external copies at the same revision. A symlink
 automatically follows updates to the executable.

@@ -4,6 +4,19 @@
     SwaggerUIBundle({
         dom_id: '#swagger-ui',
         url: root.dataset.spec,
+        // Only change the immutable request passed to the display and copy controls.
+        plugins: [() => ({
+            wrapComponents: {
+                curl: (Curl, { React }) => (props) => {
+                    const request = props.request.update('headers', headers =>
+                        headers?.map((value, name) =>
+                            name.toLowerCase() === 'authorization' ? 'Bearer <TOKEN>' : value
+                        )
+                    );
+                    return React.createElement(Curl, { ...props, request });
+                },
+            },
+        })],
         validatorUrl: null,
         queryConfigEnabled: false,
         persistAuthorization: false,
