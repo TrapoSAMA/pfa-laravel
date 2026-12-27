@@ -80,28 +80,76 @@ final class FetchmailTest extends TestCase
         parent::tearDown();
     }
 
-    public function test_standalone_fetchmail_script_matches_the_application_runner(): void
+    public function test_installed_cli_delegates_and_returns_the_runner_status(): void
     {
         $script = base_path('scripts/fetchmail.php');
-        self::assertSame("#!/usr/bin/env php\n" . file_get_contents(base_path('app/Support/Pfa/FetchmailRunner.php')), file_get_contents($script));
+        foreach (['--help' => 0, '--invalid' => 1] as $option => $expected) {
+            $process = new \Symfony\Component\Process\Process([PHP_BINARY, $script, $option], sys_get_temp_dir());
+            self::assertSame($expected, $process->run());
+            self::assertStringContainsString($expected ? 'Invalid arguments' : 'Usage:', $process->getOutput().$process->getErrorOutput());
+        }
         if (PHP_OS_FAMILY !== 'Windows') {
             self::assertTrue(is_executable($script));
         }
     }
 
+    public function test_cli_diagnostics_repair_private_directory_and_test_without_polling(): void
+    {
+        $dir = $this->database.'.cli';
+        mkdir($dir, 0700);
+        $ini = $dir.'/test.ini';
+        $binary = $dir.'/probe';
+        $run = $dir.'/fetchmail';
+        try {
+            file_put_contents($binary, "#!/bin/sh\ntest \"\$1\" = --check || exit 5\nexit 1\n");
+            chmod($binary, 0700);
+            file_put_contents($ini, "db_type = SQLite\ndb_name = $this->database\ndb_table = test_fetch_rules\n"
+                ."fetchmail_binary = $binary\nrun_dir = $run\nallowed_endpoints = pop.example.test:995\n");
+            $execute = static function (string ...$options) use ($ini): int {
+                $process = new \Symfony\Component\Process\Process([PHP_BINARY, base_path('scripts/fetchmail.php'), '--config', $ini, ...$options], sys_get_temp_dir());
+
+                return $process->run();
+            };
+            self::assertSame(0, $execute('--check'));
+            chmod($run, 0755);
+            self::assertSame(0, $execute('--fix'));
+            clearstatcache(true, $run);
+            self::assertSame(0700, fileperms($run) & 0777);
+            self::assertTrue((new Fetchmail(1, 'scoped-admin'))->create('', ['active' => '0'] + $this->formValues())['saved']);
+            $before = db_query_one('SELECT * FROM test_fetch_rules');
+            self::assertSame(0, $execute('--test', (string) $before['id']));
+            self::assertSame(1, $execute('--test', '0'));
+            self::assertSame(1, $execute('--test', '999999'));
+            self::assertSame($before, db_query_one('SELECT * FROM test_fetch_rules'));
+            file_put_contents($binary, "#!/bin/sh\ntest \"\$1\" = -f || exit 5\necho success\n");
+            file_put_contents($ini, "require_validation = YES\n", FILE_APPEND);
+            db_query("UPDATE test_fetch_rules SET active = 1, date = '2000-01-01', validation_state = 'pending:fixture'");
+            self::assertSame(0, $execute());
+            self::assertSame('2000-01-01', db_query_one('SELECT date FROM test_fetch_rules')['date']);
+            db_query("UPDATE test_fetch_rules SET validation_state = 'ok:fixture'");
+            self::assertSame(0, $execute());
+            self::assertSame('success', trim(db_query_one('SELECT returned_text FROM test_fetch_rules')['returned_text']));
+        } finally {
+            @unlink($binary);
+            @unlink($ini);
+            @unlink($run.'/fetchmail-php.lock');
+            @rmdir($run);
+            @rmdir($dir);
+        }
+    }
+
     public function testFetchmailCreatesPrivateRuntimeDirectoryAndPreservesExistingPermissions(): void
     {
-        require_once base_path('app/Support/Pfa/FetchmailRunner.php');
         $dir = sys_get_temp_dir() . '/pfa-run-' . bin2hex(random_bytes(12));
         try {
-            \PostfixAdmin\Fetchmail\ensureRunDirectory($dir);
+            \App\Support\Pfa\FetchmailRunner::ensureRunDirectory($dir);
             self::assertSame(0700, fileperms($dir) & 0777);
             chmod($dir, 0750);
-            \PostfixAdmin\Fetchmail\ensureRunDirectory($dir);
+            \App\Support\Pfa\FetchmailRunner::ensureRunDirectory($dir);
             clearstatcache(true, $dir);
             self::assertSame(0750, fileperms($dir) & 0777);
             $this->expectException(\RuntimeException::class);
-            \PostfixAdmin\Fetchmail\ensureRunDirectory('relative/path');
+            \App\Support\Pfa\FetchmailRunner::ensureRunDirectory('relative/path');
         } finally {
             rmdir($dir);
         }
@@ -301,11 +349,11 @@ final class FetchmailTest extends TestCase
             self::assertTrue($job->create('', $this->formValues())['saved']);
             $row = db_query_one('SELECT * FROM test_fetch_rules');
             self::assertStringStartsWith('enc:v1:', $row['src_password']);
-            self::assertSame(self::SECRET, \PostfixAdmin\Fetchmail\decodePassword($row['src_password'], $keyFile));
-            self::assertSame(self::SECRET, \PostfixAdmin\Fetchmail\decodePassword(base64_encode(self::SECRET), $keyFile));
-            self::assertTrue(\PostfixAdmin\Fetchmail\destinationAllowed($row, 'pop.example.test:995'));
-            self::assertFalse(\PostfixAdmin\Fetchmail\destinationAllowed($row, 'pop.example.test:110'));
-            self::assertSame('unsupported', \PostfixAdmin\Fetchmail\checkConnection($row, '/unused', '', $keyFile));
+            self::assertSame(self::SECRET, \App\Support\Pfa\FetchmailOAuth::decodePassword($row['src_password'], $keyFile));
+            self::assertSame(self::SECRET, \App\Support\Pfa\FetchmailOAuth::decodePassword(base64_encode(self::SECRET), $keyFile));
+            self::assertTrue(\App\Support\Pfa\FetchmailTransport::destinationAllowed($row, 'pop.example.test:995'));
+            self::assertFalse(\App\Support\Pfa\FetchmailTransport::destinationAllowed($row, 'pop.example.test:110'));
+            self::assertSame('unsupported', \App\Support\Pfa\FetchmailTransport::checkConnection($row, '/unused', '', $keyFile));
         } finally {
             unlink($keyFile);
         }
@@ -390,7 +438,7 @@ final class FetchmailTest extends TestCase
             ['getmail6 is missing or cannot run. Contact the administrator.']);
         file_put_contents($binary, "#!/bin/sh\necho 'getmail 5.1'\n");
         chmod($binary, 0700);
-        self::assertFalse(\PostfixAdmin\Fetchmail\hasGetmail6($binary));
+        self::assertFalse(\App\Support\Pfa\FetchmailTransport::hasGetmail6($binary));
         file_put_contents($binary, "#!/bin/sh\necho 'getmail 6.18.13'\n");
         $response = $this->post('/validate-fetchmail.php', compact('id'));
         $url = $response->headers->get('Location');
@@ -401,12 +449,11 @@ final class FetchmailTest extends TestCase
         $this->get('/fetchmail-oauth.php?state='.$query['state'])->assertForbidden();
         self::assertSame(0, (int) db_query_one('SELECT active FROM test_fetch_rules WHERE id = ?', [$id])['active']);
         self::assertSame(['getmail6 missing or not executable', 2],
-            \PostfixAdmin\Fetchmail\pollOAuth(['getmail_binary' => '/missing/getmail'], $row));
+            \App\Support\Pfa\FetchmailTransport::pollOAuth(['getmail_binary' => '/missing/getmail'], $row));
     }
 
     public function test_oauth_credentials_are_bound_to_the_rule_and_delivery_cleans_temporary_files(): void
     {
-        require_once app_path('Support/Pfa/FetchmailRunner.php');
         $dir = $this->database.'.tokens';
         mkdir($dir, 0700);
         $client = ['token_dir' => $dir];
@@ -416,12 +463,12 @@ final class FetchmailTest extends TestCase
         $key = random_bytes(32);
         $binary = $dir.'/getmail';
         $token = $dir.'/token';
-        $path = \PostfixAdmin\Fetchmail\oauthPath($client, $rule);
+        $path = \App\Support\Pfa\FetchmailOAuth::oauthPath($client, $rule);
         try {
-            \PostfixAdmin\Fetchmail\storeRefresh($client, $rule, $key, 'fixture-refresh');
+            \App\Support\Pfa\FetchmailOAuth::storeRefresh($client, $rule, $key, 'fixture-refresh');
             self::assertStringNotContainsString('fixture-refresh', file_get_contents($path));
-            self::assertSame('fixture-refresh', \PostfixAdmin\Fetchmail\readRefresh($client, $rule, $key));
-            $config = \PostfixAdmin\Fetchmail\getmailConfig($rule, [], $token);
+            self::assertSame('fixture-refresh', \App\Support\Pfa\FetchmailOAuth::readRefresh($client, $rule, $key));
+            $config = \App\Support\Pfa\FetchmailTransport::getmailConfig($rule, [], $token);
             self::assertStringContainsString('imap_search = UNSEEN', $config);
             self::assertStringContainsString('delete = false', $config);
             file_put_contents($binary, <<<'SH'
@@ -429,11 +476,11 @@ final class FetchmailTest extends TestCase
 test "$1" = --getmaildir && test "$3" = --rcfile && test "$(cat "$2/token")" = fixture-access && grep -q 'use_xoauth2 = true' "$4"
 SH);
             chmod($binary, 0700);
-            self::assertSame(['getmail6 OK', 0], \PostfixAdmin\Fetchmail\deliverOAuth($binary, $dir, $token, $config, 'fixture-access'));
+            self::assertSame(['getmail6 OK', 0], \App\Support\Pfa\FetchmailTransport::deliverOAuth($binary, $dir, $token, $config, 'fixture-access'));
             self::assertFileDoesNotExist($token);
             self::assertFileDoesNotExist($token.'.rc');
             $this->expectException(\RuntimeException::class);
-            \PostfixAdmin\Fetchmail\readRefresh($client, ['mailbox' => self::OTHER] + $rule, $key);
+            \App\Support\Pfa\FetchmailOAuth::readRefresh($client, ['mailbox' => self::OTHER] + $rule, $key);
         } finally {
             @unlink($path);
             @unlink($binary);

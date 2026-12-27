@@ -45,7 +45,7 @@
                     <td>
                         @if ($fetchmailValidation && ! $validated)
                             <span class="small text-body-secondary">
-                                {{ $labels[\PostfixAdmin\Fetchmail\validationLabel($validationState)] }}
+                                {{ $labels[\App\Support\Pfa\FetchmailTransport::validationLabel($validationState)] }}
                             </span>
                         @endif
                         @if (isset($fields['active']) && (! $fetchmailValidation || $validated))
@@ -105,13 +105,13 @@
                                 <dl class="row g-2 g-md-3 mb-3 small">
                                     @if ($fetchmailValidation && ! $validated)
                                         @php
-                                            $exitCode = \PostfixAdmin\Fetchmail\validationExitCode($validationState);
-                                            $validationLabel = \PostfixAdmin\Fetchmail\validationLabel($validationState);
+                                            $exitCode = \App\Support\Pfa\FetchmailTransport::validationExitCode($validationState);
+                                            $validationLabel = \App\Support\Pfa\FetchmailTransport::validationLabel($validationState);
                                         @endphp
                                         <div class="col-12">
                                             <dt>{{ $labels['pFetchmail_validation_diagnostic'] }}</dt>
                                             <dd class="mb-0">
-                                                {{ $labels[\PostfixAdmin\Fetchmail\validationLabel($validationState)] }}
+                                                {{ $labels[\App\Support\Pfa\FetchmailTransport::validationLabel($validationState)] }}
                                                 @if ($exitCode !== null)
                                                     <span class="text-body-secondary">({{ $labels['pFetchmail_validation_exit_code'] }}: {{ $exitCode }})</span>
                                                 @endif

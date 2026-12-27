@@ -57,7 +57,7 @@ final class ValidateFetchmailController
             return redirect()->away($status['url']);
         }
         abort_if($status === null, 403);
-        $message = Config::lang(\PostfixAdmin\Fetchmail\validationLabel($status));
+        $message = Config::lang(\App\Support\Pfa\FetchmailTransport::validationLabel($status));
         $flash = $status === 'ok' ? 'pfa.admin_messages' : 'pfa.admin_errors';
 
         return redirect()->route("postfixadmin.$portal.list", ['table' => 'fetchmail'])->with($flash, [$message]);

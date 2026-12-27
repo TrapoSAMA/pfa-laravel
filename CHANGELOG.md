@@ -4,6 +4,10 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ## Unreleased
 
+### Changed
+
+- Run Fetchmail from the installed scripts/fetchmail.php with Composer dependencies. Replace standalone cron copies with the installed path. Web validation and polling now share one implementation. Add --check, --fix and --test ID. Inherited configuration uses lightweight Laravel startup by default with bootstrap = full available.
+
 ## 4.1.0-rc.7 (2026-12-27)
 
 ### Upgrade from RC6

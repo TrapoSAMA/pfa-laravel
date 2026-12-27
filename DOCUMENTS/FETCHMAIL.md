@@ -117,22 +117,31 @@ PostfixAdmin configuration, set `require_validation = "YES"` as well.
 
 **View details** shows the validation diagnostic and the Fetchmail exit code
 when available. If the provider requires an app password, enter that
-credential in **Password**. If it requires OAuth or browser authorization,
-the current runner cannot complete that flow. The built-in check is for
-standard IMAP/POP3 password connections. Rules with custom raw Fetchmail
+credential in **Password**. For configured OAuth providers, complete authorization in the web portal
+before testing the saved rule from the CLI. Rules with custom raw Fetchmail
 options are outside the built-in check.
 
 ## CLI and web validation
 
-Run `scripts/fetchmail.php` with PHP CLI. On a separate polling host, copy
-that single file to any readable path outside the web root and configure a
-standalone INI. You may rename the file. Update existing cron entries to
-point to the chosen location.
+Use the installed scripts/fetchmail.php entry point with Composer dependencies.
+If cron uses a standalone copy, change the command to the installed script and
+keep the existing INI. Verify the configuration under the cron account before
+switching. The working directory does not matter. Never run both copies.
 
-The web application loads `app/Support/Pfa/FetchmailRunner.php` for connection validation.
-The executable standalone script contains the same PHP source with a leading
-`#!/usr/bin/env php` line. Keep the script executable (0755) when updating it.
-You can invoke it directly or pass it to PHP CLI.
+With inherited settings, bootstrap = light loads Laravel environment, cached
+configuration and console context. Set bootstrap = full in fetchmail.ini if
+your local configuration requires application providers.
+
+- --check runs the dependency and database checks. The existing
+  --check-dependencies and --check-config commands remain available.
+- --fix creates a missing runtime directory and checks dependencies. It can
+  reset an existing directory to 0700 only for an absolute canonical path
+  named fetchmail or fetchmail-php owned by the caller. Run as the cron
+  account. It never changes owners, database records or the INI.
+- --test ID checks a saved rule even when inactive or not due. It does not
+  deliver mail, change activation or record an attempt. OAuth requires a
+  previous browser authorization and may rotate an encrypted refresh token.
+  Success returns 0 and failure returns 1.
 
 ## Runtime directory
 
@@ -188,7 +197,7 @@ Run `crontab -e` as the user that will run Fetchmail. This example checks
 for due rules every five minutes:
 
 ~~~cron
-*/5 * * * * /usr/bin/php /usr/local/bin/fetchmail.php
+*/5 * * * * /usr/bin/php /var/www/pfa-laravel/scripts/fetchmail.php
 ~~~
 
 ### System cron file
@@ -199,7 +208,7 @@ the runner account. Replace `apache` with the selected user. This example checks
 fifteen minutes:
 
 ~~~cron
-*/15 * * * * apache /usr/bin/php /usr/local/bin/fetchmail.php
+*/15 * * * * apache /usr/bin/php /var/www/pfa-laravel/scripts/fetchmail.php
 ~~~
 
 In both examples, use the actual paths to your PHP CLI and `fetchmail.php`.
