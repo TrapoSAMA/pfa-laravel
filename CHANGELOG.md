@@ -4,18 +4,18 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ## Unreleased
 
-### Scheduled maintenance
-
-- Replace separate Vacation, Fetchmail and domain DNS cron entries with [one Laravel scheduler entry](INSTALL.md#scheduled-maintenance). Remove old entries before activating it. Installation checks print the command.
-- Check Vacation and Fetchmail every 15 minutes and DNS and API tokens hourly by default. Configure intervals independently. Keep Fetchmail rule intervals and API cleanup on web activity as a fallback.
-- Prevent overlapping scheduled runs per task and log failures. Report partial Vacation failures with a nonzero exit status. Preserve the manual DNS exit code for inactive domains. No schema change required.
-
 ## 4.1.0-rc.8 (2026-12-28)
 
 ### Installation and upgrades
 
 - Sign in again after upgrading. Schema revision 1862 remains current. For older databases, run `bash ./install.sh` and confirm the pending upgrade. A backup is recommended.
 - Use standard file permissions for documentation and scripts invoked through PHP.
+
+### Scheduled maintenance
+
+- Replace separate Vacation, Fetchmail and domain DNS cron entries with [one Laravel scheduler entry](INSTALL.md#scheduled-maintenance). Remove old entries before activating it. Installation checks print the command.
+- Check Vacation and Fetchmail every 15 minutes and DNS and API tokens hourly by default. Configure intervals independently. Keep Fetchmail rule intervals and API cleanup on web activity as a fallback.
+- Prevent overlapping scheduled runs per task and log failures. Report partial Vacation failures with a nonzero exit status. Preserve the manual DNS exit code for inactive domains. No schema change required.
 
 ### Strict MX policy
 
