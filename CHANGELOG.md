@@ -12,6 +12,8 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ### Portal security
 
+- Initialize TOTP explicitly in the token issuance test so it also runs with the default installation settings.
+
 - Require fresh web sign-in after upgrading. Limit administrator and mailbox sessions to 12 hours and pending TOTP sign-ins to five minutes by default. See [session settings](INSTALL.md#portal-sessions-and-totp) for overrides.
 - Invalidate earlier sessions after TOTP changes. Verify the existing authenticator before disabling or replacing it, check the new code during replacement, and limit repeated settings attempts. Label the two codes separately in all 36 catalogs.
 - Require sign-in after promotion to global administrator. Rotate the session ID on demotion and retain only current access. Add regression tests for session deadlines, privilege changes and TOTP management. No schema update required.

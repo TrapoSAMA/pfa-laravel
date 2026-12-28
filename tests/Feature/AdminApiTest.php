@@ -358,6 +358,7 @@ final class AdminApiTest extends TestCase
         $this->withoutVite();
         $CONF['api_enabled'] = true;
         $CONF['totp'] = 'YES';
+        Config::write('totp', 'YES');
         $otp = TOTP::create();
         db_insert('admin', ['username' => 'secure', 'password' => 'unused', 'totp_secret' => $otp->getSecret()], throw_exceptions: true);
         $this->withPortalSession(['pfa.admin.username' => 'secure']);
