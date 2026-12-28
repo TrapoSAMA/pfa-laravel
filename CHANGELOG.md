@@ -8,6 +8,10 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 - Add a Debian-package build recipe with offline installation and replacement of the locked production PHP dependencies.
 
+### Documentation
+
+- Show where to place Strict MX in global and authenticated submission recipient restrictions.
+
 ## 4.1.0-rc.8 (2026-12-28)
 
 ### Installation and upgrades

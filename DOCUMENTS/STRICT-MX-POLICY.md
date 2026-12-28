@@ -43,6 +43,18 @@ globally also affects inbound and local recipients, including internal domains.
 
             check_policy_service unix:private/strict-mx
 
+If `submission` or `submissions` in `master.cf` overrides the global list
+with `-o smtpd_recipient_restrictions=$submission_recipient_restrictions`,
+place the policy in that list in `main.cf` before `permit_sasl_authenticated`.
+
+    submission_recipient_restrictions =
+            check_policy_service unix:private/strict-mx,
+            permit_sasl_authenticated,
+            reject
+
+Use the list name referenced by your service. The [Postfix example](POSTFIX_CONF.md)
+uses `submission_recipient_checks`.
+
 Keep relay protection in place. When reject_unauth_destination protects relay
 access in the same list, put the policy after it. A previous permit terminates
 evaluation. For authenticated submissions, enforce relay access separately in
