@@ -21,17 +21,17 @@ final readonly class AdminTokens
     /** The caller must establish the signed-in administrator's identity. */
     public function __construct(private string $username) {}
 
-    public static function pruneIfDue(): void
+    public static function pruneIfDue(): bool
     {
         if (! Config::bool('api_enabled')) {
-            return;
+            return true;
         }
 
-        $minutes = ApiSecurity::limit('api_cleanup_interval_minutes');
+        $minutes = MaintenanceSchedule::interval('api_cleanup', 60);
         $key = 'pfa-api:cleanup:'.$minutes;
         try {
             if (Cache::has($key)) {
-                return;
+                return true;
             }
 
             Cache::lock('pfa-api-prune', 3600)->get(static function () use ($key, $minutes): void {
@@ -40,11 +40,15 @@ final readonly class AdminTokens
                 }
 
                 AdminAccessToken::expiredQuery()->delete();
-                Cache::put($key, true, now()->addMinutes($minutes));
+                Cache::put($key, true, now()->startOfMinute()->addMinutes($minutes));
             });
+
+            return true;
         } catch (\Throwable $error) {
             // Maintenance must never interrupt authentication or expose SQL details.
             Log::warning('API token cleanup failed', ['exception_type' => $error::class]);
+
+            return false;
         }
     }
 

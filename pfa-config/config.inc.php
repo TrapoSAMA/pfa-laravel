@@ -533,6 +533,15 @@ $CONF['sendmail_all_admins'] = 'NO';
 // If you don't want logging set this to 'NO';
 $CONF['logging'] = 'YES';
 
+// Laravel Scheduler - use one schedule:run cron entry per installation (INSTALL.md).
+// Positive intervals in minutes. Only enabled services run.
+// Fetchmail checks each rule's own poll interval and needs an existing INI.
+$CONF['vacation_expire_interval_minutes'] = 15;
+$CONF['fetchmail_interval_minutes'] = 15;
+$CONF['fetchmail_scheduler_config'] = '/etc/postfixadmin/fetchmail.ini';
+$CONF['domain_dns_check_interval_minutes'] = 60;
+$CONF['api_cleanup_interval_minutes'] = 60; // Web requests share the same cleanup lock and interval.
+
 // Fetchmail
 // If you don't want fetchmail tab set this to 'NO';
 $CONF['fetchmail'] = 'YES';
@@ -832,7 +841,6 @@ $CONF['api_issuance_limit'] = 5;
 $CONF['api_delete_limit'] = 10; // Per administrator across all tokens, per minute.
 $CONF['api_max_request_bytes'] = 1048576; // Also enforce a body limit at the web server.
 $CONF['api_max_tokens'] = 10; // Per administrator.
-$CONF['api_cleanup_interval_minutes'] = 60; // First portal or API request after this interval. No cron required.
 $CONF['api_idle_days'] = 0; // 0 disables idle expiry. Absolute expiry still applies.
 $CONF['api_require_totp'] = false; // Require enrollment for issuance and renewal.
 $CONF['api_revoke_on_password_change'] = false; // Recovery always revokes all tokens.

@@ -41,60 +41,14 @@ Exit code 0 means no checked domain is inactive; exit code 2 means at least
 one is inactive. This is a global check, not a check limited to a web user's
 selected group. Keep configuration value `0` if checking should be disabled.
 
-## Optional automatic refresh with cron
+## Automatic refresh
 
-Use cron only if results should be updated periodically without clicking the
-button. No cron entry is created automatically.
-
-1. Choose the account that will run the command. It must be able to read
-   PostfixAdmin and its `pfa-config/config.local.php`, and connect to its database.
-   Root is not required.
-2. Identify the absolute paths to PHP CLI and the PostfixAdmin directory.
-   PHP CLI must satisfy the DNS requirements above, just as web PHP does.
-3. As that account, open `crontab -e` and add the following line, replacing
-   `/usr/bin/php` if necessary and `/path/to/postfixadmin` with the real path:
-
-```cron
-0 * * * * /usr/bin/php /path/to/postfixadmin/artisan pfa:domain-dns-check
-```
-
-The five schedule fields mean: minute `0`, every hour, every day of the month,
-every month, every day of the week. The command runs once an hour at minute 0,
-using cron's configured timezone. This example is for a user's crontab, so
-there is no additional username field.
-
-Copy only the command line into crontab. If reading this Markdown file as
-plain text, the triple-backtick lines around the example are formatting
-markers, not part of the command.
-
-### Optional protection against overlapping scheduled runs
-
-No lock directory or `flock` installation is required for the basic setup
-above. Consider this extra protection only if one check might still be running
-when cron starts the next one.
-
-`flock` is a Linux command-line utility, commonly provided by the util-linux
-package, that holds a lock while another command runs. Processes using the
-same lock-file path cannot hold that exclusive lock at the same time. For
-example, if the 10:00 check is still running at 11:00, a second scheduled
-invocation protected by the same lock can be skipped instead of starting
-another DNS check.
-
-The `-n` option means "do not wait": if the lock is already held, exit without
-running the PHP command. Otherwise, run it and release the lock when it
-finishes. The lock file may remain on disk afterward; its existence alone
-does not mean a check is still running.
-
-To use this optional wrapper, first check that `flock` is available with
-`command -v flock`. Choose a lock-file path in an existing directory writable
-by the cron account, and place `flock -n /path/to/dns-check.lock` before the
-PHP command in the cron entry. Replace both executable and file paths with
-the actual installation paths. If `flock` is unavailable, keep the basic cron
-entry; it is not a PostfixAdmin dependency.
-
-This protection only coordinates commands using the same lock. The web
-refresh button does not use it, so it does not prevent a user from starting
-a simultaneous manual refresh.
+Use the [shared scheduler](../INSTALL.md#scheduled-maintenance) for hourly
+refreshes in DNS modes 1 and 2. Set `domain_dns_check_interval_minutes` to
+15 to retain a quarter-hour schedule. Remove any standalone DNS cron entry
+and its lock wrapper. Laravel prevents overlapping scheduled checks.
+Manual refreshes run independently. The scheduled command logs the number of
+inactive domains as a notice. Manual CLI checks still return 2 for that result.
 
 ## Execution time
 

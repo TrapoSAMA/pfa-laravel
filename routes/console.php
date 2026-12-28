@@ -1,14 +1,27 @@
 <?php
 
+use App\Support\Pfa\AdminTokens;
 use App\Support\Pfa\DomainDnsStatus;
+use App\Support\Pfa\MaintenanceSchedule;
 use App\Support\Pfa\Vacation;
+use App\Support\PostfixAdmin;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Log;
 
-Artisan::command('pfa:domain-dns-check {--dry-run : Count domains without performing DNS lookups}', function (): int {
+app()->afterResolving(Schedule::class, (new MaintenanceSchedule)(...));
+
+Artisan::command('pfa:api-token-cleanup', function (): int {
+    app(PostfixAdmin::class)->boot();
+
+    return AdminTokens::pruneIfDue() ? 0 : 1;
+})->purpose('Remove expired administrator API tokens when due');
+
+Artisan::command('pfa:domain-dns-check {--scheduled : Report inactive domains without failing the scheduled run} {--dry-run : Count domains without performing DNS lookups}', function (): int {
     if (! defined('POSTFIXADMIN_CLI')) {
         define('POSTFIXADMIN_CLI', 1);
     }
-    $backend = app(\App\Support\PostfixAdmin::class);
+    $backend = app(PostfixAdmin::class);
     if (! $backend->hasSupportedSchema()) {
         $this->error('The Postfix Admin schema is unsupported.');
 
@@ -31,6 +44,12 @@ Artisan::command('pfa:domain-dns-check {--dry-run : Count domains without perfor
     $result = (new DomainDnsStatus)->refresh($domains);
     $this->line(sprintf('DNS status updated: %d active, %d inactive.', $result['active'], $result['inactive']));
 
+    if ($this->option('scheduled') && $result['inactive'] > 0) {
+        Log::notice('DNS check found inactive domains', ['count' => $result['inactive']]);
+
+        return 0;
+    }
+
     return $result['inactive'] > 0 ? 2 : 0;
 })->purpose('Refresh the Postfix Admin DNS status');
 
@@ -38,7 +57,7 @@ Artisan::command('pfa:vacation-expire {--dry-run : Count expired entries without
     if (! defined('POSTFIXADMIN_CLI')) {
         define('POSTFIXADMIN_CLI', 1);
     }
-    $backend = app(\App\Support\PostfixAdmin::class);
+    $backend = app(PostfixAdmin::class);
     if (! $backend->hasSupportedSchema()) {
         $this->error('The Postfix Admin schema is unsupported.');
 
@@ -60,13 +79,15 @@ Artisan::command('pfa:vacation-expire {--dry-run : Count expired entries without
             if (! $vacation->expire($mailbox)) {
                 $failed++;
             }
-        } catch (\Exception $error) {
+        } catch (Exception $error) {
             report($error);
             $failed++;
         }
     }
     if ($failed > 0) {
         $this->error(sprintf('Vacation removal failed for %d entries.', $failed));
+
+        return 1;
     }
 
     return 0;

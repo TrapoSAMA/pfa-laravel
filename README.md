@@ -55,6 +55,12 @@ The application uses Tabler 1.8.4 and Tabler Icons 3.34.1 from
 `public/build/` for release ZIPs. See the
 [installation guide](INSTALL.md#install-from-source) for source checkouts.
 
+## Scheduled maintenance
+
+Use [one cron entry](INSTALL.md#scheduled-maintenance) for Vacation expiration,
+Fetchmail polling, domain DNS checks and API token cleanup. Remove separate
+jobs during migration. Check enabled tasks with `php artisan schedule:list`.
+
 ## Postfix Admin scripts
 
 Run the scripts with the demo's PHP runtime from the Laravel checkout.

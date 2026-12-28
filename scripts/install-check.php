@@ -71,3 +71,8 @@ try {
 }
 
 printf("PFA Laravel %s passed the installation checks on PHP %s.\n", config('postfixadmin.version'), PHP_VERSION);
+
+echo "Use one user crontab entry for enabled services. Retire individual jobs first (see INSTALL.md).\n";
+printf("* * * * * cd %s && %s artisan schedule:run >> /dev/null\n",
+    str_replace('%', '\\%', escapeshellarg(dirname(__DIR__))),
+    str_replace('%', '\\%', escapeshellarg(PHP_BINARY)));

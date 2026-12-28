@@ -135,7 +135,16 @@ and back up both local configuration files with the database. Review
 [integrations and maintenance](#integrations-and-maintenance) before enabling
 scheduled jobs.
 
+### 6. Enable scheduled maintenance
+
+Follow [scheduled maintenance](#scheduled-maintenance) after checking service
+permissions. The installer prints the entry after verification and leaves the
+system crontab unchanged.
+
 ### Updating an existing installation
+
+When upgrading from independent cron jobs, follow the [scheduler migration](#scheduled-maintenance)
+before starting the new schedule.
 
 When updating by extracting the ZIP over an existing installation, clear
 Laravel's compiled Blade views after replacing the files. Run this from the
@@ -417,6 +426,51 @@ schema revisions.
 - [Translations](DOCUMENTS/Translations.md)
 - [RSPAMD and DKIM hooks](DOCUMENTS/RSPAMD-DKIM-HOOKS.md)
 
+### Scheduled maintenance
+
+Run Laravel Scheduler once per minute on one host per installation. It starts
+only due jobs, even when nobody visits the portal or calls the API.
+
+| Service | Enabled by | Interval setting | Default |
+| --- | --- | --- | --- |
+| [Vacation expiration](DOCUMENTS/VACATION.md) | `vacation` | `vacation_expire_interval_minutes` | 15 min |
+| [Fetchmail polling](DOCUMENTS/FETCHMAIL.md#schedule-the-runner) | `fetchmail` and an existing INI | `fetchmail_interval_minutes` | 15 min |
+| [Domain DNS refresh](DOCUMENTS/DOMAIN-DNS-STATUS.md) | `domain_dns_status_check` set to 1 or 2 | `domain_dns_check_interval_minutes` | 60 min |
+| [API token cleanup](DOCUMENTS/API.md#automatic-token-cleanup) | `api_enabled` | `api_cleanup_interval_minutes` | 60 min |
+
+Override positive whole minutes in `pfa-config/config.local.php`, for example
+`$CONF['domain_dns_check_interval_minutes'] = 15;`. Invalid intervals revert
+to defaults. For periods that do not divide an hour evenly, Laravel checks
+elapsed minutes against the Unix epoch every minute. In that case
+`schedule:list` shows the minute check. The default quarter-hour jobs run at
+00, 15, 30 and 45 minutes past each hour. Hourly jobs run at minute 00.
+
+1. Choose an unprivileged application account with access to PHP CLI, the
+   application, database, writable Laravel cache and logs, and any enabled
+   service files. Use persistent cache with atomic locks. Run the checks
+   below as that account in the project directory.
+2. If migrating, preserve the Fetchmail INI path with
+   `$CONF['fetchmail_scheduler_config'] = '/etc/postfixadmin/fetchmail.ini';`.
+   This is the default path. Check per-rule intervals and adjust the polling
+   frequency if needed. Run `php artisan schedule:list` and confirm the expected
+   services. A missing INI omits Fetchmail. Check the path and account permissions.
+3. Remove old user and system cron entries for Vacation expiration, Fetchmail
+   (including Perl), and domain DNS checks. Wait for active jobs to finish.
+   Keep the Postfix Vacation delivery pipe. Leave unrelated cron entries intact.
+4. Run `crontab -e` as the chosen user and add this single line, using the
+   actual project directory and PHP CLI path printed by the installer.
+
+```cron
+* * * * * cd /var/www/pfa-laravel && /usr/bin/php artisan schedule:run >> /dev/null
+```
+
+Each task runs in the background with its own overlap lock. Separate manual
+commands and old cron entries bypass these scheduler locks. Check cron delivery
+for startup errors, the Laravel log for task failures and the mail log for
+Fetchmail details. Verify the first runs in the portal. If cron stops, the
+scheduler does not replay missed minutes. Expired tokens remain invalid and
+portal/API requests can still trigger cleanup.
+
 ### Vacation and Fetchmail permissions
 
 Use the account that actually reads each file. Typical Apache installations
@@ -434,9 +488,9 @@ For example, run `runuser -u vacation -- test -r /etc/postfixadmin/vacation.ini`
 Review existing ACLs after upgrading. Remove grants used only by the old web selector
 once you confirm the same account does not run the pipe.
 
-For Fetchmail, check the cron account independently. If root runs the job
-and already has access, no extra web account ACL is necessary. With OAuth,
-the web process and runner also need access to the shared tokens and key.
+For Fetchmail, verify the scheduler account can access the INI and write to
+the runner directory. With OAuth, the web process and runner also need access
+to the shared tokens and key.
 
 ### Vacation setup and upgrades
 
@@ -446,13 +500,11 @@ Run `php scripts/vacation.php --check-dependencies` from the project directory.
 Keep the existing INI or create it with `php scripts/vacation.php --init-config`.
 Run `php scripts/vacation.php --check`. Each mailbox selects its own reply interval in PFA.
 If `--check` reports an obsolete `[reply_intervals]` section, run `--fix` after upgrading all clients. The repair removes that section and preserves the other INI settings.
-For a copied expiration launcher,
-set `POSTFIXADMIN_ROOT` in cron before upgrading. The routing check
-requires a MySQL transport map and the Postfix MySQL driver. See the
+The routing check requires a MySQL transport map and the Postfix MySQL driver. See the
 [Vacation upgrade instructions](DOCUMENTS/VACATION.md#14-upgrade-an-existing-installation)
 before using `--fix` or switching the pipe to the project launcher.
 
 Run `php scripts/vacation.php --expire --dry-run` to count expired autoresponses.
-Remove `--dry-run` to deactivate them. Replace cron references to `ADDITIONS/vacation-cron.php` with
-`php /path/to/pfa-laravel/scripts/vacation.php --expire`. Keep only one job.
+Remove `--dry-run` to deactivate them manually. Use the
+[shared scheduler](#scheduled-maintenance) for automatic expiration.
 Configure external hooks separately.

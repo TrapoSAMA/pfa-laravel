@@ -104,10 +104,10 @@ as token.notification and do not undo issuance.
 ### Automatic token cleanup
 
 Expired keys immediately stop working, disappear from the token list and
-no longer count toward the limit. The first portal or API request after
-the cleanup interval removes expired and idle keys across all administrators.
-Without traffic, deletion waits for the next request. No cron entry, worker
-or Laravel scheduler is required.
+no longer count toward the limit. The [shared scheduler](../INSTALL.md#scheduled-maintenance)
+runs `php artisan pfa:api-token-cleanup` hourly by default, even without traffic.
+Portal and API requests retain the same cleanup check for installations without
+a running scheduler. Both paths share the lock and skip cleanup if it ran recently.
 
 Set api_cleanup_interval_minutes in pfa-config/config.local.php to change
 the default of 60 minutes (minimum 1). A cache lock prevents simultaneous

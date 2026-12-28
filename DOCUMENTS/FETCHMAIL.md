@@ -124,9 +124,8 @@ options are outside the built-in check.
 ## CLI and web validation
 
 Use the installed scripts/fetchmail.php entry point with Composer dependencies.
-If cron uses a standalone copy, change the command to the installed script and
-keep the existing INI. Verify the configuration under the cron account before
-switching. The working directory does not matter. Never run both copies.
+When migrating, keep the existing INI and verify it as the scheduler account.
+Remove the old cron entry before enabling the [shared scheduler](../INSTALL.md#scheduled-maintenance).
 
 With inherited settings, bootstrap = light loads Laravel environment, cached
 configuration and console context. Set bootstrap = full in fetchmail.ini if
@@ -187,34 +186,17 @@ PostfixAdmin configuration when inherited, query and update the Fetchmail
 table, and write in `run_dir`. When invoked through PHP, the script only
 needs to be readable by that account.
 
-Choose one scheduling method. The cron schedule controls when the runner
-wakes up. The rule's **Poll interval** controls when that rule is due, so a
-rule is processed on the next scheduled run after its interval has elapsed.
+Use the [single application cron](../INSTALL.md#scheduled-maintenance).
+With Fetchmail enabled, the scheduler checks for due rules every 15 minutes
+when the INI exists. Set `fetchmail_scheduler_config` to the absolute INI
+path if different from `/etc/postfixadmin/fetchmail.ini`. Run
+`php scripts/fetchmail.php --config /etc/postfixadmin/fetchmail.ini --check-config`
+with your actual path before enabling polling.
 
-### User crontab
-
-Run `crontab -e` as the user that will run Fetchmail. This example checks
-for due rules every five minutes:
-
-~~~cron
-*/5 * * * * /usr/bin/php /var/www/pfa-laravel/scripts/fetchmail.php
-~~~
-
-### System cron file
-
-For a centrally managed schedule, create `/etc/cron.d/postfixadmin-fetchmail`
-owned by root with mode `0644`. The extra field after the schedule names
-the runner account. Replace `apache` with the selected user. This example checks every
-fifteen minutes:
-
-~~~cron
-*/15 * * * * apache /usr/bin/php /var/www/pfa-laravel/scripts/fetchmail.php
-~~~
-
-In both examples, use the actual paths to your PHP CLI and `fetchmail.php`.
-The runner uses a lock to prevent overlapping PHP runs.
-
-If the installation still schedules the old Perl script, remove that entry and let any current run finish before enabling PHP.
+The rule's **Poll interval** still controls when it is due. A rule runs on
+the first scheduled poll after its interval elapses. Set
+`$CONF['fetchmail_interval_minutes'] = 5;` in `pfa-config/config.local.php`
+to retain a five-minute polling schedule. The runner keeps its own lock.
 
 ## Check polling and delivery
 

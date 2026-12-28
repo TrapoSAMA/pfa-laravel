@@ -250,6 +250,16 @@ final class AdminApiTest extends TestCase
         self::assertSame(2, AdminAccessToken::count());
     }
 
+    public function test_scheduler_removes_expired_tokens_without_web_traffic(): void
+    {
+        $this->resourceFixture();
+        $this->travel(91)->days();
+        self::assertSame(1, AdminAccessToken::count());
+        $this->artisan('pfa:api-token-cleanup')->assertSuccessful();
+        self::assertSame(0, AdminAccessToken::count());
+        self::assertTrue(Cache::has('pfa-api:cleanup:60'));
+    }
+
     public function test_scheduled_cleanup_preserves_loaded_portal_labels(): void
     {
         $this->resourceFixture();

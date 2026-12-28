@@ -26,9 +26,10 @@ diagnostics and expiration. Run these commands from the project root.
 - `./scripts/vacation.php --check` checks the transport without making changes.
 - `./scripts/vacation.php --expire --dry-run` counts expired replies.
 - `./scripts/vacation.php --expire` disables expired replies through the Laravel
-  command `pfa:vacation-expire`. Schedule only one expiration job.
-  For a copied launcher, set `POSTFIXADMIN_ROOT` to the Laravel directory
-  in cron. Expiration no longer discovers the project from the INI.
+  command `pfa:vacation-expire`. Use the
+  [shared scheduler](../INSTALL.md#scheduled-maintenance) for automatic
+  expiration every 15 minutes by default. For manual expiration from a
+  copied launcher, set `POSTFIXADMIN_ROOT` to the Laravel directory.
 
 You can link or copy this same executable to `/opt/postfixadmin/vacation.php`.
 An external copy needs access to the matching Laravel installation. Use
@@ -630,9 +631,8 @@ the service fails, the tool attempts to restore the original command and leaves 
 
 1. Stage the full application before switching paths. If the current pipe
    points into the retired project directory, plan the change before removing
-   that installation. Replace the old `ADDITIONS/vacation-cron.php` invocation
-   with `php /path/to/pfa-laravel/scripts/vacation.php --expire` using the same
-   schedule and account. Preserve `--dry-run` for a count-only job.
+   that installation. Remove any separate expiration cron job when migrating
+   to the [shared scheduler](../INSTALL.md#scheduled-maintenance).
 2. From the project root, run `php scripts/vacation.php --show-config-path` and
    `php scripts/vacation.php --check`. Pass the same explicit INI and root
    options used by Postfix. Verify the service user can read the installation.
