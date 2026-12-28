@@ -102,7 +102,6 @@ final class Domain extends AccountRecord
         $smtpStatus = Config::bool('smtp_active_flag');
         $smtpCount = $smtpStatus ? ', sum(case when smtp_active then 1 else 0 end) as __smtp_enabled_count' : '';
 
-        // https://github.com/postfixadmin/postfixadmin/issues/299
         $domain_quota_default = Config::read('domain_quota_default');
         if ($domain_quota_default === null) {
             $domain_quota_default = -1;

@@ -1,11 +1,11 @@
 <?php
 
 /**
- * Common re-useable functions for PostfixAdmin.
+ * Shared PHP helpers.
  * @license GPLv2 or later - see LICENSE.TXT and GPL-LICENSE.TXT
  */
 
-$min_db_version = 1855;  # update (at least) before a release with the latest function number in upgrade.php
+$min_db_version = 1855;  # Minimum supported schema revision.
 
 
 /**
@@ -287,7 +287,6 @@ function check_localaliasonly($domain)
         // get the domain part of the e-mail
         list(/*NULL*/, $domain) = explode('@', $domain);
 
-        // get all domains managed on this system by postfixadmin
         $domains = list_domains();
 
         // Only allow local domains to be alias destinations
@@ -1297,10 +1296,9 @@ function pacrypt($pw, $pw_db = "", $username = '')
     }
 
     if ($mechanism == 'SHA512.B64') {
-        // postfixadmin incorrectly uses this as a SHA512-CRYPT.B64
+        // Map the legacy scheme label to the stored hash format.
         $mechanism = 'SHA512-CRYPT.B64';
 
-        // backwards compatability - see https://github.com/postfixadmin/postfixadmin/issues/58 and https://github.com/postfixadmin/postfixadmin/issues/647
         // if we are configured for SHA512.B64, support existing passwords in MD5-CRYPT format.
         if ($pw_db && strncmp($pw_db, '{MD5-CRYPT}', 11) == 0) {
             $mechanism = 'MD5-CRYPT';
@@ -1339,8 +1337,7 @@ function create_salt()
  */
 function remove_from_array($array, $item)
 {
-    # array_diff might be faster, but doesn't provide an easy way to know if the value was found or not
-    # return array_diff($array, array($item));
+    // Track whether the item was found as well as returning the updated array.
     $ret = array_search($item, $array);
     if ($ret === false) {
         $found = 0;
@@ -2614,7 +2611,7 @@ function getRemoteAddr()
 
 /**
  * @param array $server
- * @return string URL to Postfixadmin - will always end in a '/'
+ * @return string Application base URL with a trailing slash
  */
 function getSiteUrl(array $server = []): string
 {
@@ -2631,11 +2628,7 @@ function getSiteUrl(array $server = []): string
         $server = $_SERVER;
     }
 
-    // ideally need to support installation unnder a random prefix
-    // - https://example.com/my-postfixadmin-3.1.2/index.php
-    // - https://example.com/my-postfixadmin-3.1.2/users/password-recover.php
-    // in either case, we want https://example.com/my-postfixadmin-3.1.2/
-
+    // Preserve the installation path when deriving the base URL from the request.
     $uri = dirname($server['REQUEST_URI']);
     if (preg_match('!/users/.*.php!', $uri)) {
         $uri = dirname($uri);

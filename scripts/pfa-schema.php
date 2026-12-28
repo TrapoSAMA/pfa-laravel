@@ -1,9 +1,5 @@
 <?php
 
-/* vim: set expandtab softtabstop=4 tabstop=4 shiftwidth=4: */
-
-# Note: run with upgrade.php?debug=1 to see all SQL error messages
-
 // The Laravel CLI worker loads the shared configuration and helpers.
 
 if (empty($CONF)) {
@@ -30,7 +26,7 @@ function _pgsql_object_exists($name)
  */
 function _pgsql_field_exists($table, $field)
 {
-    # $table = table_by_key($table); # _pgsql_field_exists is always called with the expanded table name - don't expand it twice
+    // The caller already resolved the table name.
     $sql = '
     SELECT
         a.attname,
@@ -55,7 +51,7 @@ function _pgsql_field_exists($table, $field)
 
 function _mysql_field_exists($table, $field)
 {
-    # $table = table_by_key($table); # _mysql_field_exists is always called with the expanded table name - don't expand it twice
+    // The caller already resolved the table name.
     $sql = "SHOW COLUMNS FROM $table LIKE ?";
     $r = db_query_all($sql, [$field]);
     return !empty($r);
@@ -122,7 +118,7 @@ function _db_add_field($table, $field, $fieldtype, $after = '')
 function echo_out($text)
 {
     if (defined('PHPUNIT_TEST')) {
-        //error_log("" . $text);
+        // Suppress schema output while tests run.
     } else {
         echo $text . "\n";
     }
@@ -1085,7 +1081,6 @@ function upgrade_483_mysql()
 /**
  * Add a local_part field to the mailbox table, and populate it with the local part of the user's address.
  * This is to make it easier (hopefully) to change the filesystem location of a mailbox in the future
- * See https://sourceforge.net/forum/message.php?msg_id=5394663
  * @return  void
  */
 function upgrade_495_pgsql()
@@ -1099,7 +1094,6 @@ function upgrade_495_pgsql()
 }
 
 /**
- * See https://sourceforge.net/forum/message.php?msg_id=5394663
  * @return void
  */
 function upgrade_495_mysql()
@@ -1365,11 +1359,7 @@ function upgrade_1284_mysql_pgsql()
  */
 function upgrade_1345_mysql()
 {
-    # $table_vacation = table_by_key('vacation');
-    # adding and usage of reply_type field removed in r1610
-    # db_query_parsed("ALTER TABLE `$table_vacation` ADD `reply_type` VARCHAR( 20 ) NOT NULL AFTER `domain`  ");
-    # obsoleted by upgrade_1610()
-    # db_query_parsed("ALTER TABLE `$table_vacation` ADD `interval_time` INT NOT NULL DEFAULT '0' AFTER `reply_type` ");
+    // Revision 1610 superseded this migration.
 }
 
 /**
@@ -1396,7 +1386,7 @@ function upgrade_1610_mysql_pgsql()
  */
 function upgrade_1685_mysql()
 {
-    # Fix existing log entries broken by https://sourceforge.net/p/postfixadmin/bugs/317/
+    # Repair existing log entries.
     $table = table_by_key('log');
     db_query_parsed("UPDATE $table SET data = domain WHERE data = '' AND domain LIKE '%@%'");
     db_query_parsed("UPDATE $table SET domain=SUBSTRING_INDEX(domain, '@', -1) WHERE domain=data;");
@@ -1702,21 +1692,6 @@ function upgrade_1837()
     }
 }
 
-# TODO MySQL:
-# - various varchar fields do not have a default value
-#   https://sourceforge.net/projects/postfixadmin/forums/forum/676076/topic/3419725
-# - change default of all timestamp fields to {DATECURRENT} (CURRENT_TIMESTAMP} or {DATE}
-#   including vacation.activefrom/activeuntil (might have a different default as leftover from upgrade_727_mysql)
-#   including vacation.modified - should be {DATE}, not {DATECURRENT}
-#   https://sourceforge.net/tracker/?func=detail&aid=1699218&group_id=191583&atid=937964
-# @todo vacation.email has 2 indizes
-
-
-# Upgrading to v1835 & v1836 in sqlite have a couple of peculiarities:
-# - DATE and DATETIME are the same type internally (NUMERIC)
-# - SQLite does not support ALTER COLUMN. At all.
-# TODO: Rename/create anew/migrate/drop tables for v1836... If it matters?
-
 /**
  * @return void
  */
@@ -1735,7 +1710,6 @@ function upgrade_1837_sqlite()
 }
 
 /**
- * https://github.com/postfixadmin/postfixadmin/issues/89
  * upgrade_1838_mysql() renamed to upgrade_1839() to keep all databases in sync
  * @return void
  */
@@ -1773,7 +1747,7 @@ function upgrade_1840_mysql_pgsql()
 }
 
 /**
- * try and fix: https://github.com/postfixadmin/postfixadmin/issues/177 - sqlite missing columns
+ * Add missing account recovery columns on SQLite.
  * @return void
  */
 function upgrade_1841_sqlite()
@@ -1793,7 +1767,6 @@ function upgrade_1842()
 {
     $domain = table_by_key('domain');
 
-    // See: https://github.com/postfixadmin/postfixadmin/issues/489
     // Avoid : ERROR 1292 (22007): Incorrect datetime value: '0000-00-00 00:00:00' for column 'created' at row 1
     if (db_mysql()) {
         db_execute("UPDATE $domain SET created='2000-01-01 00:00:00', modified='2000-01-01 00:00:00' WHERE domain='ALL'", [], true);
@@ -1817,7 +1790,7 @@ function upgrade_1843()
  */
 function upgrade_1844()
 {
-    # See:https://github.com/postfixadmin/postfixadmin/issues/475 - add pkey to domain_admins.
+    # Add the primary key to domain_admins.
 
     if (db_sqlite()) {
         return;
@@ -1828,7 +1801,6 @@ function upgrade_1844()
 
 function upgrade_1845()
 {
-    # See: https://github.com/postfixadmin/postfixadmin/pull/484
     #
     if (!db_mysql()) {
         return;
@@ -1844,7 +1816,6 @@ function upgrade_1845()
 
 function upgrade_1846_mysql()
 {
-    # See https://github.com/postfixadmin/postfixadmin/issues/327
 
     $alias = table_by_key('alias');
     $admin = table_by_key('admin');
@@ -2179,7 +2150,6 @@ function upgrade_1849_sqlite()
 
 function upgrade_1850()
 {
-    // see also: https://github.com/postfixadmin/postfixadmin/issues/891
     _db_add_field('mailbox', 'smtp_active', '{BOOLEAN_TRUE}');
 }
 
@@ -2199,7 +2169,6 @@ function upgrade_1851_mysql()
 
 /**
  * Add missing indexes for better performance on larger installations.
- * See https://github.com/postfixadmin/postfixadmin/issues/972
  *
  * domain_admins: composite index for permission checks
  *   queried with WHERE username=? AND (domain=? OR domain='ALL') AND active=?
@@ -2274,7 +2243,6 @@ function upgrade_1854()
  * is already 1847. The widened quota2 column is used as the marker for that
  * upgrade path; a direct master upgrade leaves it at varchar(100).
  *
- * See https://github.com/postfixadmin/postfixadmin/issues/971
  */
 function upgrade_1855_mysql()
 {
@@ -2442,7 +2410,7 @@ function upgrade_1858_sqlite()
 
 /**
  * Decode descriptions saved as HTML entities before output escaping moved into
- * the templates (PostfixAdmin #1215).
+ * the templates.
  */
 function upgrade_1859(): void
 {

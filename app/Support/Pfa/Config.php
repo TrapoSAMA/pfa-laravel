@@ -6,10 +6,7 @@ namespace App\Support\Pfa;
 
 use InvalidArgumentException;
 
-# $Id$
-
-# This class is too static - if you inherit a class from it, it will share the static $instance and all its contents
-# Therefore the class is marked as final to prevent someone accidently does this ;-)
+// Keep the singleton from being shared across subclasses.
 final class Config
 {
     private static $instance = null;

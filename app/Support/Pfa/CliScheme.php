@@ -39,7 +39,6 @@ final class CliScheme extends CliTask
         $table = table_by_key($module);
 
         $this->display("    CREATE TABLE {IF_NOT_EXISTS} $table  (");
-        // TODO: $module is not really correct - $handler->db_table would be
 
         foreach (array_keys($struct) as $field) {
             if ($struct[$field]['not_in_db'] == 0 && $struct[$field]['dont_write_to_db'] == 0) {
