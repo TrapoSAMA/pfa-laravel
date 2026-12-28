@@ -11,6 +11,7 @@ This file records user-visible changes, configuration changes, and upgrade notes
 ### Documentation
 
 - Show where to place Strict MX in global and authenticated submission recipient restrictions.
+- Remove obsolete comments, disabled code examples, and historical references from migrated PHP helpers and schema scripts.
 
 ## 4.1.0-rc.8 (2026-12-28)
 
