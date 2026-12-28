@@ -1,0 +1,4 @@
+/etc/pfa-laravel/.env usr/share/pfa-laravel/.env
+/etc/pfa-laravel/config.local.php usr/share/pfa-laravel/pfa-config/config.local.php
+/var/lib/pfa-laravel/storage usr/share/pfa-laravel/storage
+/var/cache/pfa-laravel/bootstrap usr/share/pfa-laravel/bootstrap/cache

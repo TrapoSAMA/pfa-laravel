@@ -1,0 +1,14 @@
+Source: pfa-laravel
+Section: admin
+Priority: optional
+Maintainer: PFA Laravel maintainers <TrapoSAMA@users.noreply.github.com>
+Build-Depends: make, git, composer, php-cli
+Rules-Requires-Root: no
+Homepage: https://github.com/TrapoSAMA/pfa-laravel
+
+Package: pfa-laravel
+Architecture: all
+Depends: php-cli (>= 2:8.3) | php8.3-cli | php8.4-cli | php8.5-cli, php-common, php-mbstring, php-xml, php-curl, php-gd, php-mysql | php-pgsql | php-sqlite3
+Suggests: apache2 | nginx, php-fpm
+Description: Laravel web administration for Postfix virtual mail hosting
+ Manage virtual mailboxes, aliases and domains through a web interface.

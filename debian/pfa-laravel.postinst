@@ -1,0 +1,55 @@
+#!/bin/sh
+set -eu
+umask 022
+
+[ "$1" = configure ] || exit 0
+app=/usr/share/pfa-laravel
+
+# The application and its dependency generations are owned by root.
+cd "$app"
+sha256sum --check --strict vendor.sha256
+new_vendor=$(mktemp -d .vendor.XXXXXXXX)
+new_link="$new_vendor.link"
+cleanup() {
+    rm -f -- "$new_link"
+    if [ "$(readlink vendor || true)" != "$new_vendor" ]; then
+        rm -rf -- "$new_vendor"
+    fi
+}
+trap cleanup EXIT
+trap 'exit 1' HUP INT TERM
+
+tar --extract --gzip --file vendor.tar.gz --directory "$new_vendor" --no-same-owner
+php -r '
+    if (PHP_VERSION_ID < 80300 || PHP_VERSION_ID >= 80600) {
+        fwrite(STDERR, "PFA Laravel requires PHP 8.3, 8.4 or 8.5.\n");
+        exit(1);
+    }
+    require $argv[1]."/autoload.php";
+' "$new_vendor"
+chmod 0755 "$new_vendor"
+
+install -d -m 0750 -o root -g www-data /etc/pfa-laravel
+install -d -m 0755 /var/lib/pfa-laravel /var/cache/pfa-laravel
+install -d -m 0750 -o www-data -g www-data \
+    /var/lib/pfa-laravel/storage \
+    /var/lib/pfa-laravel/storage/app \
+    /var/lib/pfa-laravel/storage/framework \
+    /var/lib/pfa-laravel/storage/framework/cache/data \
+    /var/lib/pfa-laravel/storage/framework/sessions \
+    /var/lib/pfa-laravel/storage/framework/views \
+    /var/lib/pfa-laravel/storage/logs \
+    /var/cache/pfa-laravel/bootstrap
+find /var/cache/pfa-laravel/bootstrap /var/lib/pfa-laravel/storage/framework/views \
+    -maxdepth 1 -type f -name '*.php' -delete
+
+previous_vendor=$(readlink vendor || true)
+ln -s -- "$new_vendor" "$new_link"
+mv -Tf -- "$new_link" vendor
+
+# Keep the previous generation for requests already using its autoloader.
+for generation in .vendor.????????; do
+    if [ -d "$generation" ] && [ "$generation" != "$new_vendor" ] && [ "$generation" != "$previous_vendor" ]; then
+        rm -rf -- "$generation"
+    fi
+done

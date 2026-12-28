@@ -1,0 +1,12 @@
+#!/usr/bin/make -f
+
+.PHONY: build build-arch build-indep binary binary-arch binary-indep clean
+
+build: build-indep
+
+build-arch build-indep binary-arch clean:
+
+binary: binary-indep
+
+binary-indep: build-indep
+	sh debian/build.sh

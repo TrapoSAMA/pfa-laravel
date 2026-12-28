@@ -1,0 +1,6 @@
+pfa-laravel (4.1.0~rc8+local1) UNRELEASED; urgency=medium
+
+  * Add binary packaging with offline Composer dependency setup.
+  * Provide Apache and Nginx configuration examples.
+
+ -- PFA Laravel maintainers <TrapoSAMA@users.noreply.github.com>  Mon, 28 Dec 2026 00:00:00 +0000

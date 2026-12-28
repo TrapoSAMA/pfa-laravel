@@ -4,6 +4,10 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ## Unreleased
 
+### Installation and upgrades
+
+- Add a Debian-package build recipe with offline installation and replacement of the locked production PHP dependencies.
+
 ## 4.1.0-rc.8 (2026-12-28)
 
 ### Installation and upgrades

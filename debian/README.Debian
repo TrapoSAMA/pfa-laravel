@@ -1,0 +1,35 @@
+PFA Laravel for systems using APT and dpkg
+=========================================
+
+Build with debian/rules binary (requires make) or sh debian/build.sh.
+Both use the version in debian/changelog and write the package under
+debian/. For a different version or output location, pass both to
+sh debian/build.sh VERSION /absolute/path/to/pfa-laravel.deb.
+Use a clean source tree with public/build/ precompiled for that revision.
+The builder needs PHP, Composer and access to the locked dependencies.
+
+Install with apt install ./pfa-laravel.deb. During package configuration,
+dpkg stages and verifies the production dependencies and activates vendor/.
+Package configuration works offline once the APT dependencies are available.
+
+Create /etc/pfa-laravel/.env from env.example in this directory. Use
+root:www-data and mode 0640. Set APP_URL to the actual URL ending in
+/pfa-laravel and set SESSION_PATH=/pfa-laravel for the sample configuration.
+Run php artisan key:generate --show from /usr/share/pfa-laravel and enter
+the generated value as APP_KEY in .env. Keep the existing key on upgrades.
+
+Create /etc/pfa-laravel/config.local.php with the same ownership and mode.
+Follow INSTALL.md in this directory for database and Setup settings.
+Use the database-specific PHP extension for the selected backend. Choose
+a Vacation configuration path explicitly if enabling that integration.
+
+Install a PHP-FPM service for the PHP version in use. Include the Apache
+or Nginx example inside the virtual host serving the site and adjust the
+PHP-FPM socket. For Apache enable mod_rewrite and mod_proxy_fcgi. The
+examples assume that PHP-FPM workers run as www-data.
+
+Use Setup for planned schema changes or run php scripts/pfa-upgrade.php
+from /usr/share/pfa-laravel as the application account. Check the schema
+against both applications before updating a shared database. Package
+installation and upgrades preserve configuration and database state.
+Remove and purge preserve administrator-created configuration and data.

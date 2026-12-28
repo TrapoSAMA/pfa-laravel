@@ -1,0 +1,19 @@
+# Include inside the server block. Adjust the PHP-FPM socket as needed.
+location = /pfa-laravel {
+    return 301 /pfa-laravel/;
+}
+location = /pfa-laravel/index.php {
+    include fastcgi_params;
+    fastcgi_param SCRIPT_FILENAME /usr/share/pfa-laravel/public/index.php;
+    fastcgi_pass unix:/run/php/php8.4-fpm.sock;
+}
+location ~ ^/pfa-laravel/.*\.php$ {
+    rewrite ^ /pfa-laravel/index.php last;
+}
+location ~ ^/pfa-laravel/(?:[^/]+/)*\. {
+    deny all;
+}
+location /pfa-laravel/ {
+    alias /usr/share/pfa-laravel/public/;
+    try_files $uri /pfa-laravel/index.php?$query_string;
+}

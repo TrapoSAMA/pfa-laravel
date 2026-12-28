@@ -1,0 +1,11 @@
+PFA Laravel
+Source: https://github.com/TrapoSAMA/pfa-laravel
+
+PFA Laravel is distributed under the GNU General Public License, version 2
+or, at your option, any later version. See LICENSE.TXT in this directory
+for the project notices and GPL-LICENSE.TXT for the full license text.
+
+This distribution incorporates PostfixAdmin and the Laravel application
+skeleton. See LICENSE.TXT for their attribution and license notices.
+The bundled PHP dependencies retain their license notices inside the
+dependency archive and in the vendor directory created at installation.
