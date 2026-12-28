@@ -186,7 +186,12 @@ PostfixAdmin configuration when inherited, query and update the Fetchmail
 table, and write in `run_dir`. When invoked through PHP, the script only
 needs to be readable by that account.
 
-Use the [single application cron](../INSTALL.md#scheduled-maintenance).
+Choose one polling method. The [single application cron](../INSTALL.md#scheduled-maintenance)
+is recommended. For compatibility, existing installations can keep their
+individual `php scripts/fetchmail.php` cron job with its current INI and
+interval while the scheduler is off. Remove that job before enabling the
+scheduler to avoid duplicate polling.
+
 With Fetchmail enabled, the scheduler checks for due rules every 15 minutes
 when the INI exists. Set `fetchmail_scheduler_config` to the absolute INI
 path if different from `/etc/postfixadmin/fetchmail.ini`. Run

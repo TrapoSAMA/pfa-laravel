@@ -26,10 +26,15 @@ diagnostics and expiration. Run these commands from the project root.
 - `./scripts/vacation.php --check` checks the transport without making changes.
 - `./scripts/vacation.php --expire --dry-run` counts expired replies.
 - `./scripts/vacation.php --expire` disables expired replies through the Laravel
-  command `pfa:vacation-expire`. Use the
-  [shared scheduler](../INSTALL.md#scheduled-maintenance) for automatic
-  expiration every 15 minutes by default. For manual expiration from a
-  copied launcher, set `POSTFIXADMIN_ROOT` to the Laravel directory.
+  command `pfa:vacation-expire`. For a copied launcher, set
+  `POSTFIXADMIN_ROOT` to the Laravel directory.
+
+Choose one method for automatic expiration. The recommended
+[shared scheduler](../INSTALL.md#scheduled-maintenance) runs every 15 minutes
+by default for Vacation. Existing installations can keep their individual
+`php scripts/vacation.php --expire` cron job for compatibility while the
+scheduler is off. Remove that job before enabling the scheduler to avoid
+duplicate runs. Keep the Postfix delivery pipe in either case.
 
 You can link or copy this same executable to `/opt/postfixadmin/vacation.php`.
 An external copy needs access to the matching Laravel installation. Use

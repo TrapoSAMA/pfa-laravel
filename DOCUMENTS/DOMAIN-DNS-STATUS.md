@@ -43,10 +43,15 @@ selected group. Keep configuration value `0` if checking should be disabled.
 
 ## Automatic refresh
 
-Use the [shared scheduler](../INSTALL.md#scheduled-maintenance) for hourly
-refreshes in DNS modes 1 and 2. Set `domain_dns_check_interval_minutes` to
-15 to retain a quarter-hour schedule. Remove any standalone DNS cron entry
-and its lock wrapper. Laravel prevents overlapping scheduled checks.
+Choose one method for periodic DNS refreshes. The recommended
+[shared scheduler](../INSTALL.md#scheduled-maintenance) checks hourly in DNS
+modes 1 and 2. Set `domain_dns_check_interval_minutes` to 15 to retain a
+quarter-hour schedule.
+
+For compatibility, existing installations can keep the individual
+`php artisan pfa:domain-dns-check` or `php scripts/domain-dns-check.php`
+cron job while the scheduler is off. Remove the individual job and its lock
+wrapper before enabling the scheduler. Laravel prevents overlapping scheduled checks.
 Manual refreshes run independently. The scheduled command logs the number of
 inactive domains as a notice. Manual CLI checks still return 2 for that result.
 

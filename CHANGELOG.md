@@ -13,7 +13,8 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ### Scheduled maintenance
 
-- Replace separate Vacation, Fetchmail and domain DNS cron entries with [one Laravel scheduler entry](INSTALL.md#scheduled-maintenance). Remove old entries before activating it. Installation checks print the command.
+- Choose [one Laravel scheduler entry](INSTALL.md#scheduled-maintenance) (recommended) or retain individual Vacation, Fetchmail and DNS cron jobs for compatibility. Remove individual jobs before enabling the scheduler to prevent duplicate runs. Installation checks print the command.
+- Clarify the scheduling options in each service guide. API cleanup on web requests can safely coexist with scheduled cleanup.
 - Check Vacation and Fetchmail every 15 minutes and DNS and API tokens hourly by default. Configure intervals independently. Keep Fetchmail rule intervals and API cleanup on web activity as a fallback.
 - Prevent overlapping scheduled runs per task and log failures. Report partial Vacation failures with a nonzero exit status. Preserve the manual DNS exit code for inactive domains. No schema change required.
 

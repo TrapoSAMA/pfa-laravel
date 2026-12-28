@@ -428,6 +428,19 @@ schema revisions.
 
 ### Scheduled maintenance
 
+Choose one scheduling method for the installation.
+
+- Recommended option — use the single Laravel Scheduler entry below. It
+  automatically covers all enabled tasks. Remove the individual Vacation,
+  Fetchmail and DNS jobs before enabling it to prevent duplicate runs.
+- Compatibility option — keep the existing individual cron jobs and leave
+  `schedule:run` out of the crontab. The individual crontabs set their own
+  frequency. Skip the scheduler setup below if you keep this arrangement.
+
+API token cleanup is the exception. It needs no individual cron entry.
+The built-in request check can safely coexist with the scheduler because
+both share a lock and a cleanup interval.
+
 Run Laravel Scheduler once per minute on one host per installation. It starts
 only due jobs, even when nobody visits the portal or calls the API.
 

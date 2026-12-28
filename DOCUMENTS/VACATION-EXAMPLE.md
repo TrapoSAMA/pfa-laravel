@@ -201,9 +201,11 @@ Count expired records first. This command uses the application's database.
 php scripts/vacation.php --expire --dry-run
 ```
 
-Use the [single application cron](../INSTALL.md#scheduled-maintenance).
-With Vacation enabled, Laravel runs `pfa:vacation-expire` every 15 minutes
-by default. Remove any previous expiration job. Keep the delivery pipe.
+Choose one method. For the recommended [single application cron](../INSTALL.md#scheduled-maintenance),
+remove the individual expiration job first. With Vacation enabled, Laravel
+runs `pfa:vacation-expire` every 15 minutes by default. For compatibility,
+you can keep the existing `php scripts/vacation.php --expire` job instead
+and leave the scheduler off. Keep the delivery pipe in either case.
 
 After the test period ends, confirm the mailbox no longer has the internal
 Vacation target in `alias.goto`. Its normal delivery and forwarding addresses

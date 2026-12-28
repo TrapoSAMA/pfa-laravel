@@ -59,7 +59,10 @@ The application uses Tabler 1.8.4 and Tabler Icons 3.34.1 from
 
 Use [one cron entry](INSTALL.md#scheduled-maintenance) for Vacation expiration,
 Fetchmail polling, domain DNS checks and API token cleanup. Remove separate
-jobs during migration. Check enabled tasks with `php artisan schedule:list`.
+jobs before enabling the scheduler. Existing installations can keep individual
+jobs for compatibility if they leave the scheduler off. API cleanup on web
+requests can coexist with scheduled cleanup. Check enabled tasks with
+`php artisan schedule:list`.
 
 ## Postfix Admin scripts
 
