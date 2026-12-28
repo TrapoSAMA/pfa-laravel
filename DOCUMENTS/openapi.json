@@ -16,6 +16,77 @@
     }
   ],
   "paths": {
+    "/": {
+      "get": {
+        "tags": [
+          "Availability"
+        ],
+        "operationId": "getAvailability",
+        "summary": "Check API availability without credentials",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "API available",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "name",
+                    "version",
+                    "status",
+                    "authentication",
+                    "documentation"
+                  ],
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "enum": [
+                        "PostfixAdmin API"
+                      ]
+                    },
+                    "version": {
+                      "type": "string",
+                      "enum": [
+                        "v1"
+                      ]
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "ok"
+                      ]
+                    },
+                    "authentication": {
+                      "type": "string",
+                      "enum": [
+                        "Bearer"
+                      ]
+                    },
+                    "documentation": {
+                      "type": "string",
+                      "format": "uri"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "429": {
+            "$ref": "#/components/responses/429"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        }
+      }
+    },
     "/me": {
       "get": {
         "tags": [

@@ -8,7 +8,15 @@ set the following option in pfa-config/config.local.php.
 
     $CONF['api_enabled'] = true;
 
-Use HTTPS and pass an Authorization header with the Bearer scheme. Web login
+The API tokens page shows the installation's full base URL and a copy button.
+GET /api/v1 is public over HTTPS when enabled. It returns the API name, version,
+status, authentication scheme and Swagger UI URL. The documentation still
+requires an administrator session. A 200 response checks availability only.
+Use GET /api/v1/me to verify a token. For example:
+
+    curl -i https://mail.example.org/postfixadmin/api/v1
+
+For all other operations, use HTTPS and pass an Authorization header with the Bearer scheme. Web login
 cookies and mailbox credentials do not grant API access. Only active PFA
 administrators can authenticate. Sanctum stores a SHA-256 digest and enforces a
 90-day maximum lifetime or an earlier token expiry.
@@ -216,7 +224,7 @@ Check cURL credential masking with Node.js.
 The tests compare documented paths, HTTP methods and permissions with the
 Laravel routes, check local references and exercise the administrator-only
 documentation endpoints. When adding operations, update openapi.json and
-verify it with an OpenAPI 3.0 validator. The 40 Laravel routes represent 47
+verify it with an OpenAPI 3.0 validator. The 41 Laravel routes represent 48
 operations because PUT and PATCH share seven update routes. HEAD is implicit.
 
 ## Phase 7

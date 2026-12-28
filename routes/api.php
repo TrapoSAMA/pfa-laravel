@@ -11,6 +11,14 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->middleware(AuthenticateAdminApi::class)->group(function (): void {
+    Route::get('/', static fn () => response()->json([
+        'name' => 'PostfixAdmin API',
+        'version' => 'v1',
+        'status' => 'ok',
+        'authentication' => 'Bearer',
+        'documentation' => route('postfixadmin.admin.api_docs'),
+    ], 200, ['Cache-Control' => 'no-store, private']))->name('api.v1.index');
+
     Route::get('me', static function (Request $request) {
         /** @var ApiAdmin $admin */
         $admin = $request->user();

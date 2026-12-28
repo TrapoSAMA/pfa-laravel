@@ -19,6 +19,16 @@
             <i class="ti ti-book me-1" aria-hidden="true"></i> Swagger UI
         </a>
     </div>
+    <div class="mb-3">
+        <label for="api-base-url" class="form-label">API URL</label>
+        <div class="input-group">
+            <input id="api-base-url" class="form-control font-monospace" readonly value="{{ route('api.v1.index') }}">
+            <button type="button" id="copy-api-url" class="btn btn-outline-primary" hidden>
+                <i class="ti ti-copy me-1" aria-hidden="true"></i>{{ $labels['copy'] }}
+            </button>
+        </div>
+    </div>
+    <script src="{{ asset('js/api-tokens.js') }}" defer></script>
     @if ($secret !== null)
         <section class="card border-success mb-3" aria-live="polite">
             <div class="card-body">
@@ -31,7 +41,6 @@
                 </div>
             </div>
         </section>
-        <script src="{{ asset('js/api-tokens.js') }}" defer></script>
     @endif
     @if ($error)
         <div class="alert alert-danger" role="alert">{{ $error }}</div>

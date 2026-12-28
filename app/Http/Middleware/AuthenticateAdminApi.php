@@ -33,6 +33,13 @@ final class AuthenticateAdminApi
             $this->throttle('global', 'api_global_rate_limit');
             abort_unless($request->isSecure(), 403, 'HTTPS required.');
             abort_if(check_db_version(false) < 1862, 503);
+            // Only the named availability route is public. Keep the shared limits and audit.
+            if ($request->routeIs('api.v1.index')) {
+                $response = $next($request);
+                $status = $response->getStatusCode();
+
+                return $response;
+            }
             $admin = $request->user('sanctum');
             $token = $admin instanceof ApiAdmin ? $admin->currentAccessToken() : null;
             if (! $token instanceof AdminAccessToken) {

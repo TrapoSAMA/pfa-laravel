@@ -46,6 +46,34 @@ final class AdminApiTest extends TestCase
         self::assertTrue($ok, (string) $output);
     }
 
+    public function test_public_index_checks_availability_without_granting_access(): void
+    {
+        global $CONF;
+        $base = 'https://localhost:8443/api/v1';
+        $this->get($base)->assertNotFound();
+        $CONF['api_enabled'] = true;
+        $this->get('http://localhost/api/v1')->assertForbidden();
+        $this->get($base)->assertOk()->assertHeader('Cache-Control', 'no-store, private')->assertExactJson([
+            'name' => 'PostfixAdmin API', 'version' => 'v1', 'status' => 'ok',
+            'authentication' => 'Bearer', 'documentation' => 'https://localhost:8443/api-docs',
+        ]);
+        $this->get($base.'/')->assertOk();
+        $this->get($base.'/me')->assertUnauthorized();
+        $this->get($base.'/domains')->assertUnauthorized();
+        self::assertStringContainsString('api.v1.index', (string) file_get_contents($this->audit));
+        db_connect()->exec("UPDATE test_config SET value = '1860' WHERE name = 'version'");
+        $this->get($base)->assertStatus(503);
+    }
+
+    public function test_public_index_obeys_ip_budget(): void
+    {
+        global $CONF;
+        $CONF['api_enabled'] = true;
+        $CONF['api_ip_rate_limit'] = 1;
+        $this->get('https://localhost/api/v1')->assertOk();
+        $this->get('https://localhost/api/v1')->assertStatus(429)->assertHeader('Retry-After');
+    }
+
     public function test_only_active_admin_bearer_tokens_can_read_identity(): void
     {
         global $CONF;
@@ -431,7 +459,8 @@ final class AdminApiTest extends TestCase
         $this->get("$base/openapi.json")->assertRedirectToRoute('postfixadmin.admin.login');
         $this->withPortalSession(['pfa.admin.username' => 'actor']);
         $this->get('http://localhost/api-docs')->assertForbidden();
-        $this->get("$base/api-tokens.php")->assertOk()->assertSee('/api-docs');
+        $this->get("$base/api-tokens.php")->assertOk()->assertSee('/api-docs')
+            ->assertSee("$base/api/v1")->assertSee('copy-api-url')->assertSee('js/api-tokens.js');
         $this->get("$base/api-docs")->assertOk()->assertSee('Swagger UI')->assertSee('/openapi.json')
             ->assertHeader('Cache-Control', 'no-store, private');
         foreach (['swagger-ui.css', 'swagger-ui-bundle.js'] as $file) {
@@ -452,6 +481,11 @@ final class AdminApiTest extends TestCase
         self::assertSame('bearer', $doc['components']['securitySchemes']['Bearer']['scheme']);
         $expected = [];
         foreach (app('router')->getRoutes() as $route) {
+            if ($route->uri() === 'api/v1') {
+                $expected[] = 'GET /';
+
+                continue;
+            }
             if (! str_starts_with($route->uri(), 'api/v1/')) {
                 continue;
             }
@@ -465,7 +499,12 @@ final class AdminApiTest extends TestCase
             foreach ($operations as $method => $operation) {
                 $actual[] = strtoupper($method).' '.$path;
                 $ids[] = $operation['operationId'];
-                if (! str_starts_with($path, '/me')) {
+                if ($path === '/') {
+                    self::assertSame([], $operation['security']);
+                } else {
+                    self::assertArrayNotHasKey('security', $operation);
+                }
+                if ($path !== '/' && ! str_starts_with($path, '/me')) {
                     $ability = explode('/', $path)[1].':'.match ($method) {
                         'get' => 'read','post' => 'create','patch','put' => 'update','delete' => 'delete',
                     };

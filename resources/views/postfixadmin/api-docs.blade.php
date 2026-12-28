@@ -15,6 +15,6 @@
         <a href="{{ route('postfixadmin.admin.api_tokens') }}">← PFA Laravel</a>
         <a href="{{ route('postfixadmin.admin.api_spec') }}" download="openapi.json">OpenAPI JSON ↓</a>
     </nav>
-    <main id="swagger-ui" data-spec="{{ route('postfixadmin.admin.api_spec') }}" data-api="{{ url('/api/v1') }}"></main>
+    <main id="swagger-ui" data-spec="{{ route('postfixadmin.admin.api_spec') }}" data-api="{{ route('api.v1.index') }}"></main>
 </body>
 </html>

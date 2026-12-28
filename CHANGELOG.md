@@ -4,6 +4,14 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ## Unreleased
 
+### Added
+
+- Show a copyable API base URL on the administrator token page. Add a public HTTPS availability check at `GET /api/v1` when enabled, with rate limits and audit logging. All other operations still require a bearer token.
+
+### Documentation
+
+- Document the API base URL, identity check and Swagger UI paths beside `api_enabled` in `pfa-config/config.inc.php`.
+
 ## 4.1.0-rc.7 (2026-12-27)
 
 ### Installation and upgrades

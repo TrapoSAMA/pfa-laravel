@@ -812,6 +812,11 @@ $CONF['theme_css'] = 'css/bootstrap.css';
 $CONF['theme_custom_css'] = '';
 
 // Administrative REST API (HTTPS, Bearer tokens only).
+// Append /api/v1 to the public HTTPS URL of this installation, including any
+// port or subdirectory. No separate API URL setting is needed.
+// Availability (no token): GET https://mail.example.org/pfa/api/v1
+// Test: GET https://mail.example.org/pfa/api/v1/me with Authorization: Bearer <token>.
+// Admin documentation: append /api-docs (Swagger UI) or /openapi.json.
 $CONF['api_enabled'] = false;
 // Requests per minute. The IP budget includes unauthenticated attempts.
 $CONF['api_rate_limit'] = 60;
