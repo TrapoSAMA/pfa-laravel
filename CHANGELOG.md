@@ -4,6 +4,10 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ## Unreleased
 
+### Strict MX policy
+
+- Add optional scripts/strict-mx-policy.php, DOCUMENTS/STRICT-MX-POLICY.md and offline tests in tests/strict-mx-policy.php. Setup can append a missing master.cf service. Enable the restriction in main.cf manually. No database changes.
+
 ### Integration security
 
 - Limit SMTP replies in the portal and Vacation to 64 lines of 512 bytes each. Reject incomplete or inconsistent replies and omit server reply text from errors.
