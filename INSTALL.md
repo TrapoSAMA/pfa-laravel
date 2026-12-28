@@ -382,7 +382,7 @@ Install PFA Laravel in a separate directory and point it at a backup or clone
 first. Copy the applicable database, table-prefix and hook settings to
 `pfa-config/config.local.php`.
 
-PFA Laravel 4.1.0-rc.7 targets schema revision **1862**. Apply pending revisions if the installed schema is below 1862, even if the API is disabled.
+PFA Laravel 4.1.0-rc.8 targets schema revision **1862**. Apply pending revisions if the installed schema is below 1862, even if the API is disabled.
 Open `/setup.php` to read the installed revision. To start an upgrade, confirm the prompt in install.sh, submit **Update schema**
 with the setup password or run the CLI worker.
 

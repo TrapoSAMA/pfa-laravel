@@ -4,6 +4,13 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ## Unreleased
 
+## 4.1.0-rc.8 (2026-12-28)
+
+### Installation and upgrades
+
+- Sign in again after upgrading. Schema revision 1862 remains current. For older databases, run `bash ./install.sh` and confirm the pending upgrade. A backup is recommended.
+- Use standard file permissions for documentation and scripts invoked through PHP.
+
 ### Strict MX policy
 
 - Add optional scripts/strict-mx-policy.php, DOCUMENTS/STRICT-MX-POLICY.md and offline tests in tests/strict-mx-policy.php. Setup can append a missing master.cf service. Enable the restriction in main.cf manually. No database changes.
@@ -16,18 +23,15 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ### Portal security
 
-- Initialize TOTP explicitly in the token issuance test so it also runs with the default installation settings.
-
-- Require fresh web sign-in after upgrading. Limit administrator and mailbox sessions to 12 hours and pending TOTP sign-ins to five minutes by default. See [session settings](INSTALL.md#portal-sessions-and-totp) for overrides.
+- Limit administrator and mailbox sessions to 12 hours and pending TOTP sign-ins to five minutes by default. See [session settings](INSTALL.md#portal-sessions-and-totp) for overrides.
 - Invalidate earlier sessions after TOTP changes. Verify the existing authenticator before disabling or replacing it, check the new code during replacement, and limit repeated settings attempts. Label the two codes separately in all 36 catalogs.
 - Require sign-in after promotion to global administrator. Rotate the session ID on demotion and retain only current access. Add regression tests for session deadlines, privilege changes and TOTP management. No schema update required.
 
-### Added
+### Administrative API
 
 - Add account-wide token revocation, last authenticated IP display and localized controls in all 36 catalogs. Successful administrator password recovery revokes tokens. Routine password changes can opt in.
 - Limit active tokens to 10 per administrator, DELETE requests to 10 per administrator per minute and request bodies to 1 MiB by default. Update the OpenAPI contract and add regression tests for these controls.
 - Add optional idle expiry, mandatory TOTP enrollment for issuance, SMTP issuance notices and a separate Swagger UI switch. [Automatic cleanup](DOCUMENTS/API.md#automatic-token-cleanup) runs on the first portal or API request after 60 minutes by default. Expired keys disappear immediately without cron. No schema upgrade is required from revision 1862.
-
 - Show a copyable API base URL on the administrator token page. Add a public HTTPS availability check at `GET /api/v1` when enabled, with rate limits and audit logging. All other operations still require a bearer token.
 
 ### Documentation
