@@ -4,17 +4,18 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
-use App\Support\PostfixAdmin;
-use Config;
-use Exception;
-use Illuminate\Contracts\Encryption\DecryptException;
-use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Crypt;
-use Illuminate\View\View;
+use App\Support\Pfa\Config;
 use App\Support\Pfa\Languages;
 use App\Support\Pfa\Login;
 use App\Support\Pfa\TotpPf;
+use App\Support\PostfixAdmin;
+use Exception;
+use Illuminate\Contracts\Encryption\DecryptException;
+use Illuminate\Contracts\View\View;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\RateLimiter;
 
 final class TotpSettingsController
 {
@@ -40,11 +41,13 @@ final class TotpSettingsController
             'username' => $username,
             'active' => true,
         ]);
-        abort_if($account === null, 403);
+        if (! is_string($account['username'] ?? null)) {
+            abort(403);
+        }
         $username = $account['username'];
 
         $language = $session->get('pfa.language', Languages::check_language(false));
-        $labels = $backend->labels($language);
+        $labels = $backend->labels(is_string($language) ? $language : 'en');
         $login = new Login($portal);
         $totp = new TotpPf($portal, $login);
         $errors = [];
@@ -53,6 +56,13 @@ final class TotpSettingsController
         if ($request->isMethod('POST')) {
             $action = $request->input('action');
             abort_unless(in_array($action, ['enable', 'disable'], true), 400);
+            $key = 'pfa-totp-settings:'.hash('sha256', $portal.'|'.$username.'|'.$request->ip());
+            abort_if(RateLimiter::tooManyAttempts($key, 8), 429);
+            RateLimiter::increment($key, 60);
+            $currentCode = $request->input('fTOTP_current', '');
+            if (! is_string($currentCode)) {
+                abort(400);
+            }
             $password = $request->input('fPassword_current');
             $code = $request->input('fTOTP_code');
             if (! is_string($password) || ! $login->login($username, $password)) {
@@ -61,7 +71,7 @@ final class TotpSettingsController
                 $secret = null;
                 if ($action === 'enable') {
                     $secret = $this->challengeSecret($request->input('enrollment'), $portal, $username, $session->getId());
-                    if ($secret === null || ! is_string($code) || ! preg_match('/\A[0-9]{6}\z/', $code) || ! $totp->checkTOTP($secret, $code)) {
+                    if ($secret === null || ! is_string($code) || ! $totp->checkTOTP($secret, $code)) {
                         $errors[] = $labels['pTOTP_code_mismatch'];
                     }
                 }
@@ -69,11 +79,14 @@ final class TotpSettingsController
                 if ($errors === []) {
                     try {
                         $roles = $portal === 'admin' ? ['admin'] : ['user'];
-                        if ($backend->asActor($username, $roles, fn (): bool => $totp->changeTOTP_secret($username, $secret, $password))) {
+                        if ($backend->asActor($username, $roles, fn (): bool => $totp->changeTOTP_secret($username, $secret, $password, $currentCode))) {
+                            RateLimiter::clear($key);
+                            $session->forget(["pfa.$portal", "pfa.{$portal}_pending"]);
                             $session->regenerate(true);
 
-                            return redirect()->route($route)->with('pfa.admin_messages', [$labels['pTotp_stored']]);
+                            return redirect()->route("postfixadmin.$portal.login")->with('pfa.admin_messages', [$labels['pTotp_stored']]);
                         }
+                        $errors[] = $labels['pTOTP_code_mismatch'];
                     } catch (Exception $error) {
                         if ($error->getMessage() === $labels['mailbox_post_TOTP_change_failed']) {
                             $errors[] = $labels['mailbox_post_TOTP_change_failed'];

@@ -8,7 +8,7 @@ use RuntimeException;
 
 final class FetchmailTransport
 {
-    public static function quoteValue(string $value): string
+    public static function quoteValue(#[\SensitiveParameter] string $value): string
     {
         if (strpbrk($value, "\r\n\0") !== false) {
             throw new RuntimeException('A rule contains an invalid control character');
@@ -23,7 +23,7 @@ final class FetchmailTransport
         return in_array($value, [true, 1, '1', 't', 'true'], true);
     }
 
-    public static function destinationAllowed(array $rule, string $allowedEndpoints): bool
+    public static function destinationAllowed(#[\SensitiveParameter] array $rule, string $allowedEndpoints): bool
     {
         $server = strtolower((string) ($rule['src_server'] ?? ''));
         $port = (string) ($rule['src_port'] ?? '');
@@ -34,7 +34,7 @@ final class FetchmailTransport
         return in_array($server . ':' . (int) $port, array_map('trim', explode(',', strtolower($allowedEndpoints))), true);
     }
 
-    public static function fetchmailConfig(array $rule, array $settings, string $password): string
+    public static function fetchmailConfig(#[\SensitiveParameter] array $rule, #[\SensitiveParameter] array $settings, #[\SensitiveParameter] string $password): string
     {
         $protocol = strtoupper((string) $rule['protocol']);
         if (!preg_match('/^[A-Z0-9-]+$/D', $protocol)) {
@@ -85,7 +85,7 @@ final class FetchmailTransport
             . "$poll\n\t$user\n";
     }
 
-    public static function runFetchmail(array $settings, string $configuration): array
+    public static function runFetchmail(#[\SensitiveParameter] array $settings, #[\SensitiveParameter] string $configuration): array
     {
         $path = tempnam($settings['run_dir'], 'fetchmail-');
         if ($path === false) {
@@ -142,7 +142,7 @@ final class FetchmailTransport
         return $status['exitcode'] === 0 && preg_match('/^getmail\s+6\.\d+/i', (string) $line) === 1;
     }
 
-    public static function getmailConfig(array $rule, array $settings, string $tokenPath): string
+    public static function getmailConfig(#[\SensitiveParameter] array $rule, #[\SensitiveParameter] array $settings, string $tokenPath): string
     {
         $folder = ($rule['src_folder'] ?? '') ?: 'INBOX';
         $address = '/^[a-z0-9_.+][a-z0-9_.+-]*@[a-z0-9.-]+$/iD';
@@ -166,7 +166,7 @@ final class FetchmailTransport
             . "[options]\nread_all = $all\ndelete = $delete\n";
     }
 
-    public static function pollOAuth(array $settings, array $rule): array
+    public static function pollOAuth(#[\SensitiveParameter] array $settings, #[\SensitiveParameter] array $rule): array
     {
         if (!self::hasGetmail6($settings['getmail_binary'])) {
             return ['getmail6 missing or not executable', 2];
@@ -193,7 +193,7 @@ final class FetchmailTransport
         return self::deliverOAuth($settings['getmail_binary'], $dir, $token, $configuration, $access);
     }
 
-    public static function deliverOAuth(string $binary, string $dir, string $token, string $configuration, #[\SensitiveParameter] string $access): array
+    public static function deliverOAuth(string $binary, string $dir, string $token, #[\SensitiveParameter] string $configuration, #[\SensitiveParameter] string $access): array
     {
         $rc = $token . '.rc';
         $mask = umask(0077);
@@ -216,7 +216,7 @@ final class FetchmailTransport
         'protocol', 'usessl', 'sslcertck', 'sslcertpath', 'sslfingerprint', 'extra_options',
     ];
 
-    public static function connectionChanged(array $current, array $input): bool
+    public static function connectionChanged(#[\SensitiveParameter] array $current, #[\SensitiveParameter] array $input): bool
     {
         foreach (self::CONNECTION_FIELDS as $key) {
             if (!array_key_exists($key, $input)) {
@@ -258,7 +258,7 @@ final class FetchmailTransport
         return count($pieces) === 3 && ctype_digit($pieces[1]) ? $pieces[1] : null;
     }
 
-    public static function classifyValidationFailure(int $code, string $diagnostic): string
+    public static function classifyValidationFailure(int $code, #[\SensitiveParameter] string $diagnostic): string
     {
         $cause = match (true) {
             $code === 3 && (bool) preg_match('/application[- ]specific password required|application password required/i', $diagnostic) => 'app_password',
@@ -278,7 +278,7 @@ final class FetchmailTransport
         return $code >= 0 && $code <= 255 ? $cause . ':' . $code : $cause;
     }
 
-    public static function checkConnection(array $rule, string $binary, string $allowedEndpoints, string $keyFile): string
+    public static function checkConnection(#[\SensitiveParameter] array $rule, string $binary, string $allowedEndpoints, string $keyFile): string
     {
         if (!self::destinationAllowed($rule, $allowedEndpoints)
             || !in_array(strtoupper((string) $rule['protocol']), ['IMAP', 'POP3'], true)

@@ -30,11 +30,11 @@ class Login
         return $this->verifiedAccount($username, $password) !== null;
     }
 
-    /** @return array{username: string, password: string, superadmin?: bool|int|string}|null */
+    /** @return array{username: string, password: string, totp_secret: ?string, superadmin?: bool|int|string}|null */
     public function verifiedAccount(string $username, string $password): ?array
     {
         $role = $this->table === 'admin' ? ', superadmin' : '';
-        $query = "SELECT username, password$role FROM {$this->key_table} WHERE username = :username AND active = :active";
+        $query = "SELECT username, password, totp_secret$role FROM {$this->key_table} WHERE username = :username AND active = :active";
 
         $values = ['username' => $username, 'active' => true];
 
@@ -61,8 +61,6 @@ class Login
             error_log(__FILE__ . " - error trying to call pacrypt() (2): " . $e->getMessage());
         }
 
-        hash_equals('not', 'comparable');
-
         return null;
     }
 
@@ -70,7 +68,7 @@ class Login
      * Updates db with password recovery code, and returns it.
      * @param string $username
      * @return false|string
-     * @throws Exception
+     * @throws \Exception
      */
     public function generatePasswordRecoveryCode(string $username)
     {
@@ -103,7 +101,7 @@ class Login
      * returns user's domain name
      * @param $username
      * @return string|null
-     * @throws Exception
+     * @throws \Exception
      */
     protected function getUserDomain(string $username)
     {
@@ -177,6 +175,9 @@ class Login
 
         $cmdarg1 = escapeshellarg($username);
         $cmdarg2 = escapeshellarg($domain);
+        if (!is_string($cmd_pw)) {
+            throw new \InvalidArgumentException('Expected a script path.');
+        }
         $command = "$cmd_pw $cmdarg1 $cmdarg2 2>&1";
         $stdin = $old_password . "\0" . $new_password . "\0";
 
@@ -240,6 +241,9 @@ class Login
 
         $cmdarg1 = escapeshellarg($username);
         $cmdarg2 = escapeshellarg($app_desc);
+        if (!is_string($cmd_pw)) {
+            throw new \InvalidArgumentException('Expected a script path.');
+        }
         $command = "$cmd_pw $cmdarg1 $cmdarg2 2>&1";
         $stdin = $app_pass . "\0";
 

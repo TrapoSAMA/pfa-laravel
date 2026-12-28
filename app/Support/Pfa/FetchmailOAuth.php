@@ -76,7 +76,7 @@ final class FetchmailOAuth
         return ['access_token' => $access, 'refresh_token' => $refresh];
     }
 
-    public static function checkMailbox(array $rule, #[\SensitiveParameter] string $access): bool
+    public static function checkMailbox(#[\SensitiveParameter] array $rule, #[\SensitiveParameter] string $access): bool
     {
         $curl = curl_init('imaps://'.$rule['src_server'].':993/');
         curl_setopt_array($curl, [
@@ -105,7 +105,7 @@ final class FetchmailOAuth
         return $key;
     }
 
-    public static function encodePassword(string $password, string $keyFile): string
+    public static function encodePassword(#[\SensitiveParameter] string $password, string $keyFile): string
     {
         $key = self::passwordKey($keyFile);
         $nonce = random_bytes(SODIUM_CRYPTO_SECRETBOX_NONCEBYTES);
@@ -117,7 +117,7 @@ final class FetchmailOAuth
         return $encoded;
     }
 
-    public static function decodePassword(string $stored, string $keyFile): string
+    public static function decodePassword(#[\SensitiveParameter] string $stored, string $keyFile): string
     {
         if (!str_starts_with($stored, 'enc:v1:')) {
             $password = base64_decode($stored, true);
@@ -137,7 +137,7 @@ final class FetchmailOAuth
         return $password;
     }
 
-    public static function oauthProvider(array $rule): ?string
+    public static function oauthProvider(#[\SensitiveParameter] array $rule): ?string
     {
         if (strtoupper($rule['protocol'] ?? '') !== 'IMAP' || !FetchmailTransport::enabled($rule['usessl'] ?? false)
             || (string) ($rule['src_port'] ?? '') !== '993') {
@@ -174,7 +174,7 @@ final class FetchmailOAuth
         ];
     }
 
-    public static function oauthPath(array $client, array $rule): string
+    public static function oauthPath(#[\SensitiveParameter] array $client, #[\SensitiveParameter] array $rule): string
     {
         if (!preg_match('/^oauth:[a-f0-9]{48}$/D', $rule['src_password'])) {
             throw new RuntimeException('OAuth authorization required');
@@ -183,7 +183,7 @@ final class FetchmailOAuth
         return $client['token_dir'] . '/' . substr($rule['src_password'], 6);
     }
 
-    public static function storeRefresh(array $client, array $rule, string $key, string $refresh): void
+    public static function storeRefresh(#[\SensitiveParameter] array $client, #[\SensitiveParameter] array $rule, #[\SensitiveParameter] string $key, #[\SensitiveParameter] string $refresh): void
     {
         $path = self::oauthPath($client, $rule);
         $nonce = random_bytes(SODIUM_CRYPTO_SECRETBOX_NONCEBYTES);
@@ -196,7 +196,7 @@ final class FetchmailOAuth
         }
     }
 
-    public static function readRefresh(array $client, array $rule, string $key): string
+    public static function readRefresh(#[\SensitiveParameter] array $client, #[\SensitiveParameter] array $rule, #[\SensitiveParameter] string $key): string
     {
         $blob = (string) @file_get_contents(self::oauthPath($client, $rule));
         $n = SODIUM_CRYPTO_SECRETBOX_NONCEBYTES;
@@ -211,7 +211,7 @@ final class FetchmailOAuth
     }
 
     /** @return array{string, int} Access token on success, safe diagnostic on failure. */
-    public static function renew(array $settings, array $rule, string $provider, bool $polling): array
+    public static function renew(#[\SensitiveParameter] array $settings, #[\SensitiveParameter] array $rule, string $provider, bool $polling): array
     {
         $client = self::oauthSettings($settings['oauth_file'], $provider);
         $key = self::passwordKey($settings['password_key_file']);

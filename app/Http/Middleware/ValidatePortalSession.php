@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Http\Middleware;
 
+use App\Support\Pfa\AdminTokens;
+use App\Support\Pfa\Config;
 use App\Support\PortalSession;
 use App\Support\PostfixAdmin;
 use Closure;
@@ -32,7 +34,7 @@ final class ValidatePortalSession
 
             $this->backend->boot();
             $state = $session->get($sessionKey);
-            $current = PortalSession::current($portal, $state);
+            $current = PortalSession::current($portal, $state, $sessionKey !== $key);
             if ($current === null) {
                 $session->forget([$key, "{$key}_pending"]);
                 $session->regenerate(true);
@@ -41,14 +43,18 @@ final class ValidatePortalSession
             }
 
             if ($portal === 'admin' && $sessionKey === $key) {
-                $demoted = ($state['was_superadmin'] ?? false) && ! $current['was_superadmin'];
-                if ($current['was_superadmin']) {
-                    $session->put("$key.was_superadmin", true);
+                if (is_array($state) && ($state['was_superadmin'] ?? false) && ! $current['was_superadmin']) {
+                    $session->regenerate(true);
+                    $session->put($key, $current + ['demoted' => true]);
                 }
+                $demoted = $session->get("$key.demoted") === true;
             }
         }
 
         $response = $next($request);
+        if (config('postfixadmin.configured') && Config::has('api_enabled')) {
+            AdminTokens::pruneIfDue();
+        }
         if ($demoted && ! $request->expectsJson() && ! $request->routeIs('postfixadmin.admin.main') && $response->getStatusCode() === 403) {
             return redirect()->route('postfixadmin.admin.main');
         }

@@ -89,6 +89,8 @@ $PALANG['api_last_used'] = 'Utolsó használat'; # XXX
 $PALANG['api_once'] = 'Másolja le most a tokent. Csak egyszer jelenik meg.'; # XXX
 $PALANG['api_create'] = 'Létrehozás'; # XXX
 $PALANG['api_replace'] = 'Megújítja a tokent és érvényteleníti a régi kulcsot?'; # XXX
+$PALANG['api_revoke_all'] = 'Összes token visszavonása'; # XXX
+$PALANG['api_token_limit'] = 'A tokenek száma elérte a korlátot'; # XXX
 $PALANG['pMenu_viewlog'] = 'Napló megtekintése';
 $PALANG['pMenu_logout'] = 'Kilépés';
 
@@ -243,6 +245,8 @@ $PALANG['pUsersMain_totp'] = 'Állítsa be az időalapú egyszeri jelszót';
 $PALANG['pTOTP_secret'] = 'TOTP titkos';
 $PALANG['pTOTP_code'] = 'TOTP kód';
 $PALANG['pTOTP_code_only'] = 'Enter the 6 digit code from your authenticator app'; # XXX
+$PALANG['pTOTP_current_code'] = 'Jelenlegi TOTP-kód'; # XXX
+$PALANG['pTOTP_new_code'] = 'Új TOTP-kód'; # XXX
 $PALANG['pTOTP_secret_result_error'] = 'Nem lehet megváltoztatni a TOTP titkát';
 $PALANG['change_TOTP'] = 'A TOTP beállítások módosítása';
 $PALANG['pTOTP_code_text'] = 'Scan the above image and enter the current code shown, in order to enable TOTP auth for your account.'; # XXX

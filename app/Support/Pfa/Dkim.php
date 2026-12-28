@@ -79,7 +79,7 @@ final class Dkim extends AutoNumberedAccount
         return $this->database->table('dkim')->whereIn('domain_name', $this->domains);
     }
 
-    protected function validateOperation(array &$values, array &$errors): void
+    protected function validateOperation(#[\SensitiveParameter] array &$values, array &$errors): void
     {
         if (($this->new || array_key_exists('domain_name', $values))
             && ! in_array($values['domain_name'] ?? null, $this->domains, true)) {
@@ -95,7 +95,7 @@ final class Dkim extends AutoNumberedAccount
         }
     }
 
-    protected function deleteAudit(array $row): array
+    protected function deleteAudit(#[\SensitiveParameter] array $row): array
     {
         $domain = $row['domain_name'];
         $description = $row['description'] ?? '';

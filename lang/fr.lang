@@ -88,6 +88,8 @@ $PALANG['api_last_used'] = 'Dernière utilisation'; # XXX
 $PALANG['api_once'] = 'Copiez ce jeton maintenant. Il ne sera affiché qu’une seule fois.'; # XXX
 $PALANG['api_create'] = 'Créer'; # XXX
 $PALANG['api_replace'] = 'Renouveler le jeton et invalider la clé précédente ?'; # XXX
+$PALANG['api_revoke_all'] = 'Révoquer tous les jetons'; # XXX
+$PALANG['api_token_limit'] = 'Limite de jetons atteinte'; # XXX
 $PALANG['pMenu_viewlog'] = 'Journal';
 $PALANG['pMenu_logout'] = 'Déconnexion';
 
@@ -240,6 +242,8 @@ $PALANG['pUsersMain_totp'] = 'Configurer votre TOTP';
 $PALANG['pTOTP_secret'] = 'Secret TOTP';
 $PALANG['pTOTP_code'] = 'Code TOTP';
 $PALANG['pTOTP_code_only'] = 'Entrer le code à 6 chiffres affiché sur l\'application d\'authentification';
+$PALANG['pTOTP_current_code'] = 'Code de l’authentificateur actuel'; # XXX
+$PALANG['pTOTP_new_code'] = 'Code du nouvel authentificateur'; # XXX
 $PALANG['pTOTP_secret_result_error'] = 'Ne peut pas changer de secret TOTP';
 $PALANG['change_TOTP'] = 'Modifier les paramètres TOTP';
 $PALANG['pTOTP_code_text'] = 'Scannez l\'image ci-dessus puis saisissez le code affiché sur votre application d\'authentification afin d\'activer le TOTP pour votre compte.';

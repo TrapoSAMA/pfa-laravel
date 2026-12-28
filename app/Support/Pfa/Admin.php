@@ -227,16 +227,9 @@ final class Admin extends AccountRecord
         ]);
     }
 
-    private function revokeApiTokens(string $username): void
-    {
-        if (check_db_version(false) >= 1861) {
-            $this->database->table('admin_api_tokens')->where('tokenable_id', $username)->delete();
-        }
-    }
-
     protected function beforeDelete(int|string $id): bool
     {
-        $this->revokeApiTokens((string) $id);
+        AdminTokens::revokeAll($this->database, (string) $id);
         $this->database->table('domain_admins')->where('username', $id)->delete();
 
         return true;
@@ -338,7 +331,9 @@ final class Admin extends AccountRecord
                     $account->update(array_replace($values, ['modified' => $now]));
                 }
                 if ($creating || (isset($values['active']) && ! $values['active'])) {
-                    $this->revokeApiTokens($name);
+                    AdminTokens::revokeAll($this->database, $name);
+                } elseif (isset($values['password'])) {
+                    AdminTokens::passwordChanged($this->database, $name);
                 }
                 $this->saveAssignments($name, $assignments, $values);
 
@@ -447,7 +442,12 @@ final class Admin extends AccountRecord
                     'modified' => $this->database->connection()->raw('CURRENT_TIMESTAMP'),
                 ]);
 
-                return $count === 1 ? [] : [Config::lang('pPassword_code_text_error')];
+                if ($count !== 1) {
+                    return [Config::lang('pPassword_code_text_error')];
+                }
+                AdminTokens::revokeAll($this->database, $username);
+
+                return [];
             }, 3);
         } catch (QueryException $error) {
             error_log('Administrator password recovery failed. SQLSTATE: '.$error->getCode());

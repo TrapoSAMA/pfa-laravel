@@ -593,6 +593,11 @@ $CONF['domain_dns_status_check'] = 1;
 // from being the destination for an alias
 $CONF['emailcheck_localaliasonly']='NO';
 
+// Absolute web session limits in minutes. Activity never extends these deadlines.
+// Laravel's SESSION_LIFETIME separately limits inactivity.
+$CONF['portal_session_minutes'] = 720;
+$CONF['portal_mfa_minutes'] = 5;
+
 // Use TOTP for logging into Postfixadmin, can be overridden for listed
 // IPs to allow access by software that provide their own checking.
 // Exceptions can be of user, domain or global scope.
@@ -824,6 +829,15 @@ $CONF['api_ip_rate_limit'] = 120;
 $CONF['api_global_rate_limit'] = 600;
 $CONF['api_auth_failure_limit'] = 10;
 $CONF['api_issuance_limit'] = 5;
+$CONF['api_delete_limit'] = 10; // Per administrator across all tokens, per minute.
+$CONF['api_max_request_bytes'] = 1048576; // Also enforce a body limit at the web server.
+$CONF['api_max_tokens'] = 10; // Per administrator.
+$CONF['api_cleanup_interval_minutes'] = 60; // First portal or API request after this interval. No cron required.
+$CONF['api_idle_days'] = 0; // 0 disables idle expiry. Absolute expiry still applies.
+$CONF['api_require_totp'] = false; // Require enrollment for issuance and renewal.
+$CONF['api_revoke_on_password_change'] = false; // Recovery always revokes all tokens.
+$CONF['api_docs_enabled'] = true; // Swagger UI and OpenAPI only.
+$CONF['api_notify_issuance'] = false; // Notify administrators with an email login via PFA SMTP.
 
 //Account expiration info
 //If enabled, mailbox passwords have a password_expiry field set, which is updated each time the password is changed, based on the parent domain's password_expiry (days) value.

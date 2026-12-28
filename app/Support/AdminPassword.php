@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Support;
 
+use App\Support\Pfa\AccountField;
 use App\Support\Pfa\Config;
 use App\Support\Pfa\Login;
-use App\Support\Pfa\AccountField;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\QueryException;
 use SensitiveParameter;
@@ -96,7 +96,12 @@ final readonly class AdminPassword
                     'modified' => $this->database->connection()->raw('CURRENT_TIMESTAMP'),
                 ]);
 
-                return $changed === 1 || hash_equals($stored, $hash) ? [] : ['oldpass' => Config::lang('pPassword_password_current_text_error')];
+                if ($changed !== 1 && ! hash_equals($stored, $hash)) {
+                    return ['oldpass' => Config::lang('pPassword_password_current_text_error')];
+                }
+                Pfa\AdminTokens::passwordChanged($this->database, $actor);
+
+                return [];
             }, 3);
         } catch (QueryException $error) {
             error_log('Administrator password update failed. SQLSTATE: '.$error->getCode());

@@ -15,9 +15,11 @@
         <i class="ti ti-key fs-2 text-primary" aria-hidden="true"></i>
         <h1 class="page-title">{{ $labels['pMenu_api_tokens'] }}</h1>
         <span class="badge bg-blue-lt">{{ count($tokens) }}</span>
-        <a class="btn btn-outline-primary btn-sm ms-auto" href="{{ route('postfixadmin.admin.api_docs') }}">
-            <i class="ti ti-book me-1" aria-hidden="true"></i> Swagger UI
-        </a>
+        @if ($docsEnabled)
+            <a class="btn btn-outline-primary btn-sm ms-auto" href="{{ route('postfixadmin.admin.api_docs') }}">
+                <i class="ti ti-book me-1" aria-hidden="true"></i> Swagger UI
+            </a>
+        @endif
     </div>
     <div class="mb-3">
         <label for="api-base-url" class="form-label">API URL</label>
@@ -70,7 +72,12 @@
                                     </details>
                                 </td>
                                 <td>{{ $token->created_at?->format('Y-m-d H:i') }}</td>
-                                <td>{{ $token->last_used_at?->format('Y-m-d H:i') ?? '—' }}</td>
+                                <td>
+                                    {{ $token->last_used_at?->format('Y-m-d H:i') ?? '—' }}
+                                    @isset($addresses[$token->id])
+                                        <div class="small text-secondary text-break">IP {{ $addresses[$token->id] }}</div>
+                                    @endisset
+                                </td>
                                 <td><span @class(['badge', 'bg-red-lt' => $token->expires_at?->isPast(), 'bg-green-lt' => ! $token->expires_at?->isPast()])>{{ $token->expires_at?->format('Y-m-d H:i') ?? '—' }}</span></td>
                                 <td>
                                     <form method="post" action="{{ $url }}" class="d-flex gap-2 align-items-center">
@@ -93,6 +100,13 @@
                     </tbody>
                 </table>
             </div>
+            <form method="post" action="{{ $url }}" class="card-footer text-end">
+                @csrf
+                <button type="submit" name="action" value="revoke_all" class="btn btn-sm btn-outline-danger"
+                        data-delete-confirm="{{ $labels['api_revoke_all'] }}?">
+                    {{ $labels['api_revoke_all'] }}
+                </button>
+            </form>
         </section>
     @endif
     <details class="card" @if (!$tokens || $error) open @endif>

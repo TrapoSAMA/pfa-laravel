@@ -89,6 +89,8 @@ $PALANG['api_last_used'] = 'Último uso'; # XXX
 $PALANG['api_once'] = 'Copie o token agora. Ele será exibido apenas uma vez.'; # XXX
 $PALANG['api_create'] = 'Criar'; # XXX
 $PALANG['api_replace'] = 'Renovar o token e invalidar a chave anterior?'; # XXX
+$PALANG['api_revoke_all'] = 'Revogar todos os tokens'; # XXX
+$PALANG['api_token_limit'] = 'Limite de tokens atingido'; # XXX
 $PALANG['pMenu_viewlog'] = 'Histórico';
 $PALANG['pMenu_logout'] = 'Sair';
 
@@ -244,6 +246,8 @@ $PALANG['pUsersMain_totp'] = 'Configure sua senha de uma só vez baseada em temp
 $PALANG['pTOTP_secret'] = 'TOTP segredo';
 $PALANG['pTOTP_code'] = 'Código TOTP';
 $PALANG['pTOTP_code_only'] = 'Enter the 6 digit code from your authenticator app'; # XXX
+$PALANG['pTOTP_current_code'] = 'Código do autenticador atual'; # XXX
+$PALANG['pTOTP_new_code'] = 'Código do novo autenticador'; # XXX
 $PALANG['pTOTP_secret_result_error'] = 'Não poderia mudar segredo TOTP';
 $PALANG['change_TOTP'] = 'Alterar configurações do TOTP';
 $PALANG['pTOTP_code_text'] = 'Scan the above image and enter the current code shown, in order to enable TOTP auth for your account.'; # XXX

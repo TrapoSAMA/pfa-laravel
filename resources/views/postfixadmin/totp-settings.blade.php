@@ -20,12 +20,16 @@
                     <input type="hidden" name="enrollment" value="{{ $challenge }}">
                     <label for="fPassword_current">{{ $labels['pPassword_password_current'] }}</label>
                     <input class="form-control mb-3" id="fPassword_current" type="password" name="fPassword_current" autocomplete="current-password" required>
+                    @if ($enabled)
+                        <label for="fTOTP_current">{{ $labels['pTOTP_current_code'] }}</label>
+                        <input class="form-control mb-3" id="fTOTP_current" name="fTOTP_current" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required>
+                    @endif
                     <div class="mb-3">
                         <p>{{ $labels['pTOTP_secret'] }}</p>
                         <img src="data:image/png;base64,{{ $qr }}" alt="">
                         <code>{{ $secret }}</code>
                     </div>
-                    <label for="fTOTP_code">{{ $labels['pTOTP_code'] }}</label>
+                    <label for="fTOTP_code">{{ $labels['pTOTP_new_code'] }}</label>
                     <input class="form-control" id="fTOTP_code" name="fTOTP_code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}">
                     <p class="form-text">{{ $labels['pTOTP_code_text'] }}</p>
                     @if ($enabled)

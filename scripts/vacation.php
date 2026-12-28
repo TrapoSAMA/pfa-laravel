@@ -1092,7 +1092,7 @@ final class VacationCli
         try {
             $socket = $this->smtpConnect($configuration, $helo);
             try {
-                [$code, $response] = $this->smtpCommand($socket, 'NOOP');
+                [$code] = $this->smtpCommand($socket, 'NOOP');
             } finally {
                 $this->smtpQuit($socket);
             }
@@ -1100,7 +1100,7 @@ final class VacationCli
                 $results[] = new CheckResult('Delivery', 'SMTP', 'OK', "{$server}:{$port} ({$security})");
                 return;
             }
-            $results[] = new CheckResult('Delivery', 'SMTP', 'FAILED', "NOOP returned {$code}: {$response}");
+            $results[] = new CheckResult('Delivery', 'SMTP', 'FAILED', "NOOP returned {$code}");
         } catch (Throwable $exception) {
             $results[] = new CheckResult('Delivery', 'SMTP', 'FAILED', "{$server}:{$port}: {$exception->getMessage()}");
         }
@@ -1527,10 +1527,10 @@ final class VacationCli
 
     /** @param array<string, mixed> $configuration */
     private function deliverWithSmtp(
-        array $configuration,
+        #[\SensitiveParameter] array $configuration,
         string $sender,
         string $recipient,
-        string $message,
+        #[\SensitiveParameter] string $message,
         ?string $helo = null,
     ): void {
         $helo ??= $this->resolveSmtpHelo($configuration, false);
@@ -1681,7 +1681,7 @@ final class VacationCli
     }
 
     /** @param array<string, mixed> $configuration @return resource */
-    private function smtpConnect(array $configuration, string $helo)
+    private function smtpConnect(#[\SensitiveParameter] array $configuration, string $helo)
     {
         $server = (string)($configuration['smtp_server'] ?? 'localhost');
         $port = $this->validPort($configuration['smtp_server_port'] ?? 25);
@@ -1754,7 +1754,7 @@ final class VacationCli
     }
 
     /** @param resource $socket */
-    private function smtpAuthenticate($socket, string $capabilities, string $username, string $password): void
+    private function smtpAuthenticate($socket, string $capabilities, string $username, #[\SensitiveParameter] string $password): void
     {
         if (preg_match('/^250[ -]AUTH\b[^\r\n]*\bPLAIN\b/im', $capabilities)) {
             $credentials = base64_encode("\0{$username}\0{$password}");
@@ -1796,7 +1796,7 @@ final class VacationCli
     }
 
     /** @param resource $socket @return array{0: int, 1: string} */
-    private function smtpCommand($socket, string $command, ?string $displayCommand = null): array
+    private function smtpCommand($socket, #[\SensitiveParameter] string $command, ?string $displayCommand = null): array
     {
         $this->writeAll(
             $socket,
@@ -1807,7 +1807,7 @@ final class VacationCli
     }
 
     /** @param resource $stream */
-    private function writeAll($stream, string $data, string $error): void
+    private function writeAll($stream, #[\SensitiveParameter] string $data, string $error): void
     {
         $offset = 0;
         $length = strlen($data);
@@ -1823,30 +1823,35 @@ final class VacationCli
     /** @param resource $socket @return array{0: int, 1: string} */
     private function smtpReadResponse($socket): array
     {
+        // Standalone SMTP checks also run without the application or Composer.
         $lines = [];
-        $code = 0;
-        do {
-            $line = fgets($socket, 4096);
+        $code = null;
+        for ($i = 0; $i < 64; ++$i) {
+            $line = fgets($socket, 513);
             if ($line === false) {
                 $metadata = stream_get_meta_data($socket);
                 throw new RuntimeException(!empty($metadata['timed_out']) ? 'SMTP response timed out' : 'SMTP connection closed');
             }
-            $lines[] = rtrim($line, "\r\n");
-            if (preg_match('/^(\d{3})([ -])/', $line, $matches)) {
-                $code = (int)$matches[1];
-                $continued = $matches[2] === '-';
-            } else {
-                $continued = false;
+            if (!preg_match('/^([2-5][0-9]{2})(?:([ -])[^\r\n]*)?\r?\n\z/', $line, $parts)) {
+                throw new RuntimeException('Invalid SMTP response');
             }
-        } while ($continued);
-        return [$code, implode("\n", $lines)];
+            $code ??= (int)$parts[1];
+            if ((int)$parts[1] !== $code) {
+                throw new RuntimeException('Inconsistent SMTP response');
+            }
+            $lines[] = rtrim($line, "\r\n");
+            if (($parts[2] ?? '') !== '-') {
+                return [$code, implode("\n", $lines)];
+            }
+        }
+        throw new RuntimeException('SMTP response exceeds line limit');
     }
 
     /** @param array{0: int, 1: string} $response @param list<int> $expected */
-    private function smtpExpect(array $response, array $expected, string $operation): void
+    private function smtpExpect(#[\SensitiveParameter] array $response, array $expected, string $operation): void
     {
         if (!in_array($response[0], $expected, true)) {
-            throw new RuntimeException("SMTP {$operation} failed: {$response[1]}");
+            throw new RuntimeException("SMTP {$operation} failed with status {$response[0]}");
         }
     }
 

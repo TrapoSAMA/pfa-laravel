@@ -26,7 +26,7 @@ class Exec
      * @param string|null $stdin_data optional data to write to the process stdin
      * /
      */
-    public function __construct(string|array $command, ?string $stdin_data = null)
+    public function __construct(#[\SensitiveParameter] string|array $command, #[\SensitiveParameter] ?string $stdin_data = null)
     {
         $spec = [
             0 => ["pipe", "r"], // stdin
@@ -36,11 +36,9 @@ class Exec
 
         $proc = proc_open($command, $spec, $pipes);
 
-        $cmd_display = is_array($command) ? implode(' ', $command) : $command;
-
         if (!$proc) {
-            error_log("postfixadmin: can't proc_open: $cmd_display");
-            throw new \RuntimeException("can't proc_open: $cmd_display");
+            error_log("postfixadmin: unable to start external command");
+            throw new \RuntimeException("unable to start external command");
         }
 
         if ($stdin_data !== null) {
@@ -60,7 +58,7 @@ class Exec
     /**
      * @see __construct
      */
-    public static function run(string|array $command, ?string $stdin_data = null): self
+    public static function run(#[\SensitiveParameter] string|array $command, #[\SensitiveParameter] ?string $stdin_data = null): self
     {
         return new self($command, $stdin_data);
     }

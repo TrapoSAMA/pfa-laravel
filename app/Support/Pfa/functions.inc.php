@@ -1369,12 +1369,12 @@ function enable_socket_crypto($fh)
  * @param ?string $body (optional, but recommended) - mail body (if null, assume $subject_or_data is the entire mail body with headers etc)
  * @return bool - true on success, otherwise false
  */
-function smtp_mail(string $to, string $from, string $subject_or_data, ?string $body = null): bool
+function smtp_mail(string $to, string $from, #[\SensitiveParameter] string $subject_or_data, #[\SensitiveParameter] ?string $body = null): bool
 {
     global $CONF;
 
     $server = $CONF['smtp_server'];
-    $port = (int)$CONF['smtp_port'];
+    $port = filter_var($CONF['smtp_port'] ?? null, FILTER_VALIDATE_INT);
     $timeout = 30;
 
     $helo = !empty($CONF['smtp_client'])
@@ -1408,6 +1408,12 @@ function smtp_mail(string $to, string $from, string $subject_or_data, ?string $b
             $body;
     }
 
+    if (!in_array($type, ['plain', 'tls', 'ssl', 'starttls'], true)
+        || $port === false || $port < 1 || $port > 65535 || preg_match('/[\x00-\x20\x7f]/', $helo)) {
+        error_log('smtp_mail(): invalid SMTP configuration');
+        return false;
+    }
+
     // Connection
     if ($type === 'tls' || $type === 'ssl') {
         $socket = stream_socket_client(
@@ -1427,6 +1433,9 @@ function smtp_mail(string $to, string $from, string $subject_or_data, ?string $b
     }
 
     try {
+        if (!stream_set_timeout($socket, $timeout)) {
+            throw new RuntimeException('Cannot set SMTP timeout');
+        }
         smtp_require_response($socket, 220);
 
         smtp_write($socket, "EHLO $helo\r\n");
@@ -1477,19 +1486,8 @@ function smtp_mail(string $to, string $from, string $subject_or_data, ?string $b
 // auxiliary function
 function smtp_expect($socket, $code)
 {
-    $response = '';
-    while ($line = fgets($socket, 515)) {
-        $response .= $line;
-        if (preg_match('/^\d{3}\s/', $line)) {
-            break;
-        }
-    }
-
-    if ((int)substr($response, 0, 3) !== $code) {
-        error_log("smtp_mail(): especting $code, received: " . trim($response));
-        return false;
-    }
-    return true;
+    $response = smtp_get_response($socket);
+    return $response !== '' && (int)substr($response, 0, 3) === $code;
 }
 
 function smtp_require_response($socket, int $code): void
@@ -1520,7 +1518,7 @@ function smtp_dot_stuff(string $data): string
     return $data;
 }
 
-function smtp_write($socket, string $data): void
+function smtp_write($socket, #[\SensitiveParameter] string $data): void
 {
     $remaining = $data;
     while ($remaining !== '') {
@@ -1568,12 +1566,23 @@ function smtp_get_admin_email(bool $fallback_to_loggedin_user = true)
 //
 function smtp_get_response($fh)
 {
-    $res = '';
-    do {
-        $line = fgets($fh, 256);
-        $res .= $line;
-    } while (preg_match("/^\d\d\d\-/", $line));
-    return $res;
+    $response = '';
+    $code = null;
+    for ($i = 0; $i < 64; ++$i) {
+        $line = fgets($fh, 513);
+        if ($line === false || !preg_match('/^([2-5][0-9]{2})(?:([ -])[^\r\n]*)?\r?\n\z/', $line, $parts)) {
+            return '';
+        }
+        $code ??= $parts[1];
+        if ($parts[1] !== $code) {
+            return '';
+        }
+        $response .= $line;
+        if (($parts[2] ?? '') !== '-') {
+            return $response;
+        }
+    }
+    return '';
 }
 
 

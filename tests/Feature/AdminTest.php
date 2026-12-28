@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Models\AdminAccessToken;
+use App\Models\ApiAdmin;
 use App\Support\Pfa\Admin;
 use App\Support\Pfa\Login;
 use App\Support\PostfixAdmin;
@@ -134,7 +136,7 @@ final class AdminTest extends TestCase
         self::assertSame(['other.test'], array_column(db_query_all("SELECT domain FROM test_domain_admins WHERE username = '$target'"), 'domain'));
         self::assertTrue((new Login('admin'))->login($target, self::NEXT));
         self::assertArrayHasKey($target, $edit->search(['active' => 1], [], 1, 1));
-        $issued = \App\Models\ApiAdmin::findOrFail($target)->createToken('delete-test');
+        $issued = ApiAdmin::findOrFail($target)->createToken('delete-test');
         self::assertTrue($edit->remove($target)['saved']);
         self::assertNull($issued->accessToken->fresh());
         self::assertSame([], db_query_all("SELECT domain FROM test_domain_admins WHERE username = '$target'"));
@@ -162,12 +164,15 @@ final class AdminTest extends TestCase
         self::assertFalse((new Login('admin'))->login(self::OTHER, self::CURRENT));
         $this->post('/editactive.php', ['table' => 'admin', 'id' => self::OTHER, 'active' => '1'])->assertRedirect($list);
 
+        $apiKey = ApiAdmin::findOrFail(self::OTHER)->createToken('recovery');
         $code = 'Synthetic recovery token';
         db_update('admin', 'username', self::OTHER, ['token' => pacrypt($code), 'token_validity' => date('Y-m-d H:i:s', time() + 600)]);
         $recovery = ['fUsername' => self::OTHER, 'fCode' => $code];
         $this->post('/password-change.php', $recovery + ['fPassword' => 'short', 'fPassword2' => 'short'])->assertOk();
         self::assertTrue((new Login('admin'))->login(self::OTHER, self::CURRENT));
+        self::assertNotNull(AdminAccessToken::findToken($apiKey->plainTextToken));
         $this->post('/password-change.php', $recovery + ['fPassword' => self::NEXT, 'fPassword2' => self::NEXT])->assertRedirect('/login.php');
+        self::assertNull(AdminAccessToken::findToken($apiKey->plainTextToken));
         self::assertTrue((new Login('admin'))->login(self::OTHER, self::NEXT));
         self::assertFalse((new Admin)->recover(self::OTHER, $code, '', self::CURRENT, self::CURRENT)['success']);
 

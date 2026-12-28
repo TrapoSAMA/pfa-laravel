@@ -7,8 +7,11 @@ namespace Tests\Feature;
 use App\Models\AdminAccessToken;
 use App\Models\ApiAdmin;
 use App\Support\Pfa\AdminApiAccess;
+use App\Support\Pfa\AdminTokens;
 use App\Support\Pfa\ApiResources;
+use App\Support\Pfa\Config;
 use App\Support\PostfixAdmin;
+use Illuminate\Support\Facades\Cache;
 use OTPHP\TOTP;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -166,6 +169,132 @@ final class AdminApiTest extends TestCase
         self::assertFalse($access->allows('mailboxes:create', 'allowed.test'));
     }
 
+    public function test_token_cap_rotation_and_revoke_all_are_scoped_to_the_signed_in_owner(): void
+    {
+        global $CONF;
+        $this->withoutVite();
+        $this->resourceFixture();
+        $CONF['api_max_tokens'] = 1;
+        $url = 'https://localhost/api-tokens.php';
+        $this->withPortalSession(['pfa.admin.username' => 'actor', 'pfa.language' => 'es']);
+        $id = AdminAccessToken::sole()->id;
+        db_insert('admin', ['username' => 'other', 'password' => 'unused'], throw_exceptions: true);
+        ApiAdmin::findOrFail('other')->createToken('other');
+        $form = ['action' => 'create', 'days' => 30, 'name' => 'fixture', 'abilities' => ['domains:read'],
+            'form_id' => $this->get($url)->assertSee('Revocar todos los tokens')->viewData('formId')];
+        $this->post($url, $form)->assertStatus(422)->assertSee('límite de tokens');
+        $this->post($url, ['action' => 'renew', 'days' => 7, 'id' => $id])->assertStatus(303);
+        self::assertNull(AdminAccessToken::find($id));
+        self::assertSame(2, AdminAccessToken::count());
+        $this->post($url, ['action' => 'revoke_all', 'username' => 'other'])->assertStatus(303);
+        self::assertSame('other', AdminAccessToken::sole()->tokenable_id);
+        $this->get($url)->assertDontSee('issued-token');
+        self::assertStringContainsString('token.revoke_all', (string) file_get_contents($this->audit));
+    }
+
+    public function test_idle_expiry_and_cleanup_exclude_recent_activity(): void
+    {
+        global $CONF;
+        $base = $this->resourceFixture();
+        $CONF['api_idle_days'] = 7;
+        $owner = ApiAdmin::findOrFail('actor');
+        $active = $owner->createToken('active', [], now()->addDays(30));
+        $owner->createToken('short', [], now()->addDay());
+        $this->travel(5)->days();
+        $this->withToken($active->plainTextToken)->get($base.'/me')->assertOk();
+        $this->travel(3)->days();
+        $this->app['auth']->forgetGuards();
+        self::assertSame(2, AdminAccessToken::count());
+        $lock = Cache::lock('pfa-api-prune', 3600);
+        self::assertTrue($lock->get());
+        try {
+            $this->get($base)->assertOk();
+            self::assertSame(2, AdminAccessToken::count());
+        } finally {
+            $lock->release();
+        }
+        $this->get($base)->assertOk();
+        self::assertSame('active', AdminAccessToken::sole()->name);
+        $this->travel(8)->days();
+        $this->get($base.'/me')->assertUnauthorized();
+    }
+
+    public function test_cleanup_waits_for_traffic_and_filters_expired_keys_between_runs(): void
+    {
+        global $CONF;
+        $this->withoutVite();
+        $base = $this->resourceFixture();
+        $this->get($base)->assertOk();
+        db_insert('admin', ['username' => 'other', 'password' => 'unused'], throw_exceptions: true);
+        $other = ApiAdmin::findOrFail('other');
+        $other->createToken('old', [], now()->addMinute());
+        $other->createToken('live', [], now()->addDay());
+        $this->travel(59)->minutes();
+        $this->withPortalSession(['pfa.admin.username' => 'other']);
+        $page = 'https://localhost/api-tokens.php';
+        $this->get($page)->assertOk()->assertSee('live')->assertDontSee('>old<', false);
+        self::assertSame(3, AdminAccessToken::count());
+        $this->travel(2)->minutes();
+        self::assertSame(3, AdminAccessToken::count());
+        $this->get($base)->assertOk();
+        self::assertSame(2, AdminAccessToken::count());
+
+        $CONF['api_cleanup_interval_minutes'] = 5;
+        $this->get($page)->assertOk();
+        $other->createToken('old2', [], now()->addMinute());
+        $this->travel(4)->minutes();
+        $this->get($base)->assertOk();
+        self::assertSame(3, AdminAccessToken::count());
+        $this->travel(2)->minutes();
+        $this->get($page)->assertOk();
+        self::assertSame(2, AdminAccessToken::count());
+    }
+
+    public function test_scheduled_cleanup_preserves_loaded_portal_labels(): void
+    {
+        $this->resourceFixture();
+        $labels = app(PostfixAdmin::class)->labels('es');
+        $this->travel(91)->days();
+        AdminTokens::pruneIfDue();
+        self::assertSame(0, AdminAccessToken::count());
+        self::assertSame($labels['pMenu_api_tokens'], Config::lang('pMenu_api_tokens'));
+    }
+
+    public function test_api_body_and_delete_budgets_and_optional_docs(): void
+    {
+        global $CONF;
+        $base = $this->resourceFixture();
+        $CONF['api_delete_limit'] = 1;
+        $CONF['api_max_request_bytes'] = 16;
+        $this->postJson($base.'/aliases', ['address' => 'large@allowed.test'])->assertStatus(413);
+        $this->deleteJson($base.'/aliases/missing@allowed.test')->assertNotFound();
+        $this->app['auth']->forgetGuards();
+        $next = ApiAdmin::findOrFail('actor')->createToken('second', ['*']);
+        $this->withToken($next->plainTextToken)->deleteJson($base.'/aliases/missing@allowed.test')->assertStatus(429);
+        $CONF['api_docs_enabled'] = false;
+        $this->get($base)->assertOk()->assertJsonPath('documentation', null);
+        $this->withoutVite();
+        $this->withPortalSession(['pfa.admin.username' => 'actor']);
+        $this->get('https://localhost/api-docs')->assertNotFound();
+        $this->get('https://localhost/openapi.json')->assertNotFound();
+        $this->get('https://localhost/api-tokens.php')->assertOk()->assertDontSee('Swagger UI');
+    }
+
+    public function test_mandatory_totp_requires_enrollment_but_allows_revocation(): void
+    {
+        global $CONF;
+        $this->withoutVite();
+        $this->resourceFixture();
+        $CONF['api_require_totp'] = true;
+        $url = 'https://localhost/api-tokens.php';
+        $this->withPortalSession(['pfa.admin.username' => 'actor']);
+        $id = AdminAccessToken::sole()->id;
+        $this->post($url, ['action' => 'renew', 'days' => 7, 'id' => $id, 'fTOTP_code' => '123456'])->assertStatus(422);
+        self::assertSame($id, AdminAccessToken::sole()->id);
+        $this->post($url, ['action' => 'revoke', 'id' => $id])->assertStatus(303);
+        self::assertSame(0, AdminAccessToken::count());
+    }
+
     public function test_personal_token_management_is_scoped_and_rotates_secrets(): void
     {
         global $CONF;
@@ -259,6 +388,7 @@ final class AdminApiTest extends TestCase
             $this->app['auth']->forgetGuards();
             $this->withServerVariables(['REMOTE_ADDR' => $ip])->get($api)->assertOk();
         }
+        $this->get($url)->assertOk()->assertSee('IP 2001:db8::12');
         $this->post($url, ['action' => 'revoke', 'id' => $token->id, 'fTOTP_code' => ''])->assertStatus(303);
         self::assertSame(0, AdminAccessToken::count());
         $audit = file_get_contents($this->audit);

@@ -65,6 +65,7 @@
                     },
                     "documentation": {
                       "type": "string",
+                      "nullable": true,
                       "format": "uri"
                     }
                   }
@@ -77,6 +78,9 @@
           },
           "404": {
             "$ref": "#/components/responses/404"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
           },
           "429": {
             "$ref": "#/components/responses/429"
@@ -117,6 +121,9 @@
           "422": {
             "$ref": "#/components/responses/422"
           },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
           "429": {
             "$ref": "#/components/responses/429"
           },
@@ -155,6 +162,9 @@
           },
           "422": {
             "$ref": "#/components/responses/422"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
           },
           "429": {
             "$ref": "#/components/responses/429"
@@ -206,6 +216,9 @@
           },
           "422": {
             "$ref": "#/components/responses/422"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
           },
           "429": {
             "$ref": "#/components/responses/429"
@@ -259,6 +272,9 @@
           },
           "422": {
             "$ref": "#/components/responses/422"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
           },
           "429": {
             "$ref": "#/components/responses/429"
@@ -320,6 +336,9 @@
           "422": {
             "$ref": "#/components/responses/422"
           },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
           "429": {
             "$ref": "#/components/responses/429"
           },
@@ -376,6 +395,9 @@
           },
           "422": {
             "$ref": "#/components/responses/422"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
           },
           "429": {
             "$ref": "#/components/responses/429"
@@ -444,6 +466,9 @@
           "422": {
             "$ref": "#/components/responses/422"
           },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
           "429": {
             "$ref": "#/components/responses/429"
           },
@@ -504,6 +529,9 @@
           },
           "422": {
             "$ref": "#/components/responses/422"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
           },
           "429": {
             "$ref": "#/components/responses/429"
@@ -570,6 +598,9 @@
           "422": {
             "$ref": "#/components/responses/422"
           },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
           "429": {
             "$ref": "#/components/responses/429"
           },
@@ -622,6 +653,9 @@
           },
           "422": {
             "$ref": "#/components/responses/422"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
           },
           "429": {
             "$ref": "#/components/responses/429"
@@ -683,6 +717,9 @@
           "422": {
             "$ref": "#/components/responses/422"
           },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
           "429": {
             "$ref": "#/components/responses/429"
           },
@@ -739,6 +776,9 @@
           },
           "422": {
             "$ref": "#/components/responses/422"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
           },
           "429": {
             "$ref": "#/components/responses/429"
@@ -807,6 +847,9 @@
           "422": {
             "$ref": "#/components/responses/422"
           },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
           "429": {
             "$ref": "#/components/responses/429"
           },
@@ -867,6 +910,9 @@
           },
           "422": {
             "$ref": "#/components/responses/422"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
           },
           "429": {
             "$ref": "#/components/responses/429"
@@ -933,6 +979,9 @@
           "422": {
             "$ref": "#/components/responses/422"
           },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
           "429": {
             "$ref": "#/components/responses/429"
           },
@@ -985,6 +1034,9 @@
           },
           "422": {
             "$ref": "#/components/responses/422"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
           },
           "429": {
             "$ref": "#/components/responses/429"
@@ -1046,6 +1098,9 @@
           "422": {
             "$ref": "#/components/responses/422"
           },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
           "429": {
             "$ref": "#/components/responses/429"
           },
@@ -1102,6 +1157,9 @@
           },
           "422": {
             "$ref": "#/components/responses/422"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
           },
           "429": {
             "$ref": "#/components/responses/429"
@@ -1170,6 +1228,9 @@
           "422": {
             "$ref": "#/components/responses/422"
           },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
           "429": {
             "$ref": "#/components/responses/429"
           },
@@ -1230,6 +1291,9 @@
           },
           "422": {
             "$ref": "#/components/responses/422"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
           },
           "429": {
             "$ref": "#/components/responses/429"
@@ -1296,6 +1360,9 @@
           "422": {
             "$ref": "#/components/responses/422"
           },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
           "429": {
             "$ref": "#/components/responses/429"
           },
@@ -1348,6 +1415,9 @@
           },
           "422": {
             "$ref": "#/components/responses/422"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
           },
           "429": {
             "$ref": "#/components/responses/429"
@@ -1409,6 +1479,9 @@
           "422": {
             "$ref": "#/components/responses/422"
           },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
           "429": {
             "$ref": "#/components/responses/429"
           },
@@ -1465,6 +1538,9 @@
           },
           "422": {
             "$ref": "#/components/responses/422"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
           },
           "429": {
             "$ref": "#/components/responses/429"
@@ -1533,6 +1609,9 @@
           "422": {
             "$ref": "#/components/responses/422"
           },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
           "429": {
             "$ref": "#/components/responses/429"
           },
@@ -1593,6 +1672,9 @@
           },
           "422": {
             "$ref": "#/components/responses/422"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
           },
           "429": {
             "$ref": "#/components/responses/429"
@@ -1659,6 +1741,9 @@
           "422": {
             "$ref": "#/components/responses/422"
           },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
           "429": {
             "$ref": "#/components/responses/429"
           },
@@ -1711,6 +1796,9 @@
           },
           "422": {
             "$ref": "#/components/responses/422"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
           },
           "429": {
             "$ref": "#/components/responses/429"
@@ -1772,6 +1860,9 @@
           "422": {
             "$ref": "#/components/responses/422"
           },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
           "429": {
             "$ref": "#/components/responses/429"
           },
@@ -1828,6 +1919,9 @@
           },
           "422": {
             "$ref": "#/components/responses/422"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
           },
           "429": {
             "$ref": "#/components/responses/429"
@@ -1896,6 +1990,9 @@
           "422": {
             "$ref": "#/components/responses/422"
           },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
           "429": {
             "$ref": "#/components/responses/429"
           },
@@ -1956,6 +2053,9 @@
           },
           "422": {
             "$ref": "#/components/responses/422"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
           },
           "429": {
             "$ref": "#/components/responses/429"
@@ -2022,6 +2122,9 @@
           "422": {
             "$ref": "#/components/responses/422"
           },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
           "429": {
             "$ref": "#/components/responses/429"
           },
@@ -2074,6 +2177,9 @@
           },
           "422": {
             "$ref": "#/components/responses/422"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
           },
           "429": {
             "$ref": "#/components/responses/429"
@@ -2135,6 +2241,9 @@
           "422": {
             "$ref": "#/components/responses/422"
           },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
           "429": {
             "$ref": "#/components/responses/429"
           },
@@ -2192,6 +2301,9 @@
           },
           "422": {
             "$ref": "#/components/responses/422"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
           },
           "429": {
             "$ref": "#/components/responses/429"
@@ -2261,6 +2373,9 @@
           "422": {
             "$ref": "#/components/responses/422"
           },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
           "429": {
             "$ref": "#/components/responses/429"
           },
@@ -2322,6 +2437,9 @@
           },
           "422": {
             "$ref": "#/components/responses/422"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
           },
           "429": {
             "$ref": "#/components/responses/429"
@@ -2389,6 +2507,9 @@
           "422": {
             "$ref": "#/components/responses/422"
           },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
           "429": {
             "$ref": "#/components/responses/429"
           },
@@ -2441,6 +2562,9 @@
           },
           "422": {
             "$ref": "#/components/responses/422"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
           },
           "429": {
             "$ref": "#/components/responses/429"
@@ -2502,6 +2626,9 @@
           "422": {
             "$ref": "#/components/responses/422"
           },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
           "429": {
             "$ref": "#/components/responses/429"
           },
@@ -2558,6 +2685,9 @@
           },
           "422": {
             "$ref": "#/components/responses/422"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
           },
           "429": {
             "$ref": "#/components/responses/429"
@@ -2626,6 +2756,9 @@
           "422": {
             "$ref": "#/components/responses/422"
           },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
           "429": {
             "$ref": "#/components/responses/429"
           },
@@ -2686,6 +2819,9 @@
           },
           "422": {
             "$ref": "#/components/responses/422"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
           },
           "429": {
             "$ref": "#/components/responses/429"
@@ -2752,6 +2888,9 @@
           "422": {
             "$ref": "#/components/responses/422"
           },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
           "429": {
             "$ref": "#/components/responses/429"
           },
@@ -2809,6 +2948,9 @@
           },
           "422": {
             "$ref": "#/components/responses/422"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
           },
           "429": {
             "$ref": "#/components/responses/429"
@@ -2874,6 +3016,9 @@
           },
           "422": {
             "$ref": "#/components/responses/422"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
           },
           "429": {
             "$ref": "#/components/responses/429"
@@ -3982,6 +4127,9 @@
       }
     },
     "responses": {
+      "413": {
+        "description": "Request body exceeds the configured size limit."
+      },
       "400": {
         "description": "Expected a JSON object.",
         "content": {

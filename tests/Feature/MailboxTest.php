@@ -10,6 +10,7 @@ use App\Support\Pfa\Login;
 use App\Support\Pfa\Mailbox;
 use App\Support\PostfixAdmin;
 use Illuminate\Support\Facades\Http;
+use OTPHP\TOTP;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -294,6 +295,121 @@ final class MailboxTest extends TestCase
         }
     }
 
+    public function test_legacy_sessions_require_sign_in_and_logout_keeps_the_other_portal(): void
+    {
+        $this->withSession(['pfa.admin' => ['username' => 'scoped-admin', 'credential' => 'old']])
+            ->get('/main.php')->assertRedirect('/login.php')->assertSessionMissing('pfa.admin');
+        $this->get('/login.php')->assertOk();
+        $this->post('/login.php', ['fUsername' => self::OTHER, 'fPassword' => 'invalid'])
+            ->assertRedirect('/login.php')->assertSessionMissing('pfa.admin');
+        $this->withPortalSession(['pfa.admin.username' => 'scoped-admin', 'pfa.mailbox.username' => self::OWNER]);
+        $this->post('/logout')->assertRedirect('/login.php')->assertSessionMissing('pfa.admin')
+            ->assertSessionHas('pfa.mailbox.username', self::OWNER);
+        $this->post('/users/logout')->assertRedirect('/users/login.php')->assertSessionMissing('pfa.mailbox');
+    }
+
+    public function test_admin_mfa_deadline_and_secret_changes_require_a_new_login(): void
+    {
+        $otp = TOTP::create();
+        $credentials = ['fUsername' => 'scoped-admin', 'fPassword' => 'Admin fixture password123!'];
+        db_update('admin', 'username', 'scoped-admin', [
+            'password' => pacrypt($credentials['fPassword']), 'totp_secret' => $otp->getSecret(),
+        ]);
+        $this->post('/login.php', $credentials)->assertRedirect('/login-mfa.php');
+        $state = session('pfa.admin_pending');
+        self::assertStringNotContainsString($otp->getSecret(), serialize($state));
+        $this->post('/login-mfa.php', ['fTOTP_code' => 'invalid'])->assertRedirect('/login-mfa.php')->assertSessionMissing('pfa.admin');
+        $this->get('/login.php')->assertRedirect('/login-mfa.php');
+        $this->travel(4)->minutes();
+        $this->get('/login-mfa.php')->assertOk();
+        $this->travel(1)->minute();
+        $this->post('/login-mfa.php', ['fTOTP_code' => $otp->now()])->assertRedirect('/login.php')
+            ->assertSessionMissing('pfa.admin_pending')->assertSessionMissing('pfa.admin');
+
+        $this->post('/login.php', $credentials)->assertRedirect('/login-mfa.php');
+        $this->post('/login-mfa.php', ['fTOTP_code' => $otp->now()])->assertRedirect('/main.php');
+        $this->get('/main.php')->assertOk();
+        db_update('admin', 'username', 'scoped-admin', ['totp_secret' => null]);
+        $this->get('/main.php')->assertRedirect('/login.php')->assertSessionMissing('pfa.admin');
+    }
+
+    public function test_mailbox_mfa_expires_independently_of_admin_session(): void
+    {
+        global $CONF;
+        $CONF['portal_mfa_minutes'] = 2;
+        $otp = TOTP::create();
+        db_update('mailbox', 'username', self::OWNER, ['totp_secret' => $otp->getSecret()]);
+        $this->withPortalSession(['pfa.admin.username' => 'scoped-admin']);
+        $credentials = ['fUsername' => self::OWNER, 'fPassword' => 'Original fixture password'];
+        $this->post('/users/login.php', $credentials)->assertRedirect('/users/login-mfa.php');
+        $this->travel(2)->minutes();
+        $this->get('/users/login-mfa.php')->assertRedirect('/users/login.php')
+            ->assertSessionMissing('pfa.mailbox_pending')->assertSessionHas('pfa.admin.username', 'scoped-admin');
+        $this->post('/users/login.php', $credentials)->assertRedirect('/users/login-mfa.php');
+        db_update('mailbox', 'username', self::OWNER, ['totp_secret' => TOTP::create()->getSecret()]);
+        $this->post('/users/login-mfa.php', ['fTOTP_code' => $otp->now()])->assertRedirect('/users/login.php');
+    }
+
+    public function test_totp_self_service_requires_current_code_and_ends_session(): void
+    {
+        $otp = TOTP::create();
+        db_update('mailbox', 'username', self::OWNER, ['totp_secret' => $otp->getSecret()]);
+        $this->withPortalSession(['pfa.mailbox.username' => self::OWNER]);
+        $url = '/users/totp.php';
+        $form = ['action' => 'disable', 'fPassword_current' => 'Original fixture password'];
+        $this->get($url)->assertOk()->assertSee('fTOTP_current');
+        $this->post($url, $form)->assertOk()->assertViewHas('errors', fn ($errors) => count($errors) > 0);
+        $this->post($url, $form + ['fTOTP_current' => $otp->now()])
+            ->assertRedirect('/users/login.php')->assertSessionMissing('pfa.mailbox');
+        self::assertNull(db_query_one('SELECT totp_secret FROM test_managed_mailboxes WHERE username = ?', [self::OWNER])['totp_secret']);
+    }
+
+    public function test_totp_replacement_verifies_both_authenticators_and_limits_retries(): void
+    {
+        $otp = TOTP::create();
+        db_update('mailbox', 'username', self::OWNER, ['totp_secret' => $otp->getSecret()]);
+        $this->withPortalSession(['pfa.mailbox.username' => self::OWNER]);
+        $url = '/users/totp.php';
+        $view = $this->get($url)->assertOk();
+        $this->withCookie(session()->getName(), session()->getId());
+        $next = TOTP::create($view->viewData('secret'));
+        $form = ['action' => 'enable', 'enrollment' => $view->viewData('challenge'), 'fPassword_current' => 'Original fixture password'];
+        for ($i = 0; $i < 8; $i++) {
+            $this->post($url, $form + ['fTOTP_code' => $next->now(), 'fTOTP_current' => 'bad'])->assertOk();
+        }
+        $this->post($url, $form)->assertStatus(429);
+        $this->travel(61)->seconds();
+        $this->post($url, $form + ['fTOTP_code' => 'bad', 'fTOTP_current' => $otp->now()])->assertOk();
+        $this->post($url, $form + ['fTOTP_code' => $next->now(), 'fTOTP_current' => $otp->now()])
+            ->assertRedirect('/users/login.php')->assertSessionMissing('pfa.mailbox');
+        self::assertSame($next->getSecret(), db_query_one('SELECT totp_secret FROM test_managed_mailboxes WHERE username = ?', [self::OWNER])['totp_secret']);
+    }
+
+    public function test_active_sessions_cannot_extend_the_absolute_deadline(): void
+    {
+        global $CONF;
+        $CONF['portal_session_minutes'] = 15;
+        $this->withPortalSession(['pfa.admin.username' => 'scoped-admin', 'pfa.mailbox.username' => self::OWNER]);
+        $this->travel(14)->minutes();
+        $this->get('/main.php')->assertOk();
+        $this->get('/users/main.php')->assertOk();
+        $this->travel(1)->minute();
+        $this->get('/main.php')->assertRedirect('/login.php')->assertSessionMissing('pfa.admin');
+        $this->get('/users/main.php')->assertRedirect('/users/login.php')->assertSessionMissing('pfa.mailbox');
+    }
+
+    public function test_privilege_changes_rotate_or_end_the_admin_session(): void
+    {
+        db_update('admin', 'username', 'scoped-admin', ['superadmin' => true]);
+        $this->withPortalSession(['pfa.admin.username' => 'scoped-admin']);
+        $before = session()->getId();
+        db_update('admin', 'username', 'scoped-admin', ['superadmin' => false]);
+        $this->get('/main.php')->assertOk()->assertSessionHas('pfa.admin.was_superadmin', false);
+        self::assertNotSame($before, session()->getId());
+        db_update('admin', 'username', 'scoped-admin', ['superadmin' => true]);
+        $this->get('/list.php?table=admin')->assertRedirect('/login.php')->assertSessionMissing('pfa.admin');
+    }
+
     public function test_earlier_mailbox_sessions_require_sign_in_after_password_change(): void
     {
         $original = 'Original fixture password';
@@ -348,6 +464,8 @@ final class MailboxTest extends TestCase
         $this->post($url)->assertForbidden();
 
         db_update('admin', 'username', 'scoped-admin', ['superadmin' => true]);
+        $this->get($url)->assertRedirect('/login.php')->assertSessionMissing('pfa.admin');
+        $this->withPortalSession(['pfa.admin.username' => 'scoped-admin', 'pfa.language' => 'en']);
         $CONF['backup'] = 'NO';
         $this->get($url)->assertNotFound();
         $this->post($url)->assertNotFound();

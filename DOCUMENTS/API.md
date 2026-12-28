@@ -70,8 +70,50 @@ is consumed after successful creation. Refreshing the page cannot issue
 another token or reveal the key again. If you lose the key, renew the token.
 
 Renewal invalidates the previous key and keeps only permissions still allowed
-by the current role. Revocation removes the selected token immediately. Any
-previously created duplicates must be revoked individually.
+by the current role. Revocation removes the selected token immediately. Confirm **Revoke all tokens**
+to remove every key belonging to the signed-in administrator, including
+duplicates. Other administrators keep their own tokens.
+
+Successful password recovery revokes all keys in the password transaction.
+Changing a password normally preserves integrations unless
+`api_revoke_on_password_change` is enabled. Disabling or deleting an account
+revokes its keys. Role and domain changes continue to affect access on the
+next request.
+
+### Token policy
+
+Override these defaults in `pfa-config/config.local.php`. No additional
+schema revision is needed beyond 1862.
+
+| Setting | Default | Effect |
+| --- | --- | --- |
+| api_max_tokens | 10 | Active tokens per administrator. Rotation replaces one key. If already over the limit, revoke excess keys before issuing more. |
+| api_idle_days | 0 | Optional inactivity timeout in days, measured from last use or creation. Zero disables it. Enabling this can expire existing integrations immediately. |
+| api_require_totp | false | Require TOTP enrollment and verification to create or renew a key. Enable TOTP and enroll administrators first. |
+| api_revoke_on_password_change | false | Also revoke keys on routine password changes. |
+| api_notify_issuance | false | Send creation and renewal notices to the administrator's email login through PFA SMTP. Configure admin_email and SMTP first. |
+| api_docs_enabled | true | When false, hide Swagger UI and OpenAPI, return null for documentation in GET /api/v1 and keep token management available. |
+| api_max_request_bytes | 1048576 | Reject larger request bodies with HTTP 413. Also enforce a size limit before PHP at the proxy or web server. |
+
+The token page displays the last authenticated IP from the application
+cache when available. This display can disappear after cache eviction or
+30 days. Consult the audit log for historical activity. Notifications include
+the action, client IP and time, never the key. Delivery failures are logged
+as token.notification and do not undo issuance.
+
+### Automatic token cleanup
+
+Expired keys immediately stop working, disappear from the token list and
+no longer count toward the limit. The first portal or API request after
+the cleanup interval removes expired and idle keys across all administrators.
+Without traffic, deletion waits for the next request. No cron entry, worker
+or Laravel scheduler is required.
+
+Set api_cleanup_interval_minutes in pfa-config/config.local.php to change
+the default of 60 minutes (minimum 1). A cache lock prevents simultaneous
+cleanup. Use shared persistent cache across application servers. Clearing
+the cache can trigger an earlier cleanup. No cleanup runs while the API
+is disabled.
 
 ## Phase 4 — API security
 
@@ -97,6 +139,7 @@ Use positive integers. The budgets count attempts over 60 seconds.
 | api_ip_rate_limit | 120 | Each client address, including anonymous requests |
 | api_global_rate_limit | 600 | API routes sharing a cache, including failed requests |
 | api_auth_failure_limit | 10 | HTTP 401 and 403 responses per address |
+| api_delete_limit | 10 | DELETE requests across all tokens of the same administrator |
 | api_issuance_limit | 5 | Creation and renewal attempts combined per administrator |
 
 Exhausted budgets return 429 and a Retry-After header in seconds. Limits

@@ -82,6 +82,13 @@ password for SQLite. Review `database_port`, `database_prefix` and
 `database_tables` in `pfa-config/config.inc.php` if you need overrides.
 Keep database credentials, SMTP delivery settings and hooks in the local PHP file.
 
+For portal delivery, set `smtp_type` to plain, starttls, tls or ssl and use a port
+from 1 to 65535. The portal applies a 30-second socket timeout. Vacation uses
+its own SMTP timeout. Both readers reject incomplete replies, replies with
+different status codes across lines, more than 64 lines or more than 512 bytes
+per line including the line ending. Check the relay logs for detailed rejection
+messages. The application omits remote reply text from SMTP errors.
+
 Review these settings before creating accounts:
 
 | Setting | Where to set it | Purpose |
@@ -273,6 +280,32 @@ FILESYSTEM_DISK=local
   example indices are placeholders. Set credentials if Redis requires them.
 - If Laravel configuration is cached, run php artisan config:clear after
   changing .env.
+
+## Portal sessions and TOTP
+
+Existing web sessions will require sign-in after this update. The mailbox and
+administrator portals have independent deadlines. In pfa-config/config.local.php
+you can override these defaults with positive whole minutes.
+
+    $CONF['portal_session_minutes'] = 720;
+    $CONF['portal_mfa_minutes'] = 5;
+
+The session deadline starts at password verification and does not move with
+activity. SESSION_LIFETIME in .env still controls inactivity. The shorter
+deadline wins. The second factor must be completed within five minutes by
+default. Returning to the form does not restart the timer.
+
+Changing a password or TOTP secret ends earlier portal sessions on their next
+request. Enabling, replacing or disabling TOTP signs the user out. To replace
+an authenticator, keep the original device until you have confirmed both
+codes. Disabling TOTP requires the current code and password. If a device is
+lost, use the existing authorized TOTP reset process. After eight unsuccessful
+settings submissions per portal, account and IP in one minute, wait for the
+limit to reset.
+
+Promotion to global administrator requires a fresh sign-in. Demotion rotates
+the session ID and applies the reduced permissions immediately. Web session
+limits do not change the [API token policy](DOCUMENTS/API.md#token-policy).
 
 ## Optional SQL download
 

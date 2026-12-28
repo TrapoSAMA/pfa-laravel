@@ -88,6 +88,8 @@ $PALANG['api_last_used'] = 'Son kullanım'; # XXX
 $PALANG['api_once'] = 'Belirteci şimdi kopyalayın. Yalnızca bir kez gösterilir.'; # XXX
 $PALANG['api_create'] = 'Oluştur'; # XXX
 $PALANG['api_replace'] = 'Belirteç yenilenip eski anahtar geçersiz kılınsın mı?'; # XXX
+$PALANG['api_revoke_all'] = 'Tüm belirteçleri iptal et'; # XXX
+$PALANG['api_token_limit'] = 'Belirteç sınırına ulaşıldı'; # XXX
 $PALANG['pMenu_viewlog'] = 'Logları İncele';
 $PALANG['pMenu_logout'] = 'Çıkış';
 
@@ -241,6 +243,8 @@ $PALANG['pUsersMain_totp'] = 'Zaman tabanlı One-time Şifrenizi Değiştirin';
 $PALANG['pTOTP_secret'] = 'TOTP sırrı';
 $PALANG['pTOTP_code'] = 'TOTP kodu';
 $PALANG['pTOTP_code_only'] = 'Enter the 6 digit code from your authenticator app'; # XXX
+$PALANG['pTOTP_current_code'] = 'Mevcut TOTP kodu'; # XXX
+$PALANG['pTOTP_new_code'] = 'Yeni TOTP kodu'; # XXX
 $PALANG['pTOTP_secret_result_error'] = 'TOTP sırrını değiştiremez';
 $PALANG['change_TOTP'] = 'TOTP ayarlarını değiştirin';
 $PALANG['pTOTP_code_text'] = 'Hesabınız için TOTP kimlik doğrulamasını etkinleştirmek üzere yukarıdaki resmi tarayın ve görüntülenen güncel kodu girin.';

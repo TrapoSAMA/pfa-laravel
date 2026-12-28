@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Support\Pfa;
 
+use App\Models\AdminAccessToken;
 use DomainException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
@@ -37,15 +38,58 @@ final class ApiSecurity
         return $networks === null || IpUtils::checkIp($ip, explode(',', $networks));
     }
 
+    public static function limit(string $setting, int $minimum = 1): int
+    {
+        $value = filter_var(Config::read($setting), FILTER_VALIDATE_INT, ['options' => ['min_range' => $minimum]]);
+
+        return is_int($value) ? $value : $minimum;
+    }
+
     public static function retryAfter(string $key, string $setting, bool $consume = true): int
     {
         $key = 'pfa-api:'.$key;
-        $limit = filter_var(Config::read($setting), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 1;
-        if (! RateLimiter::tooManyAttempts($key, $limit) && (! $consume || RateLimiter::hit($key, 60) <= $limit)) {
+        $limit = self::limit($setting);
+        if (! RateLimiter::tooManyAttempts($key, $limit) && (! $consume || RateLimiter::increment($key, 60) <= $limit)) {
             return 0;
         }
 
         return max(1, RateLimiter::availableIn($key));
+    }
+
+    private static function ipKey(string $actor, int $id): string
+    {
+        return 'pfa-api:last-ip:'.hash('sha256', $actor.':'.$id);
+    }
+
+    public static function recordAddress(string $actor, int $id, string $ip): void
+    {
+        $key = self::ipKey($actor, $id);
+        if (Cache::get($key) !== $ip) {
+            Cache::put($key, $ip, now()->addDays(30));
+        }
+    }
+
+    /** @param list<AdminAccessToken> $tokens
+     * @return array<int, string>
+     */
+    public static function addresses(array $tokens): array
+    {
+        if ($tokens === []) {
+            return [];
+        }
+        $keys = [];
+        foreach ($tokens as $token) {
+            $keys[$token->id] = self::ipKey($token->tokenable_id, $token->id);
+        }
+        $values = Cache::many(array_values($keys));
+        $addresses = [];
+        foreach ($keys as $id => $key) {
+            if (is_string($values[$key] ?? null)) {
+                $addresses[$id] = $values[$key];
+            }
+        }
+
+        return $addresses;
     }
 
     public static function audit(string $operation, string $ip, int $status, ?string $actor = null, ?int $id = null): void

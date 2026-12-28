@@ -45,16 +45,17 @@ final class ApiTokensController
 
                 return redirect()->route('postfixadmin.admin.api_tokens', [], 303);
             }
-            if ($action !== 'create' && (! is_int($id) || $id < 1)) {
+            if (in_array($action, ['renew', 'revoke'], true) && (! is_int($id) || $id < 1)) {
                 abort(400);
             }
-            if (! in_array($action, ['create', 'renew', 'revoke'], true)) {
+            if (! in_array($action, ['create', 'renew', 'revoke', 'revoke_all'], true)) {
                 abort(400);
             }
             $ip = (string) $request->ip();
             $operation = 'token.'.$action;
-            $retry = ApiSecurity::retryAfter('admin:'.hash('sha256', $username).($action === 'revoke' ? ':revoke' : ':issue'),
-                $action === 'revoke' ? 'api_rate_limit' : 'api_issuance_limit');
+            $revoking = in_array($action, ['revoke', 'revoke_all'], true);
+            $retry = ApiSecurity::retryAfter('admin:'.hash('sha256', $username).($revoking ? ':revoke' : ':issue'),
+                $revoking ? 'api_rate_limit' : 'api_issuance_limit');
             if ($retry > 0) {
                 ApiSecurity::audit($operation, $ip, 429, $username);
                 abort(429, 'Too many requests.', ['Retry-After' => (string) $retry]);
@@ -67,6 +68,13 @@ final class ApiTokensController
                 abort(400);
             }
             try {
+                if ($action === 'revoke_all') {
+                    $manager->revokeMine();
+                    $session->forget($key);
+                    ApiSecurity::audit($operation, $ip, 303, $username);
+
+                    return redirect()->route('postfixadmin.admin.api_tokens', [], 303);
+                }
                 if ($action === 'revoke') {
                     $manager->revoke((int) $id);
                     ApiSecurity::audit($operation, $ip, 303, $username, (int) $id);
@@ -78,6 +86,9 @@ final class ApiTokensController
                     'renew' => $manager->renew((int) $id, $days ?: 0, $code),
                 };
                 ApiSecurity::audit($operation, $ip, 303, $username, (int) explode('|', $secret, 2)[0]);
+                if (Config::bool('api_notify_issuance')) {
+                    $manager->notifyIssuance($action === 'renew', $ip);
+                }
                 // Consume the form before redirecting so replaying a POST cannot issue a second token.
                 $session->forget($key.'.form');
                 $session->flash($key.'.issued', Crypt::encryptString($secret));
@@ -88,7 +99,9 @@ final class ApiTokensController
                 throw $exception;
             } catch (DomainException $exception) {
                 ApiSecurity::audit($operation, $ip, 422, $username);
-                $error = Config::lang_f('invalid_value_given', $labels[$exception->getMessage()]);
+                $error = $exception->getMessage() === 'api_token_limit'
+                    ? $labels['api_token_limit'].' ('.ApiSecurity::limit('api_max_tokens').')'
+                    : Config::lang_f('invalid_value_given', $labels[$exception->getMessage()]);
             }
         } elseif ($request->isMethod('GET')) {
             $issued = $session->pull($key.'.issued');
@@ -102,8 +115,12 @@ final class ApiTokensController
             $session->put($key.'.form', $formId);
         }
 
+        $tokens = $manager->tokens();
+
         return response()->view('postfixadmin.api-tokens', [
-            'language' => $language, 'labels' => $labels, 'tokens' => $manager->tokens(),
+            'language' => $language, 'labels' => $labels, 'tokens' => $tokens,
+            'addresses' => ApiSecurity::addresses($tokens),
+            'docsEnabled' => Config::bool('api_docs_enabled'),
             'available' => $manager->available(), 'maxDays' => AdminTokens::MAX_DAYS,
             'requiresTotp' => $manager->requiresTotp(), 'formId' => $formId, 'secret' => $secret, 'error' => $error,
         ], $error === null ? 200 : 422);

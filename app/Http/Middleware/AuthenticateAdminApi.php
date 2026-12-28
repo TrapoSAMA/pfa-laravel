@@ -6,6 +6,7 @@ namespace App\Http\Middleware;
 
 use App\Models\AdminAccessToken;
 use App\Models\ApiAdmin;
+use App\Support\Pfa\AdminTokens;
 use App\Support\Pfa\ApiSecurity;
 use App\Support\Pfa\Config;
 use App\Support\PostfixAdmin;
@@ -32,7 +33,10 @@ final class AuthenticateAdminApi
             $this->throttle('ip:'.$ip, 'api_ip_rate_limit');
             $this->throttle('global', 'api_global_rate_limit');
             abort_unless($request->isSecure(), 403, 'HTTPS required.');
+            $maxBytes = ApiSecurity::limit('api_max_request_bytes');
+            abort_if((int) $request->header('Content-Length') > $maxBytes || strlen($request->getContent()) > $maxBytes, 413);
             abort_if(check_db_version(false) < 1862, 503);
+            AdminTokens::pruneIfDue();
             // Only the named availability route is public. Keep the shared limits and audit.
             if ($request->routeIs('api.v1.index')) {
                 $response = $next($request);
@@ -49,9 +53,13 @@ final class AuthenticateAdminApi
             $id = $token->id;
             abort_unless(ApiSecurity::permits($token->allowed_ips, $ip), 403);
             $this->throttle('token:'.$id, 'api_rate_limit');
+            if ($request->isMethod('DELETE')) {
+                $this->throttle('delete:'.hash('sha256', $actor), 'api_delete_limit');
+            }
             if ($token->last_used_at === null || $token->last_used_at->lt(now()->subMinute())) {
                 $token->forceFill(['last_used_at' => now()])->save();
             }
+            ApiSecurity::recordAddress($actor, $id, $ip);
             Auth::shouldUse('sanctum');
             $response = $next($request);
             $status = $response->getStatusCode();

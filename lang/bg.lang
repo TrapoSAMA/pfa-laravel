@@ -88,6 +88,8 @@ $PALANG['api_last_used'] = 'Последна употреба'; # XXX
 $PALANG['api_once'] = 'Копирайте токена сега. Показва се само веднъж.'; # XXX
 $PALANG['api_create'] = 'Създаване'; # XXX
 $PALANG['api_replace'] = 'Да се поднови ли токенът и да се анулира ли старият ключ?'; # XXX
+$PALANG['api_revoke_all'] = 'Отмяна на всички токени'; # XXX
+$PALANG['api_token_limit'] = 'Достигнат е лимитът за токени'; # XXX
 $PALANG['pMenu_viewlog'] = 'Преглед на Log';
 $PALANG['pMenu_logout'] = 'Изход';
 
@@ -241,6 +243,8 @@ $PALANG['pUsersMain_totp'] = 'Setup your Time-based One-time Password'; # XXX
 $PALANG['pTOTP_secret'] = 'TOTP secret'; # XXX
 $PALANG['pTOTP_code'] = 'TOTP code'; # XXX
 $PALANG['pTOTP_code_only'] = 'Enter the 6 digit code from your authenticator app'; # XXX
+$PALANG['pTOTP_current_code'] = 'Текущ TOTP код'; # XXX
+$PALANG['pTOTP_new_code'] = 'Нов TOTP код'; # XXX
 $PALANG['pTOTP_secret_result_error'] = 'Could not change TOTP secret'; # XXX
 $PALANG['change_TOTP'] = 'Change TOTP settings'; # XXX
 $PALANG['pTOTP_code_text'] = 'Scan the above image and enter the current code shown, in order to enable TOTP auth for your account.'; # XXX

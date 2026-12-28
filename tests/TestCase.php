@@ -16,8 +16,9 @@ abstract class TestCase extends BaseTestCase
             }
 
             $table = table_by_key($portal);
-            $account = db_query_one("SELECT username, password FROM $table WHERE username = ?", [$session[$key]]);
-            $session["pfa.$portal"] = PortalSession::fromAccount($account);
+            $role = $portal === 'admin' ? ', superadmin' : '';
+            $account = db_query_one("SELECT username, password, totp_secret$role FROM $table WHERE username = ?", [$session[$key]]);
+            $session["pfa.$portal"] = PortalSession::fromAccount($portal, $account);
             unset($session[$key]);
         }
 

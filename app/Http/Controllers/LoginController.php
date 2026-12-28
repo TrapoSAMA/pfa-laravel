@@ -4,16 +4,16 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
-use App\Support\PortalSession;
-use App\Support\PostfixAdmin;
-use Config;
-use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\RateLimiter;
-use Illuminate\View\View;
+use App\Support\Pfa\Config;
 use App\Support\Pfa\Languages;
 use App\Support\Pfa\Login;
 use App\Support\Pfa\TotpPf;
+use App\Support\PortalSession;
+use App\Support\PostfixAdmin;
+use Illuminate\Contracts\View\View;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 
 final class LoginController
 {
@@ -29,7 +29,8 @@ final class LoginController
         }
 
         $request->session()->forget("pfa.$portal");
-        $language = $request->session()->get('pfa.language', Languages::check_language(false));
+        $language = $request->session()->get('pfa.language');
+        $language = is_string($language) ? $language : Languages::check_language(false);
 
         return view('postfixadmin.login', [
             'portal' => $portal,
@@ -69,7 +70,7 @@ final class LoginController
         $login = new Login($portal);
         $account = $username !== '' && is_string($password) ? $login->verifiedAccount($username, $password) : null;
         if ($account === null) {
-            RateLimiter::hit($key, 60);
+            RateLimiter::increment($key, 60);
             error_log(sprintf(
                 'PostfixAdmin %s login failed (username: %s, ip_address: %s)',
                 $portal === 'admin' ? 'admin' : 'user',
@@ -83,7 +84,7 @@ final class LoginController
         RateLimiter::clear($key);
         $request->session()->regenerate(true);
 
-        $state = PortalSession::fromAccount($account);
+        $state = PortalSession::fromAccount($portal, $account);
         if ((new TotpPf($portal, $login))->usesTOTP($state['username'])) {
             $request->session()->put("pfa.{$portal}_pending", $state);
 
@@ -98,7 +99,7 @@ final class LoginController
         $portal = $this->portal($request);
         $this->checkSchema();
         $state = $request->session()->get("pfa.{$portal}_pending");
-        $username = $state['username'] ?? null;
+        $username = is_array($state) ? ($state['username'] ?? null) : null;
 
         if (! is_string($username) || ! Config::bool('totp')) {
             $request->session()->forget("pfa.{$portal}_pending");
@@ -108,7 +109,8 @@ final class LoginController
             );
         }
 
-        $language = $request->session()->get('pfa.language', Languages::check_language(false));
+        $language = $request->session()->get('pfa.language');
+        $language = is_string($language) ? $language : Languages::check_language(false);
 
         return view('postfixadmin.mfa', [
             'portal' => $portal,
@@ -122,7 +124,7 @@ final class LoginController
         $portal = $this->portal($request);
         $this->checkSchema();
         $state = $request->session()->get("pfa.{$portal}_pending");
-        $username = $state['username'] ?? null;
+        $username = is_array($state) ? ($state['username'] ?? null) : null;
 
         if (! is_string($username) || ! Config::bool('totp')) {
             $request->session()->forget("pfa.{$portal}_pending");
@@ -136,7 +138,7 @@ final class LoginController
         $code = $request->input('fTOTP_code');
         $totp = new TotpPf($portal, new Login($portal));
         if (! is_string($code) || ! preg_match('/\A[0-9]{6}\z/', $code) || ! $totp->checkUserTOTP($username, $code)) {
-            RateLimiter::hit($key, 60);
+            RateLimiter::increment($key, 60);
             error_log(sprintf(
                 'PostfixAdmin %s second factor login failed (username: %s, ip_address: %s)',
                 $portal === 'admin' ? 'admin' : 'user',
@@ -171,12 +173,12 @@ final class LoginController
         abort_unless($this->backend->hasSupportedSchema(), 503);
     }
 
-    /** @param array{username: string, credential: string, was_superadmin: bool} $state */
-    private function complete(Request $request, array $state): RedirectResponse
+    private function complete(Request $request, mixed $state): RedirectResponse
     {
         $portal = $this->portal($request);
         $request->session()->forget("pfa.{$portal}_pending");
-        abort_if(PortalSession::current($portal, $state) === null, 403);
+        $state = PortalSession::current($portal, $state, $request->routeIs('postfixadmin.*.mfa.confirm'));
+        abort_if($state === null, 403);
         $request->session()->regenerate(true);
         $request->session()->put("pfa.$portal", $state);
 

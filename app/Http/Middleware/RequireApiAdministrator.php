@@ -25,6 +25,7 @@ final class RequireApiAdministrator
         }
         app(PostfixAdmin::class)->boot();
         abort_unless(Config::bool('api_enabled'), 404);
+        abort_unless($request->routeIs('postfixadmin.admin.api_tokens') || Config::bool('api_docs_enabled'), 404);
         abort_unless($request->isSecure(), 403, 'HTTPS required.');
         abort_if(check_db_version(false) < 1862, 503);
 

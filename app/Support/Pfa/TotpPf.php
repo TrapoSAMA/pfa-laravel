@@ -45,6 +45,9 @@ class TotpPf
      */
     public function generate(string $username): array
     {
+        if ($username === '') {
+            throw new \InvalidArgumentException('Missing account name.');
+        }
         $totp = TOTP::create();
         $totp->setLabel($username);
         $totp->setIssuer('Postfix Admin');
@@ -140,8 +143,11 @@ class TotpPf
      */
     public function checkTOTP(string $secret, string $code): bool
     {
+        if ($secret === '' || !preg_match('/\A[0-9]{6}\z/', $code)) {
+            return false;
+        }
         $totp = TOTP::create($secret);
-        return $totp->now() == $code;
+        return hash_equals($totp->now(), $code);
     }
 
     public function removeTotpFromUser(string $username): void
@@ -191,13 +197,17 @@ class TotpPf
      * @return bool True on success
      * @throws \Exception If the password is incorrect, database update fails, or post-change script fails
      */
-    public function changeTOTP_secret(string $username, ?string $TOTP_secret, string $password): bool
+    public function changeTOTP_secret(string $username, ?string $TOTP_secret, string $password, #[\SensitiveParameter] string $currentCode): bool
     {
         list(/*NULL*/, $domain) = explode('@', $username);
 
         /* should we need to do a login check here, if it's an admin removing the TOTP requirement */
         if (!$this->login->login($username, $password)) {
             throw new \Exception(Config::Lang('pPassword_password_current_text_error'));
+        }
+
+        if ($this->usesTOTP($username) && !$this->checkUserTOTP($username, $currentCode)) {
+            return false;
         }
 
         $set = [
@@ -222,6 +232,9 @@ class TotpPf
 
         $cmdarg1 = escapeshellarg($username);
         $cmdarg2 = escapeshellarg($domain);
+        if (!is_string($cmd_pw)) {
+            throw new \InvalidArgumentException('Expected a script path.');
+        }
         $command = "$cmd_pw $cmdarg1 $cmdarg2 2>&1";
         $stdin = ($TOTP_secret !== null) ? $TOTP_secret . "\0" : "\0";
 

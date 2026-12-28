@@ -4,7 +4,23 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ## Unreleased
 
+### Integration security
+
+- Limit SMTP replies in the portal and Vacation to 64 lines of 512 bytes each. Reject incomplete or inconsistent replies and omit server reply text from errors.
+- Validate portal SMTP settings before connecting and set a 30-second socket timeout.
+- Redact sensitive parameters in PHP traces for mail delivery, Fetchmail, DKIM and external commands. Omit command arguments from process startup errors. No schema change required.
+
+### Portal security
+
+- Require fresh web sign-in after upgrading. Limit administrator and mailbox sessions to 12 hours and pending TOTP sign-ins to five minutes by default. See [session settings](INSTALL.md#portal-sessions-and-totp) for overrides.
+- Invalidate earlier sessions after TOTP changes. Verify the existing authenticator before disabling or replacing it, check the new code during replacement, and limit repeated settings attempts. Label the two codes separately in all 36 catalogs.
+- Require sign-in after promotion to global administrator. Rotate the session ID on demotion and retain only current access. Add regression tests for session deadlines, privilege changes and TOTP management. No schema update required.
+
 ### Added
+
+- Add account-wide token revocation, last authenticated IP display and localized controls in all 36 catalogs. Successful administrator password recovery revokes tokens. Routine password changes can opt in.
+- Limit active tokens to 10 per administrator, DELETE requests to 10 per administrator per minute and request bodies to 1 MiB by default. Update the OpenAPI contract and add regression tests for these controls.
+- Add optional idle expiry, mandatory TOTP enrollment for issuance, SMTP issuance notices and a separate Swagger UI switch. [Automatic cleanup](DOCUMENTS/API.md#automatic-token-cleanup) runs on the first portal or API request after 60 minutes by default. Expired keys disappear immediately without cron. No schema upgrade is required from revision 1862.
 
 - Show a copyable API base URL on the administrator token page. Add a public HTTPS availability check at `GET /api/v1` when enabled, with rate limits and audit logging. All other operations still require a bearer token.
 

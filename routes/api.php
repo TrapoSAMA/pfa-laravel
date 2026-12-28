@@ -7,6 +7,7 @@ use App\Http\Middleware\AuthenticateAdminApi;
 use App\Models\ApiAdmin;
 use App\Support\Pfa\AdminApiAccess;
 use App\Support\Pfa\ApiResources;
+use App\Support\Pfa\Config;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -16,7 +17,7 @@ Route::prefix('v1')->middleware(AuthenticateAdminApi::class)->group(function ():
         'version' => 'v1',
         'status' => 'ok',
         'authentication' => 'Bearer',
-        'documentation' => route('postfixadmin.admin.api_docs'),
+        'documentation' => Config::bool('api_docs_enabled') ? route('postfixadmin.admin.api_docs') : null,
     ], 200, ['Cache-Control' => 'no-store, private']))->name('api.v1.index');
 
     Route::get('me', static function (Request $request) {

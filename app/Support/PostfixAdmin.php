@@ -75,6 +75,12 @@ final class PostfixAdmin
     {
         $this->boot();
 
+        return $this->loadedSchemaRevision();
+    }
+
+    /** Read the revision after boot without resetting request-specific labels. */
+    public function loadedSchemaRevision(): ?int
+    {
         $table = table_by_key('config');
         $row = db_query_one("SELECT value FROM $table WHERE name = :name", ['name' => 'version']);
 

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Models\AdminAccessToken;
+use App\Models\ApiAdmin;
 use App\Support\AdminPassword;
 use App\Support\Pfa\Login;
 use App\Support\PostfixAdmin;
@@ -74,6 +76,10 @@ final class AdminPasswordTest extends TestCase
 
     public function test_direct_change_checks_credentials_policy_and_exact_confirmation(): void
     {
+        global $CONF;
+        $CONF['api_revoke_on_password_change'] = true;
+        app(PostfixAdmin::class)->labels('en');
+        $apiKey = ApiAdmin::findOrFail(self::ADMIN)->createToken('change');
         $service = app(AdminPassword::class);
         $login = new Login('admin');
         self::assertArrayNotHasKey('password', $service->find(self::ADMIN) ?? []);
@@ -85,7 +91,9 @@ final class AdminPasswordTest extends TestCase
         self::assertSame([], db_query_all('SELECT action FROM test_log'));
         self::assertTrue($login->login(self::ADMIN, self::CURRENT));
 
+        self::assertNotNull(AdminAccessToken::findToken($apiKey->plainTextToken));
         self::assertSame([], $service->change(self::ADMIN, self::CURRENT, self::NEXT, self::NEXT));
+        self::assertNull(AdminAccessToken::findToken($apiKey->plainTextToken));
         self::assertTrue($login->login(self::ADMIN, self::NEXT));
         self::assertFalse($login->login(self::ADMIN, trim(self::NEXT)));
         self::assertTrue($login->login(self::OTHER, self::CURRENT));
