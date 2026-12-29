@@ -79,6 +79,42 @@ final class AdminTest extends TestCase
         parent::tearDown();
     }
 
+    public function test_legacy_assignment_neither_grants_access_nor_survives_upgrade(): void
+    {
+        db_insert('domain', ['domain' => 'ALL', 'description' => '', 'transport' => ''], throw_exceptions: true);
+        foreach (['ALL', 'allowed.test'] as $domain) {
+            db_insert('domain_admins', ['username' => self::OTHER, 'domain' => $domain], ['created'], true);
+        }
+        self::assertFalse(check_owner(self::OTHER, 'other.test'));
+        self::assertFalse(check_owner(self::ADMIN, 'ALL'));
+        self::assertSame(['allowed.test'], list_domains_for_admin(self::OTHER));
+        db_connect()->exec("UPDATE test_config SET value = '1862' WHERE name = 'version'");
+        ob_start();
+        try {
+            self::assertTrue(_do_upgrade(1862));
+        } finally {
+            ob_end_clean();
+        }
+        self::assertSame([], db_query_all("SELECT domain FROM test_domain WHERE domain = 'ALL'"));
+        self::assertSame(['allowed.test'], array_column(db_query_all('SELECT domain FROM test_domain_admins'), 'domain'));
+        self::assertSame(['allowed.test', 'other.test'], list_domains_for_admin(self::ADMIN));
+        self::assertSame(['allowed.test'], list_domains_for_admin(self::OTHER));
+    }
+
+    public function test_failed_cleanup_rolls_back_assignments(): void
+    {
+        db_insert('domain', ['domain' => 'ALL', 'description' => '', 'transport' => ''], throw_exceptions: true);
+        db_insert('domain_admins', ['username' => self::ADMIN, 'domain' => 'ALL'], ['created'], true);
+        db_connect()->exec("CREATE TRIGGER reject_cleanup BEFORE DELETE ON test_domain BEGIN SELECT RAISE(ABORT, 'fixture'); END");
+        try {
+            upgrade_1863();
+            self::fail('Expected cleanup to fail.');
+        } catch (\PDOException $error) {
+            self::assertStringContainsString('fixture', $error->getMessage());
+        }
+        self::assertSame(['ALL'], array_column(db_query_all('SELECT domain FROM test_domain_admins'), 'domain'));
+    }
+
     public function test_setup_renders_before_and_after_configuration(): void
     {
         global $CONF;
@@ -115,7 +151,7 @@ final class AdminTest extends TestCase
         self::assertFalse($invalid['saved']);
         self::assertArrayHasKey('password2', $invalid['errors']);
 
-        db_connect()->exec("CREATE TRIGGER reject_assignment BEFORE INSERT ON test_domain_admins WHEN NEW.domain = 'ALL' BEGIN SELECT RAISE(ABORT, 'fixture'); END");
+        db_connect()->exec("CREATE TRIGGER reject_assignment BEFORE INSERT ON test_domain_admins WHEN NEW.domain = 'allowed.test' BEGIN SELECT RAISE(ABORT, 'fixture'); END");
         self::assertFalse($admin->create($target, $values)['saved']);
         self::assertSame([], db_query_all("SELECT username FROM test_administrators WHERE username = '$target'"));
         self::assertSame([], db_query_all("SELECT domain FROM test_domain_admins WHERE username = '$target'"));
@@ -124,7 +160,11 @@ final class AdminTest extends TestCase
 
         self::assertTrue($admin->create($target, $values)['saved']);
         self::assertTrue((new Login('admin'))->login($target, self::NEXT));
-        self::assertSame(['ALL', 'allowed.test'], array_column(db_query_all("SELECT domain FROM test_domain_admins WHERE username = '$target' ORDER BY domain"), 'domain'));
+        self::assertSame(['allowed.test'], array_column(db_query_all("SELECT domain FROM test_domain_admins WHERE username = '$target' ORDER BY domain"), 'domain'));
+
+        self::assertTrue(check_owner($target, 'other.test'));
+        self::assertFalse(check_owner($target, 'missing.test'));
+        self::assertSame([], db_query_all("SELECT domain FROM test_domain WHERE domain = 'ALL'"));
 
         $edit = new Admin(0, self::ADMIN);
         $row = $edit->find($target);
@@ -193,6 +233,6 @@ final class AdminTest extends TestCase
         define('POSTFIXADMIN_SETUP', 1);
         self::assertTrue($admin->create($username, ['password' => self::NEXT, 'password2' => self::NEXT, 'superadmin' => 1])['saved']);
         self::assertTrue((new Login('admin'))->login($username, self::NEXT));
-        self::assertSame(['ALL'], array_column(db_query_all('SELECT domain FROM test_domain_admins WHERE username = :username', compact('username')), 'domain'));
+        self::assertSame([], array_column(db_query_all('SELECT domain FROM test_domain_admins WHERE username = :username', compact('username')), 'domain'));
     }
 }

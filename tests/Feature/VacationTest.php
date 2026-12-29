@@ -74,6 +74,18 @@ final class VacationTest extends TestCase
         db_insert('domain_admins', ['username' => 'scoped-admin', 'domain' => 'allowed.test'], ['created'], true);
     }
 
+    public function test_only_the_active_global_role_grants_cross_domain_access(): void
+    {
+        $vacation = app(Vacation::class);
+        db_insert('domain', ['domain' => 'ALL', 'description' => '', 'transport' => ''], throw_exceptions: true);
+        db_insert('domain_admins', ['username' => 'scoped-admin', 'domain' => 'ALL'], ['created'], true);
+        self::assertFalse($vacation->allows('scoped-admin', self::OTHER, true));
+        db_connect()->exec("UPDATE test_admin SET superadmin = 1 WHERE username = 'scoped-admin'");
+        self::assertTrue($vacation->allows('scoped-admin', self::OTHER, true));
+        db_connect()->exec("UPDATE test_admin SET active = 0 WHERE username = 'scoped-admin'");
+        self::assertFalse($vacation->allows('scoped-admin', self::OTHER, true));
+    }
+
     public function test_interval_conversions_and_limits(): void
     {
         $vacation = app(Vacation::class);

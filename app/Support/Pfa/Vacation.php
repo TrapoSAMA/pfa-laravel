@@ -41,9 +41,8 @@ final readonly class Vacation
         }
 
         return Config::bool('vacation_control_admin')
-            && $this->database->table('admin')->where('username', $actor)->where('active', true)->exists()
-            && in_array($this->database->table('domain_admins')->where('username', $actor)
-                ->where('active', true)->whereIn('domain', [self::domain($mailbox), 'ALL'])->count(), [1, 2], true);
+            && (new DomainScope($actor, $this->database))->domains()
+                ->where('domain', self::domain($mailbox))->exists();
     }
 
     public function mailbox(string $mailbox): ?object

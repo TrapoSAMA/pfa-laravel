@@ -192,29 +192,16 @@ final class Admin extends AccountRecord
 
     /**
      * @param  list<string>|null  $selected
-     * @param  array<string, mixed>  $values
      */
-    private function saveAssignments(string $username, ?array $selected, array $values): void
+    private function saveAssignments(string $username, ?array $selected): void
     {
-        $assignments = $this->database->table('domain_admins')->where('username', $username);
-        if ($selected !== null) {
-            (clone $assignments)->where('domain', '<>', 'ALL')->delete();
-            foreach ($selected as $domain) {
-                $this->addAssignment($username, $domain);
-            }
+        if ($selected === null) {
+            return;
         }
 
-        if (isset($values['superadmin'])) {
-            $all = $assignments->where('domain', 'ALL');
-            if ($values['superadmin'] && ! $all->exists()) {
-                $domains = $this->database->table('domain');
-                if (! (clone $domains)->where('domain', 'ALL')->exists()) {
-                    $domains->upsert([['domain' => 'ALL', 'description' => '', 'transport' => '']], ['domain'], ['domain']);
-                }
-                $this->addAssignment($username, 'ALL');
-            } elseif (! $values['superadmin']) {
-                $all->delete();
-            }
+        $this->database->table('domain_admins')->where('username', $username)->delete();
+        foreach ($selected as $domain) {
+            $this->addAssignment($username, $domain);
         }
     }
 
@@ -335,7 +322,7 @@ final class Admin extends AccountRecord
                 } elseif (isset($values['password'])) {
                     AdminTokens::passwordChanged($this->database, $name);
                 }
-                $this->saveAssignments($name, $assignments, $values);
+                $this->saveAssignments($name, $assignments);
 
                 return true;
             }, 3);

@@ -25,14 +25,14 @@ user = postfix
 password = DATABASE_PASSWORD
 hosts = localhost
 dbname = postfix
-query = SELECT domain FROM domain WHERE domain = '%s' AND active = '1' AND backupmx = '1'
+query = SELECT domain FROM domain WHERE domain = '%s' AND active = '1' AND backupmx = '1' AND domain != 'ALL'
 ```
 
 Protect the credentials and use the corresponding local-domain query in
 `mysql_virtual_domains_maps.cf` to prevent overlap.
 
 ```ini
-query = SELECT domain FROM domain WHERE domain = '%s' AND active = '1' AND backupmx = '0'
+query = SELECT domain FROM domain WHERE domain = '%s' AND active = '1' AND backupmx = '0' AND domain != 'ALL'
 ```
 
 ## Verify routing

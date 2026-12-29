@@ -679,59 +679,21 @@ function divide_quota($quota)
  */
 function check_owner(string $username, string $domain): bool
 {
-    $table_domain_admins = table_by_key('domain_admins');
-
-    $result = db_query_all(
-        "SELECT 1 FROM $table_domain_admins WHERE username= ? AND (domain = ? OR domain = 'ALL') AND active = ?",
-        array($username, $domain, true)
-    );
-
-    if (sizeof($result) == 1 || sizeof($result) == 2) { # "ALL" + specific domain permissions is possible
-        # TODO: if superadmin, check if given domain exists in the database
-        return true;
-    } else {
-        if (sizeof($result) > 2) { # more than 2 results means something really strange happened...
-            flash_error("Permission check returned multiple results. Please go to 'edit admin' for your username and press the save "
-                . "button once to fix the database. If this doesn't help, open a bugreport.");
-        }
-        return false;
-    }
+    return (new \App\Support\Pfa\DomainScope($username))->domains()->where('domain', $domain)->exists();
 }
 
 
 /**
  * List domains for an admin user.
  * @param string $username
- * @return array of domain names.
+ * @return list<string>
  */
 function list_domains_for_admin(string $username): array
 {
-    $table_domain = table_by_key('domain');
-    $table_domain_admins = table_by_key('domain_admins');
+    /** @var list<string> $domains */
+    $domains = (new \App\Support\Pfa\DomainScope($username))->domains()->orderBy('domain')->pluck('domain')->all();
 
-    $condition = [];
-    $pvalues = [];
-
-    $query = "SELECT $table_domain.domain FROM $table_domain ";
-    $condition[] = "$table_domain.domain != 'ALL'";
-
-    $result = db_query_one("SELECT username FROM $table_domain_admins WHERE username = :username AND domain = 'ALL'", ['username' => $username]);
-    if (empty($result)) { # not a superadmin
-        $pvalues['username'] = $username;
-        $pvalues['active'] = true;
-        $pvalues['backupmx'] = false;
-
-        $query .= " LEFT JOIN $table_domain_admins ON $table_domain.domain=$table_domain_admins.domain ";
-        $condition[] = "$table_domain_admins.username = :username  ";
-        $condition[] = "$table_domain.active = :active "; # TODO: does it really make sense to exclude inactive...
-        $condition[] = "$table_domain.backupmx = :backupmx "; # TODO: ... and backupmx domains for non-superadmins?
-    }
-
-    $query .= " WHERE " . join(' AND ', $condition);
-    $query .= " ORDER BY $table_domain.domain";
-
-    $result = db_query_all($query, $pvalues);
-    return array_column($result, 'domain');
+    return $domains;
 }
 
 /**

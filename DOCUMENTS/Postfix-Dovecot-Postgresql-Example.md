@@ -64,7 +64,7 @@ user = postfix
 password = whatever
 hosts = localhost
 dbname = postfix
-query = SELECT domain FROM domain WHERE domain='%s' and backupmx = true
+query = SELECT domain FROM domain WHERE domain='%s' and backupmx = true AND domain != 'ALL'
 ```
 
 ## /etc/postfix/pgsql/virtual_alias_maps.cf
@@ -84,9 +84,9 @@ user = postfix
 password = whatever
 hosts = localhost
 dbname = postfix
-#query = SELECT domain FROM domain WHERE domain='%s'
+#query = SELECT domain FROM domain WHERE domain='%s' AND domain != 'ALL'
 #optional query to use when relaying for backup MX
-query = SELECT domain FROM domain WHERE domain='%s' and backupmx = false and active = true
+query = SELECT domain FROM domain WHERE domain='%s' and backupmx = false and active = true AND domain != 'ALL'
 ```
 
 ## /etc/postfix/pgsql/virtual_mailbox_limits.cf

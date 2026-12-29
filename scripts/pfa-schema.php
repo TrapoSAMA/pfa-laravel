@@ -1344,7 +1344,7 @@ function upgrade_1283_mysql_pgsql()
 function upgrade_1284_mysql_pgsql()
 {
     # migrate the ALL domain to the superadmin column
-    # Note: The ALL domain is not (yet) deleted to stay backwards-compatible for now (will be done in a later upgrade function)
+    # Revision 1863 removes the marker after the role has been migrated.
 
     $result = db_query_all("SELECT username FROM " . table_by_key('domain_admins') . " where domain='ALL'");
 
@@ -2171,7 +2171,7 @@ function upgrade_1851_mysql()
  * Add missing indexes for better performance on larger installations.
  *
  * domain_admins: composite index for permission checks
- *   queried with WHERE username=? AND (domain=? OR domain='ALL') AND active=?
+ *   queried with WHERE username=? AND domain=? AND active=?
  * fetchmail: index on domain for domain-based filtering and deletion cascades
  */
 function upgrade_1852_mysql()
@@ -2497,4 +2497,50 @@ function upgrade_1861(): void
 function upgrade_1862(): void
 {
     _db_add_field('admin_api_tokens', 'allowed_ips', 'TEXT NULL');
+}
+
+function upgrade_1863(): void
+{
+    $db = db_connect();
+    $domains = table_by_key('domain');
+    $assignments = table_by_key('domain_admins');
+    $aliases = table_by_key('alias_domain');
+
+    $firstValue = static function (string $sql) use ($db): mixed {
+        $statement = $db->query($sql);
+        if ($statement === false) {
+            throw new RuntimeException('Could not verify legacy domain references.');
+        }
+
+        return $statement->fetchColumn();
+    };
+
+    // On case-insensitive databases, refuse to remove a differently spelled domain.
+    $marker = $firstValue("SELECT domain FROM $domains WHERE domain = 'ALL'");
+    if ($marker !== false) {
+        if ($marker !== 'ALL') {
+            throw new RuntimeException('Review the domain matching ALL before upgrading.');
+        }
+        foreach (['mailbox', 'alias', 'vacation'] as $key) {
+            $table = table_by_key($key);
+            if ($firstValue("SELECT 1 FROM $table WHERE domain = 'ALL' LIMIT 1")) {
+                throw new RuntimeException("Review $key records referencing ALL before upgrading.");
+            }
+        }
+        if ($firstValue("SELECT 1 FROM $aliases WHERE alias_domain = 'ALL' OR target_domain = 'ALL' LIMIT 1")) {
+            throw new RuntimeException('Review domain aliases referencing ALL before upgrading.');
+        }
+    }
+
+    $db->beginTransaction();
+    try {
+        $db->exec("DELETE FROM $assignments WHERE domain = 'ALL'");
+        $db->exec("DELETE FROM $domains WHERE domain = 'ALL'");
+        $db->commit();
+    } catch (Throwable $error) {
+        if ($db->inTransaction()) {
+            $db->rollBack();
+        }
+        throw $error;
+    }
 }

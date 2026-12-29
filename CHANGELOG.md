@@ -6,10 +6,14 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ### Fixed
 
+- Use the active administrator’s superadmin flag for global access, including Vacation. Ignore obsolete ALL assignments and exclude ALL from Postfix map examples.
+
 - Poll Fetchmail rules as soon as their configured interval has elapsed, including the exact second it expires.
 - Encode Vacation reply bodies as quoted-printable after date substitution to preserve UTF-8 on 7-bit SMTP servers. Document the encoding and test non-ASCII text, line wrapping and date placeholders.
 
 ### Installation and upgrades
+
+- Apply schema revision 1863 to remove the reserved ALL domain and its assignments. Review global roles before upgrading. See [upgrade instructions](INSTALL.md).
 
 - Add a Debian-package build recipe with offline installation and replacement of the locked production PHP dependencies.
 

@@ -155,12 +155,12 @@ user = postfix
 password = DATABASE_PASSWORD
 hosts = localhost
 dbname = postfix
-query          = SELECT domain FROM domain WHERE domain='%s' AND active = '1'
-#query          = SELECT domain FROM domain WHERE domain='%s'
+query          = SELECT domain FROM domain WHERE domain='%s' AND active = '1' AND domain != 'ALL'
+#query          = SELECT domain FROM domain WHERE domain='%s' AND domain != 'ALL'
 #optional query to use when relaying for backup MX
-#query           = SELECT domain FROM domain WHERE domain='%s' AND backupmx = '0' AND active = '1'
+#query           = SELECT domain FROM domain WHERE domain='%s' AND backupmx = '0' AND active = '1' AND domain != 'ALL'
 #optional query to use for transport map support
-#query           = SELECT domain FROM domain WHERE domain='%s' AND active = '1' AND NOT (transport LIKE 'smtp%%' OR transport LIKE 'relay%%')
+#query           = SELECT domain FROM domain WHERE domain='%s' AND active = '1' AND NOT (transport LIKE 'smtp%%' OR transport LIKE 'relay%%') AND domain != 'ALL'
 #expansion_limit = 100
 ```
 
@@ -192,7 +192,7 @@ user = postfix
 password = DATABASE_PASSWORD
 hosts = localhost
 dbname = postfix
-query = SELECT domain FROM domain WHERE domain='%s' AND active = '1' AND (transport LIKE 'smtp%%' OR transport LIKE 'relay%%')
+query = SELECT domain FROM domain WHERE domain='%s' AND active = '1' AND (transport LIKE 'smtp%%' OR transport LIKE 'relay%%') AND domain != 'ALL'
 ```
 
 ### `mysql_transport_maps.cf`
@@ -202,9 +202,9 @@ user = postfix
 password = DATABASE_PASSWORD
 hosts = localhost
 dbname = postfix
-#query = SELECT transport FROM domain WHERE domain='%s' AND active = '1' AND transport != 'virtual'
+#query = SELECT transport FROM domain WHERE domain='%s' AND active = '1' AND transport != 'virtual' AND domain != 'ALL'
 # Enforce virtual transport (catches internal virtual domains and avoid mails being lost in other transport maps)
-query = SELECT REPLACE(transport, 'virtual', ':') AS transport FROM domain WHERE domain='%s' AND active = '1'
+query = SELECT REPLACE(transport, 'virtual', ':') AS transport FROM domain WHERE domain='%s' AND active = '1' AND domain != 'ALL'
 ```
 
 ### `mysql_virtual_mailbox_limit_maps.cf`

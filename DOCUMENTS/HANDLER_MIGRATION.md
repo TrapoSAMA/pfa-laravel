@@ -6,6 +6,13 @@ schema. Move one operation or module at a time, starting with mailbox
 display-name editing. Keep shared form and list behavior available to the
 modules that still use it.
 
+## Administrator scope
+
+DomainScope now checks the active administrator’s superadmin flag for domain
+lists, ownership and Vacation. Revision 1863 removes legacy ALL records.
+SQLite tests cover migration and restricted access. A temporary PostgreSQL database also passed the cleanup and retry checks.
+Full server upgrades on MariaDB and PostgreSQL remain pending.
+
 ## Inventory by file size
 
 Line counts are physical lines, including comments and blank lines, in
@@ -43,7 +50,7 @@ unless the status section records otherwise.
 | 3 | DKIM signing rules | Domain or mailbox authors, key selection, domain-admin visibility, and the shared list and CSV. Reuse the DKIM key query after step 2 and preserve the existing mailbox and domain selectors. |
 | 4 | Fetchmail accounts | Mailbox ownership, protocol and authentication options, initial credentials and preservation of a stored password on partial edits. Use synthetic credentials and check the consumer's existing storage format. |
 | 5 | Administrator password | The authenticated account, current-password verification, confirmation, password policy, hashing and audit. Check success, incorrect credentials and a request aimed at another administrator. Exercise the existing interfaces that expose this operation. |
-| 6 | Administrators and domain assignments | Administrator lifecycle, scope, domain assignments, superadmin state and its ALL assignment, MFA availability and deletion side effects. Verify consistent related records and authorization after an interrupted write or retry. |
+| 6 | Administrators and domain assignments | Administrator lifecycle, scope, domain assignments, superadmin state, MFA availability and deletion side effects. Verify consistent related records and authorization after an interrupted write or retry. |
 | 7 | Vacation | Keep the dedicated web path and shared mailbox scope. Check dates, reply intervals, the vacation alias, notification cleanup and enable/disable behavior. Use isolated database and delivery fixtures. |
 | 8 | TOTP exceptions | Treat this as an authentication-policy change. Verify global, domain and account scopes, current-password checks, IP validation, auditing, and configured scripts. Exercise the admin and mailbox entry points. The current schema has no expiration field and the login flow does not consult exception records. |
 | 9 | Domains | Split into list and read, write and settings, and deletion. Preserve DNS and SMTP controls, quotas, password expiration, configured scripts, related-table cleanup and the domain alias target guard. Coordinate shared account queries with steps 10 and 11. |

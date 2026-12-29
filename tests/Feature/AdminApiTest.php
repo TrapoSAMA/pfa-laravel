@@ -93,7 +93,7 @@ final class AdminApiTest extends TestCase
         } finally {
             ob_end_clean();
         }
-        self::assertSame(1862, check_db_version(false));
+        self::assertSame(schema_target_revision(), check_db_version(false));
         $this->withToken('invalid')->get($url)->assertUnauthorized();
 
         db_insert('admin', ['username' => 'admin-test', 'password' => 'unused'], throw_exceptions: true);
