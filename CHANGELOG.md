@@ -6,6 +6,7 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ### Fixed
 
+- Poll Fetchmail rules as soon as their configured interval has elapsed, including the exact second it expires.
 - Encode Vacation reply bodies as quoted-printable after date substitution to preserve UTF-8 on 7-bit SMTP servers. Document the encoding and test non-ASCII text, line wrapping and date placeholders.
 
 ### Installation and upgrades

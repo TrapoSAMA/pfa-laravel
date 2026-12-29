@@ -90,7 +90,7 @@ final class FetchmailRepository
         $query = "SELECT id, mailbox, src_server, src_user, src_password, src_folder, fetchall, keep,
                   protocol, mda, extra_options, usessl, sslcertck, sslcertpath, sslfingerprint, src_port,
                   returned_text" . ($this->requireValidation ? ', validation_state' : '') . "
-                  FROM {$this->table} WHERE {$this->due} > poll_time * 60";
+                  FROM {$this->table} WHERE {$this->due} >= poll_time * 60";
         if ($this->requireValidation) {
             $query .= " AND validation_state LIKE 'ok:%'";
         }
