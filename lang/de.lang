@@ -185,8 +185,12 @@ $PALANG['mailbox_alias_cant_be_deleted'] = 'Dieser Alias gehört zu einer Mailbo
 $PALANG['protected_alias_cant_be_deleted'] = 'Der Alias %s ist geschützt und kann nur von einem Superadmin gelöscht werden.';
 $PALANG['alias_points_to_itself'] = 'Der Alias zeigt auf sich selbst';
 
+$PALANG['edit_address_alias'] = 'Alias bearbeiten'; # XXX
+$PALANG['mailbox_forwarding'] = 'Weiterleitung'; # XXX
+$PALANG['mailbox_forwarding_active'] = 'Weiterleitung aktiv'; # XXX
 $PALANG['pEdit_alias_welcome'] = 'Weiterleitungs-Einstellungen ändern';
 $PALANG['pEdit_alias_active_warning'] = 'Wenn Sie diese Weiterleitung deaktivieren, gilt das auch für alle Adressen in Aliasdomains, die diese Weiterleitung nutzen.'; # XXX
+$PALANG['mailbox_forwarding_warning'] = 'Wenn Sie diese Weiterleitung deaktivieren, gilt das auch für alle Adressen in Aliasdomains, die diese Weiterleitung nutzen.'; # XXX
 $PALANG['pEdit_alias_help'] = 'Angabe mehrerer Ziele möglich, ein Eintrag pro Zeile.';
 $PALANG['alias'] = 'Alias';
 $PALANG['to'] = 'An';

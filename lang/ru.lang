@@ -187,8 +187,12 @@ $PALANG['mailbox_alias_cant_be_deleted'] = 'Указанный алиас ссы
 $PALANG['protected_alias_cant_be_deleted'] = 'Алиас %s защищен и может быть удален только суперадмином';
 $PALANG['alias_points_to_itself'] = 'Alias may not point to itself'; # XXX
 
+$PALANG['edit_address_alias'] = 'Изменить псевдоним'; # XXX
+$PALANG['mailbox_forwarding'] = 'Пересылка'; # XXX
+$PALANG['mailbox_forwarding_active'] = 'Пересылка включена'; # XXX
 $PALANG['pEdit_alias_welcome'] = 'Редактирование настроек пересылки';
 $PALANG['pEdit_alias_active_warning'] = 'Если отключить эту пересылку, она перестанет работать и для адресов в доменах-псевдонимах, которые её используют.'; # XXX
+$PALANG['mailbox_forwarding_warning'] = 'Если отключить эту пересылку, она перестанет работать и для адресов в доменах-псевдонимах, которые её используют.'; # XXX
 $PALANG['pEdit_alias_help'] = 'Можно указать несколько целей, по одной записи на строку.';
 $PALANG['alias'] = 'Алиас';
 $PALANG['to'] = 'Кому';

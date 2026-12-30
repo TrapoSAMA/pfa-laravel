@@ -186,8 +186,12 @@ $PALANG['mailbox_alias_cant_be_deleted'] = 'この転送先は、メールアド
 $PALANG['protected_alias_cant_be_deleted'] = '転送先 %s は保護されており、特権管理者だけが削除できます';
 $PALANG['alias_points_to_itself'] = 'Alias may not point to itself'; # XXX
 
+$PALANG['edit_address_alias'] = 'エイリアスを編集'; # XXX
+$PALANG['mailbox_forwarding'] = 'メール転送'; # XXX
+$PALANG['mailbox_forwarding_active'] = '転送を有効にする'; # XXX
 $PALANG['pEdit_alias_welcome'] = '転送先設定の編集';
 $PALANG['pEdit_alias_active_warning'] = 'この転送を無効にすると、エイリアスドメインでこの転送を使用しているアドレスでもメールが転送されなくなります。'; # XXX
+$PALANG['mailbox_forwarding_warning'] = 'この転送を無効にすると、エイリアスドメインでこの転送を使用しているアドレスでもメールが転送されなくなります。'; # XXX
 $PALANG['pEdit_alias_help'] = '複数の転送先を設定できます。1行に1エントリです。';
 $PALANG['alias'] = '転送元';
 $PALANG['to'] = '転送先';

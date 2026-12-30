@@ -184,8 +184,12 @@ $PALANG['mailbox_alias_cant_be_deleted'] = 'This alias belongs to a mailbox and 
 $PALANG['protected_alias_cant_be_deleted'] = 'The alias %s is protected and can only be deleted by a superadmin'; # XXX
 $PALANG['alias_points_to_itself'] = 'Alias may not point to itself'; # XXX
 
+$PALANG['edit_address_alias'] = 'Breyta samheiti'; # XXX
+$PALANG['mailbox_forwarding'] = 'Áframsending'; # XXX
+$PALANG['mailbox_forwarding_active'] = 'Áframsending virk'; # XXX
 $PALANG['pEdit_alias_welcome'] = 'Breyta alias í léninu.'; # XXX Text change to: 'Edit forwarding settings'
 $PALANG['pEdit_alias_active_warning'] = 'Ef þú slekkur á þessari áframsendingu hættir hún einnig að virka fyrir þau netföng á samheitarlénum sem nota hana.'; # XXX
+$PALANG['mailbox_forwarding_warning'] = 'Ef þú slekkur á þessari áframsendingu hættir hún einnig að virka fyrir þau netföng á samheitarlénum sem nota hana.'; # XXX
 $PALANG['pEdit_alias_help'] = 'Ein færsla í einu.'; # XXX # XXX Text change to: 'Accepts multiple targets, one entry per line.'
 $PALANG['alias'] = 'Alias';
 $PALANG['to'] = 'To'; # XXX check text - should be 'To'

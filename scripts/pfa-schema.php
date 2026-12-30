@@ -1630,7 +1630,7 @@ function upgrade_1824_sqlite()
           `notified` varchar(255) NOT NULL,
           `notified_at` {DATECURRENT},
           {PRIMARY} (`on_vacation`,`notified`),
-          CONSTRAINT `vacation_notification_pkey` FOREIGN KEY (`on_vacation`) REFERENCES `vacation` (`email`) ON DELETE CASCADE);
+          CONSTRAINT `vacation_notification_pkey` FOREIGN KEY (`on_vacation`) REFERENCES $vacation_table (`email`) ON DELETE CASCADE);
     ");
 }
 
@@ -2542,5 +2542,148 @@ function upgrade_1863(): void
             $db->rollBack();
         }
         throw $error;
+    }
+}
+
+/** Run with writers stopped. MySQL commits DDL, so publish the staged tables and view in one rename. */
+function upgrade_1864(): void
+{
+    $db = db_connect();
+    $alias = table_by_key('alias');
+    $base = table_by_key('alias_base');
+    $targets = table_by_key('alias_destination');
+    $mysql = db_mysql();
+    $view = $mysql ? table_by_key('alias_1864_view') : $alias;
+    $legacy = table_by_key('alias_1863_source');
+    if (count(array_unique([$alias, $base, $targets])) !== 3 || ($mysql && count(array_unique([$alias, $base, $targets, $view, $legacy])) !== 5)) {
+        throw new RuntimeException('Alias table mappings must be distinct.');
+    }
+    $suffix = $mysql ? ' ENGINE=InnoDB' : '';
+    $addressType = 'VARCHAR(255)';
+    $destinationType = 'VARCHAR(255)';
+    if ($mysql) {
+        $column = $db->query("SHOW FULL COLUMNS FROM $alias WHERE Field = 'address'")->fetch(PDO::FETCH_ASSOC);
+        $collation = $column['Collation'] ?? '';
+        if (!preg_match('/^[a-z0-9_]+$/iD', $collation)) {
+            throw new RuntimeException('Invalid alias address collation.');
+        }
+        $addressType .= " COLLATE $collation";
+        $destinationType .= ' CHARACTER SET utf8mb4 COLLATE utf8mb4_bin';
+        // A retry after the atomic rename must never copy from the compatibility view.
+        $lookup = $db->prepare('SELECT TABLE_TYPE FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=?');
+        $lookup->execute([trim($alias, '`')]);
+        if ($lookup->fetchColumn() === 'VIEW') {
+            $db->query("SELECT b.address, d.destination FROM $base b JOIN $targets d ON d.address=b.address LIMIT 0");
+            return;
+        }
+    }
+    if (db_sqlite() && _sqlite_field_exists($base, 'address') && _sqlite_field_exists($targets, 'destination')
+        && $db->query("SELECT type FROM sqlite_master WHERE name=".$db->quote($alias))->fetchColumn() === 'view') {
+        return;
+    }
+    $cleanup = [];
+    try {
+        if ($mysql) {
+            $db->exec("CREATE TABLE $base LIKE $alias");
+            $cleanup[] = "DROP TABLE $base";
+            $db->exec("INSERT INTO $base SELECT * FROM $alias");
+            $db->exec("ALTER TABLE $base DROP COLUMN goto");
+            $source = $alias;
+        } else {
+            $db->beginTransaction();
+            if (db_sqlite()) {
+                repair_sqlite_notification_reference($db);
+            }
+            $db->exec("ALTER TABLE $alias RENAME TO $base");
+            $source = $base;
+        }
+        $db->exec("CREATE TABLE $targets (
+            address $addressType NOT NULL,
+            destination $destinationType NOT NULL,
+            PRIMARY KEY (address, destination),
+            FOREIGN KEY (address) REFERENCES $base(address) ON DELETE CASCADE
+        )$suffix");
+        $cleanup[] = "DROP TABLE $targets";
+        $index = table_by_key('alias_destination_idx');
+        $db->exec("CREATE INDEX $index ON $targets(destination)");
+        if ($mysql) {
+            $db->beginTransaction();
+        }
+        $insert = $db->prepare("INSERT INTO $targets (address, destination) VALUES (?, ?)");
+        $expected = 0;
+        $last = null;
+        do {
+            $where = $last === null ? '' : 'WHERE address > ?';
+            $page = $db->prepare("SELECT address, goto FROM $source $where ORDER BY address LIMIT 250");
+            $page->execute($last === null ? [] : [$last]);
+            $rows = $page->fetchAll(PDO::FETCH_ASSOC);
+            foreach ($rows as $row) {
+                $last = $row['address'];
+                foreach (array_unique(array_map('trim', explode(',', $row['goto']))) as $destination) {
+                    if ($destination === '') {
+                        continue;
+                    }
+                    if (mb_strlen($destination) > 255) {
+                        throw new RuntimeException("Alias $last has a destination exceeding 255 characters.");
+                    }
+                    $insert->execute([$last, $destination]);
+                    $expected++;
+                }
+            }
+        } while (count($rows) === 250);
+        if ((int) $db->query("SELECT COUNT(*) FROM $targets")->fetchColumn() !== $expected
+            || $db->query("SELECT COUNT(*) FROM $base")->fetchColumn() !== $db->query("SELECT COUNT(*) FROM $source")->fetchColumn()) {
+            throw new RuntimeException('Alias migration verification failed.');
+        }
+        if ($mysql) {
+            $db->commit();
+        } else {
+            $db->exec("ALTER TABLE $base DROP COLUMN goto");
+        }
+        $db->exec(\App\Support\Pfa\AliasDestinations::compatibilityView($view));
+        if ($mysql) {
+            $cleanup[] = "DROP VIEW $view";
+            $db->exec("RENAME TABLE $alias TO $legacy, $view TO $alias");
+            $cleanup = [];
+            $db->exec("DROP TABLE $legacy");
+        } else {
+            $db->exec("UPDATE ".table_by_key('config')." SET value='1864' WHERE name='version'");
+            $db->commit();
+        }
+    } catch (Throwable $error) {
+        if ($db->inTransaction()) {
+            $db->rollBack();
+        }
+        if ($mysql) {
+            foreach (array_reverse($cleanup) as $sql) {
+                $db->exec($sql);
+            }
+        }
+        throw $error;
+    }
+}
+
+
+/** Older SQLite schemas hard-coded vacation even when a prefix or mapping was in use. */
+function repair_sqlite_notification_reference(PDO $db): void
+{
+    $table = table_by_key('vacation_notification');
+    $parent = table_by_key('vacation');
+    if ($parent === 'vacation' || ($db->query("PRAGMA foreign_key_list($table)")->fetch(PDO::FETCH_ASSOC)['table'] ?? '') !== 'vacation') {
+        return;
+    }
+    $schema = $db->query("SELECT sql FROM sqlite_master WHERE type='table' AND name=".$db->quote($table))->fetchColumn();
+    $fixed = preg_replace('/REFERENCES\s+[`"]?vacation[`"]?\s*\(/i', "REFERENCES $parent (", $schema, 1, $count);
+    if ($count !== 1) {
+        throw new RuntimeException('Cannot repair the SQLite Vacation notification reference.');
+    }
+    $extras = $db->query("SELECT sql FROM sqlite_master WHERE tbl_name=".$db->quote($table)." AND type IN ('index','trigger') AND sql IS NOT NULL")->fetchAll(PDO::FETCH_COLUMN);
+    $db->exec("CREATE TEMP TABLE pfa_saved_notifications AS SELECT * FROM $table");
+    $db->exec("DROP TABLE $table");
+    $db->exec($fixed);
+    $db->exec("INSERT INTO $table SELECT * FROM pfa_saved_notifications");
+    $db->exec("DROP TABLE pfa_saved_notifications");
+    foreach ($extras as $sql) {
+        $db->exec($sql);
     }
 }

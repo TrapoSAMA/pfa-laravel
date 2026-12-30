@@ -184,8 +184,12 @@ $PALANG['mailbox_alias_cant_be_deleted'] = 'Tento alias patrí k schránke a nem
 $PALANG['protected_alias_cant_be_deleted'] = 'Alias %s je chránený a môže ho zmazať len superadmin';
 $PALANG['alias_points_to_itself'] = 'Alias may not point to itself'; # XXX
 
+$PALANG['edit_address_alias'] = 'Upraviť alias'; # XXX
+$PALANG['mailbox_forwarding'] = 'Preposielanie'; # XXX
+$PALANG['mailbox_forwarding_active'] = 'Preposielanie aktívne'; # XXX
 $PALANG['pEdit_alias_welcome'] = 'Upraviť alias';
 $PALANG['pEdit_alias_active_warning'] = 'Ak toto preposielanie vypnete, prestane fungovať aj pre adresy v aliasových doménach, ktoré ho používajú.'; # XXX
+$PALANG['mailbox_forwarding_warning'] = 'Ak toto preposielanie vypnete, prestane fungovať aj pre adresy v aliasových doménach, ktoré ho používajú.'; # XXX
 $PALANG['pEdit_alias_help'] = 'Jeden záznam na riadok.';
 $PALANG['alias'] = 'Alias';
 $PALANG['to'] = 'Cieľ';

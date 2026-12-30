@@ -184,8 +184,12 @@ $PALANG['mailbox_alias_cant_be_deleted'] = 'De alias maakt onderdeel uit van mai
 $PALANG['protected_alias_cant_be_deleted'] = 'De alias %s is beschermd en kan alleen worden verwijderd door een superadministrator';
 $PALANG['alias_points_to_itself'] = 'Alias mag niet naar zijzeft verwijzen';
 
+$PALANG['edit_address_alias'] = 'Alias bewerken'; # XXX
+$PALANG['mailbox_forwarding'] = 'Doorsturen'; # XXX
+$PALANG['mailbox_forwarding_active'] = 'Doorsturen ingeschakeld'; # XXX
 $PALANG['pEdit_alias_welcome'] = 'Bewerk het doosrsturen voor uw account.';
 $PALANG['pEdit_alias_active_warning'] = 'Als u deze doorstuurregel uitschakelt, worden berichten voor adressen in aliasdomeinen die deze regel gebruiken ook niet meer doorgestuurd.'; # XXX
+$PALANG['mailbox_forwarding_warning'] = 'Als u deze doorstuurregel uitschakelt, worden berichten voor adressen in aliasdomeinen die deze regel gebruiken ook niet meer doorgestuurd.'; # XXX
 $PALANG['pEdit_alias_help'] = 'Meerdere e-mailadressen toegestaan. Slechts één alias per regel.';
 $PALANG['alias'] = 'Doorsturen voor';
 $PALANG['to'] = 'Naar';

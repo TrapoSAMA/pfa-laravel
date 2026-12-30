@@ -85,7 +85,8 @@ class BroadcastQueue
         }
 
         $tableMailbox = table_by_key('mailbox');
-        $tableAlias = table_by_key('alias');
+        $tableAlias = table_by_key('alias_base');
+        $targets = table_by_key('alias_destination');
         $params = ['active' => true];
         $domainWhere = db_in_clause('domain', $domains, $params);
         $rows = db_query_all("SELECT username FROM $tableMailbox WHERE active = :active AND $domainWhere", $params);
@@ -94,14 +95,12 @@ class BroadcastQueue
         if (!$mailboxesOnly) {
             $paramsAlias = ['active' => true];
             $domainWhereAlias = db_in_clause('domain', $domains, $paramsAlias);
-            $aliasRows = db_query_all("SELECT goto FROM $tableAlias WHERE active = :active AND $domainWhereAlias", $paramsAlias);
+            $aliasRows = db_query_all("SELECT d.destination FROM $tableAlias a JOIN $targets d ON d.address=a.address WHERE a.active = :active AND $domainWhereAlias", $paramsAlias);
 
             foreach ($aliasRows as $row) {
-                foreach (explode(',', (string)$row['goto']) as $goto) {
-                    $goto = trim($goto);
-                    if ($goto !== '' && !self::hasLineBreak($goto)) {
-                        $recipients[] = $goto;
-                    }
+                $goto = trim((string)$row['destination']);
+                if ($goto !== '' && !self::hasLineBreak($goto)) {
+                    $recipients[] = $goto;
                 }
             }
         }

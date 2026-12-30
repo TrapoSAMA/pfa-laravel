@@ -24,9 +24,6 @@ final class CliView extends CliTask
             if (empty($definition['display_in_list']) || empty($definition['label'])) {
                 continue;
             }
-            if ($handler instanceof Alias && $field === 'goto_mailbox' && empty($result['is_mailbox'])) {
-                continue;
-            }
             $formatter = '_formatted_'.$field;
             $value = is_callable([$handler, $formatter]) ? $handler->{$formatter}($result) : ($result[$field] ?? '');
             $value = match ($definition['type']) {

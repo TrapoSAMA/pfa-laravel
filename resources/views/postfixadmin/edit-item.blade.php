@@ -11,6 +11,11 @@
     @php
         $fetchmailForm = $table === 'fetchmail';
         $fieldGroups = ['general' => $fields];
+        if ($table === 'forwarding' && $canEdit) {
+            $delivery = array_filter(array_intersect_key($fields, ['goto_mailbox' => true, 'active' => true]),
+                static fn (array $field): bool => $field['editable'] && $field['display_in_form']);
+            $fieldGroups = ['general' => array_diff_key($fields, $delivery), 'delivery' => $delivery];
+        }
         if ($fetchmailForm) {
             $connectionOrder = array_fill_keys(['src_server', 'protocol', 'usessl', 'src_port', 'sslcertck', 'sslcertpath', 'sslfingerprint'], null);
             $connectionFields = array_replace(array_intersect_key($connectionOrder, $fields), array_intersect_key($fields, $connectionOrder));
@@ -40,6 +45,25 @@
             @endif
             @foreach ($fieldGroups as $group => $groupFields)
                 @continue($groupFields === [])
+                @if ($group === 'delivery')
+                    <div class="d-flex flex-wrap align-items-center gap-2 gap-sm-4 mb-2" data-forwarding-options>
+                        @foreach ($groupFields as $key => $field)
+                            <div class="form-check mb-0 small">
+                                <input type="hidden" name="value[{{ $key }}]" value="0">
+                                <input class="form-check-input" type="checkbox" id="field-{{ $key }}" name="value[{{ $key }}]" value="1"
+                                       @checked(in_array($values[$key] ?? $field['default'], [1, '1', true, 't'], true))
+                                       @if ($field['desc'] !== '') aria-describedby="field-{{ $key }}-help" @endif>
+                                <label class="form-check-label" for="field-{{ $key }}">{{ html_entity_decode($field['label']) }}</label>
+                            </div>
+                        @endforeach
+                    </div>
+                    @foreach ($groupFields as $key => $field)
+                        @if ($field['desc'] !== '')
+                            <div id="field-{{ $key }}-help" @class(['form-text', 'alert alert-warning py-2 mt-2 mb-0' => ! empty($field['warning'])])>{{ html_entity_decode($field['desc']) }}</div>
+                        @endif
+                    @endforeach
+                    @continue
+                @endif
                 @if ($group === 'connection')
                     <fieldset class="mb-3" data-fetchmail-connection data-oauth-hosts="{{ implode(',', \App\Support\Pfa\Fetchmail::oauthHosts()) }}">
                         <legend class="h6 mb-2">{{ $labels['pFetchmail_connection'] ?? 'Connection' }}</legend>

@@ -331,7 +331,7 @@ connection and table mappings. Restore into an empty test database with
 `psql -X -v ON_ERROR_STOP=1 -d test_restore -f backup.sql`. Create custom
 schemas or external dependencies first. Ownership and grants are omitted.
 
-The download covers the 22 application tables in schema revision 1863,
+The download covers the 23 application tables and the Postfix compatibility view in schema revision 1864,
 including administrator preferences, broadcast jobs, target domains and
 recipients. The backup includes the structure of admin_api_tokens only. Restored databases require new API tokens. It excludes unrelated tables in shared databases. Protect the
 file as sensitive data. Pause broadcast workers before restoring and check
@@ -391,18 +391,43 @@ Install PFA Laravel in a separate directory and point it at a backup or clone
 first. Copy the applicable database, table-prefix and hook settings to
 `pfa-config/config.local.php`.
 
-PFA Laravel targets schema revision **1863**. Apply pending revisions if the installed schema is below 1863, even if the API is disabled.
+PFA Laravel targets schema revision **1864**. Apply pending revisions if the installed schema is below 1864, even if the API is disabled.
 Open `/setup.php` to read the installed revision. To start an upgrade, confirm the prompt in install.sh, submit **Update schema**
 with the setup password or run the CLI worker.
 
 | Starting database | Required action |
 | --- | --- |
-| PostfixAdmin [master at `ac6a4db`](https://github.com/postfixadmin/postfixadmin/blob/ac6a4db22fe770dfe06678a527881b6d7a6d399d/public/upgrade.php), revision 1859 | Apply revisions 1860 (Fetchmail validation state), 1861 (administrator API tokens), 1862 (optional network restrictions) and 1863 (legacy domain cleanup). |
-| PostfixAdmin [4.0 branch at `99784a9`](https://github.com/postfixadmin/postfixadmin/blob/99784a9b0d7ddb5e19a415dfa75b79a3c8c0ac80/public/upgrade.php), revision 1852 or earlier | Upgrade directly with PFA Laravel. The worker applies the pending revisions through 1863 for the configured database engine. |
-| Database at 1860 | Apply revisions 1861 and 1862 to create and configure admin_api_tokens, then apply 1863. |
-| Database at 1861 | Apply revision 1862 to add the nullable allowed_ips column to admin_api_tokens, then apply 1863. |
-| Database at 1862 | Apply revision 1863. |
-| Database already upgraded to 1863 | Skip the schema upgrade. |
+| PostfixAdmin [master at `ac6a4db`](https://github.com/postfixadmin/postfixadmin/blob/ac6a4db22fe770dfe06678a527881b6d7a6d399d/public/upgrade.php), revision 1859 | Apply revisions 1860 (Fetchmail validation state), 1861 (administrator API tokens), 1862 (optional network restrictions) 1863 (legacy domain cleanup) and 1864 (normalized aliases). |
+| PostfixAdmin [4.0 branch at `99784a9`](https://github.com/postfixadmin/postfixadmin/blob/99784a9b0d7ddb5e19a415dfa75b79a3c8c0ac80/public/upgrade.php), revision 1852 or earlier | Upgrade directly with PFA Laravel. The worker applies the pending revisions through 1864 for the configured database engine. |
+| Database at 1860 | Apply revisions 1861 and 1862 to create and configure admin_api_tokens, then apply 1863 and 1864. |
+| Database at 1861 | Apply revision 1862 to add the nullable allowed_ips column to admin_api_tokens, then apply 1863 and 1864. |
+| Database at 1862 | Apply revisions 1863 and 1864. |
+| Database at 1863 | Apply revision 1864. |
+| Database already upgraded to 1864 | Skip the schema upgrade. |
+
+### Revision 1864 and Postfix alias maps
+
+Back up the database and stop all writers, including scheduled tasks, during
+the upgrade. Do not share the upgraded database with older PostfixAdmin
+writers. Run `bash install.sh` interactively and confirm the pending update.
+SQLite requires 3.35 or newer for DROP COLUMN. MySQL and MariaDB need space
+for a temporary copy of the aliases and permission to create and rename views.
+The migration keeps alias metadata and active flags in `alias_base`, splits
+comma-separated lists into distinct rows in `alias_destination` and exposes
+the previous table name as a temporary Postfix compatibility view. Empty
+entries are ignored. A destination over 255 characters stops the upgrade.
+Destination order is not stored. Review multi-target catch-alls if Vacation
+relied on the first address, which is now selected in destination sort order.
+
+Grant the Postfix lookup account SELECT on the new view for old maps and on
+both physical tables for direct maps. In particular, PostgreSQL grants on
+the renamed table do not grant access to the new view. Check the configured
+prefix and table mappings. Test multiple recipients with `postmap -q` before
+resuming service. Switch to the [direct maps](DOCUMENTS/POSTFIX_CONF.md)
+during the transition. The view returns one row per destination. Existing
+single-row readers, scripts and SQL hooks that write `alias.goto` must be
+adapted before the upgrade. To roll back, restore the pre-upgrade backup
+together with the corresponding application version.
 
 Revision 1863 removes the reserved `ALL` domain and its administrator assignments.
 Verify global administrators in `admin.superadmin` before upgrading. A stale

@@ -70,6 +70,9 @@ Run the scripts with the demo's PHP runtime from the Laravel checkout.
 
 - Run `php artisan pfa:manage help` to list modules and tasks. Use
   `php artisan pfa:manage mailbox update help` for the configured fields.
+  Use `php artisan pfa:manage forwarding view user@example.org` to inspect mailbox forwarding.
+  Run `php artisan pfa:manage forwarding update user@example.org goto=other@example.org goto_mailbox=1`
+  to forward messages and keep a local copy.
   For example, `php artisan pfa:manage domain view example.org` looks up a domain.
   For writes, supply `field=value` after the ID or omit the ID for interactive
   input. Prefer interactive input for passwords to keep them out of shell history.

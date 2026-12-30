@@ -29,7 +29,7 @@ final class VacationTransportTest extends TestCase
         $db = new PDO('sqlite:'.$path);
         $db->exec("CREATE TABLE vacation (email TEXT, subject TEXT, body TEXT, activefrom TEXT, activeuntil TEXT, interval_time INTEGER, active INTEGER);
             INSERT INTO vacation VALUES ('user@example.org', 'Away', 'Back soon', '2000-01-01', '2099-01-01', 86400, 1);
-            CREATE TABLE alias (address TEXT, goto TEXT, active INTEGER);
+            CREATE TABLE alias_base (address TEXT, active INTEGER); CREATE TABLE alias_destination (address TEXT, destination TEXT);
             CREATE TABLE alias_domain (alias_domain TEXT, target_domain TEXT, active INTEGER);
             CREATE TABLE mailbox (username TEXT, name TEXT);
             CREATE TABLE vacation_notification (on_vacation TEXT, notified TEXT, notified_at TEXT DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(on_vacation, notified))");
@@ -48,21 +48,46 @@ final class VacationTransportTest extends TestCase
         self::assertSame('user.tag@example.org', $inspector->restoreVacationRecipient('user.tag#example.org@'.$domain, $domain));
     }
 
-    public function test_only_active_alias_routes_are_followed(): void
+    public function test_only_the_mailbox_encoded_by_postfix_can_reply(): void
     {
         $db = $this->database();
+        $db->exec("INSERT INTO vacation VALUES ('other@example.org','Away','Expired','2000-01-01','2001-01-01',86400,1);
+            INSERT INTO alias_domain VALUES ('alias.org','example.org',1);
+            INSERT INTO alias_base VALUES ('other@example.org',1),('@wild.org',1);
+            INSERT INTO alias_destination VALUES ('other@example.org','other#example.org@reply.example.org'),
+                ('other@example.org','user@example.org'),('@wild.org','user@example.org')");
+        $transport = new VacationTransport(fn () => new VacationRepository($db, [], 'sqlite'));
+        $inspector = new VacationMessageInspector;
+        $headers = ['to' => 'other@example.org'] + self::HEADERS;
+        $sent = [];
+        $deliver = function ($from, $to) use (&$sent) {
+            $sent[] = [$from, $to];
+        };
+        foreach (['other@example.org', 'user@alias.org', 'anything@wild.org'] as $address) {
+            $target = Vacation::aliasTarget($address, self::CONFIG['vacation_domain']);
+            $incoming = $inspector->inspectHeaders($headers, self::SENDER, $target, self::CONFIG);
+            self::assertTrue($incoming->eligible, $incoming->reason);
+            $transport->process($incoming, self::CONFIG, $deliver, fn () => null);
+            self::assertSame([], $sent, $address);
+        }
+        self::assertSame(0, $db->query('SELECT COUNT(*) FROM vacation_notification')->fetchColumn());
+
+        // Postfix delivers a separate copy for the forwarded mailbox with the original To header.
+        $incoming = $inspector->inspectHeaders($headers, self::SENDER, self::TARGET, self::CONFIG);
+        $transport->process($incoming, self::CONFIG, $deliver, fn () => null);
+        self::assertSame([['user@example.org', self::SENDER]], $sent);
+    }
+
+    public function test_inactive_and_future_replies_need_no_routing_tables(): void
+    {
+        $db = $this->database();
+        $db->exec('DROP TABLE alias_domain; DROP TABLE alias_base; DROP TABLE alias_destination');
         $repository = new VacationRepository($db, [], 'sqlite');
-        $domain = self::CONFIG['vacation_domain'];
-        $db->exec("INSERT INTO alias_domain VALUES ('alias.org','example.org',0);
-            INSERT INTO alias VALUES ('other@example.org','other#example.org@reply.example.org,user@example.org',0);
-            INSERT INTO alias VALUES ('@wild.org','user@example.org',0)");
-        foreach (['user@alias.org', 'other@example.org', 'anything@wild.org'] as $address) {
-            self::assertNull($repository->findActiveVacation($address, $domain));
-        }
-        $db->exec('UPDATE alias_domain SET active=1; UPDATE alias SET active=1');
-        foreach (['user@alias.org', 'other@example.org', 'anything@wild.org'] as $address) {
-            self::assertSame('user@example.org', $repository->findActiveVacation($address, $domain)['email']);
-        }
+        $db->exec('UPDATE vacation SET active=0');
+        self::assertNull($repository->findActiveVacation('user@example.org'));
+        $db->exec("UPDATE vacation SET active=1, activefrom='2098-01-01'");
+        self::assertNull($repository->findActiveVacation('user@example.org'));
+        self::assertNull($repository->findActiveVacation('missing@example.org'));
     }
 
     public function test_mailbox_name_is_loaded_only_when_requested(): void

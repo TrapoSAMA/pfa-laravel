@@ -68,7 +68,7 @@ final class VacationTest extends TestCase
                 'username' => $mailbox, 'name' => $local, 'local_part' => $local, 'domain' => $domain,
                 'password' => 'unused', 'maildir' => "$domain/$local/",
             ], throw_exceptions: true);
-            db_insert('alias', ['address' => $mailbox, 'goto' => $mailbox.',forward@example.test', 'domain' => $domain], throw_exceptions: true);
+            $this->seedAlias(['address' => $mailbox, 'goto' => $mailbox.',forward@example.test', 'domain' => $domain]);
         }
         db_insert('admin', ['username' => 'scoped-admin', 'password' => 'unused'], throw_exceptions: true);
         db_insert('domain_admins', ['username' => 'scoped-admin', 'domain' => 'allowed.test'], ['created'], true);
@@ -125,7 +125,7 @@ final class VacationTest extends TestCase
         $this->assertSame($until->format('Y-m-d H:i:s'), (new DateTimeImmutable($vacation->details($owner)['activeUntil']))->format('Y-m-d H:i:s'));
         db_insert('vacation_notification', ['on_vacation' => $owner, 'notified' => 'fixture@example.test'], ['notified_at'], throw_exceptions: true);
 
-        db_connect()->exec("CREATE TRIGGER reject_vacation_alias BEFORE UPDATE ON test_alias BEGIN SELECT RAISE(ABORT, 'fixture'); END");
+        db_connect()->exec("CREATE TRIGGER reject_vacation_alias BEFORE UPDATE ON test_alias_base BEGIN SELECT RAISE(ABORT, 'fixture'); END");
         $this->assertFalse($vacation->enable($owner, $owner, false, 'Change', '', 0, $from, $until));
         $this->assertSame('Away', $vacation->details($owner)['subject']);
         $this->assertCount(1, db_query_all('SELECT notified FROM test_vacation_notification'));
@@ -140,7 +140,7 @@ final class VacationTest extends TestCase
         $this->assertFalse($vacation->isAway($owner));
         $this->assertFalse($vacation->details($owner)['active']);
         $this->assertSame([], db_query_all('SELECT notified FROM test_vacation_notification'));
-        $this->assertSame($owner.',forward@example.test', db_query_one('SELECT goto FROM test_alias WHERE address = ?', [$owner])['goto']);
+        $this->assertEqualsCanonicalizing([$owner, 'forward@example.test'], array_column(db_query_all('SELECT goto FROM test_alias WHERE address = ?', [$owner]), 'goto'));
     }
 
     public function test_web_and_service_use_the_same_vacation_operations(): void

@@ -68,7 +68,7 @@ final class MailboxNameTest extends TestCase
                 'quota' => 4096, 'active' => true,
             ], throw_exceptions: true);
         }
-        db_insert('alias', ['address' => self::OWNER, 'goto' => self::OWNER, 'domain' => 'example.test'], throw_exceptions: true);
+        $this->seedAlias(['address' => self::OWNER, 'goto' => self::OWNER, 'domain' => 'example.test']);
         db_insert('admin', ['username' => 'test-admin', 'password' => 'fixture'], throw_exceptions: true);
     }
 

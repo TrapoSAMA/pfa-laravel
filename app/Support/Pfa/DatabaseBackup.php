@@ -19,7 +19,13 @@ final class DatabaseBackup
     /** @return list<string> */
     private function tables(): array
     {
-        return check_db_version(false) >= 1861 ? [...self::TABLES, 'admin_api_tokens'] : self::TABLES;
+        $revision = check_db_version(false);
+        $tables = $revision >= 1861 ? [...self::TABLES, 'admin_api_tokens'] : self::TABLES;
+        if ($revision >= 1864) {
+            array_splice($tables, array_search('alias', $tables, true), 1, ['alias_base', 'alias_destination', 'alias']);
+        }
+
+        return $tables;
     }
 
     public static function enabled(): bool
@@ -95,7 +101,13 @@ final class DatabaseBackup
         $this->write($file, "-- Postfix Admin $version\n-- Date: ".date(DATE_ATOM)."\n\n");
         $tables = array_map('table_by_key', $this->tables());
 
+        $view = in_array(table_by_key('alias_base'), $tables, true) ? table_by_key('alias') : null;
         foreach ($tables as $table) {
+            if ($table === $view) {
+                // Avoid exporting an installation-specific DEFINER or database qualifier.
+                $this->write($file, AliasDestinations::compatibilityView($table).";\n\n");
+                continue;
+            }
             $statement = $db->query("SHOW CREATE TABLE $table");
             $schema = $statement === false ? false : $statement->fetch(PDO::FETCH_NUM);
             if (! isset($schema[1])) {
@@ -105,7 +117,7 @@ final class DatabaseBackup
         }
 
         foreach ($tables as $table) {
-            if ($table === table_by_key('admin_api_tokens')) {
+            if ($table === table_by_key('admin_api_tokens') || $table === $view) {
                 continue;
             }
             $rows = $db->query("SELECT * FROM $table");

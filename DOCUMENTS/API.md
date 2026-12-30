@@ -185,6 +185,11 @@ mailboxes:read token cannot change a mailbox or read quota limits.
 - PATCH or PUT a JSON object to an individual record. Both update only the
   supplied fields. Identifiers cannot be changed. DELETE targets one record.
   Quotas and logs reject writes. Mailbox quota changes require mailboxes:update.
+- Alias lists, creation and deletion apply to standalone aliases. For an
+  existing mailbox, GET, PATCH and PUT on `/api/v1/aliases/{address}` access
+  its forwarding settings. Use `goto` for recipients and `goto_mailbox` to
+  keep a local copy. The `active` flag controls forwarding. The mailbox
+  account has its own status. Only standalone aliases accept `description`.
 - For a domain alias, both existing domains must be in scope, including the
   previous target when changing a mapping.
 - Vacation lists active responses. POST enables a response and PATCH or PUT

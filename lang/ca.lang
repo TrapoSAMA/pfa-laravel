@@ -183,8 +183,12 @@ $PALANG['mailbox_alias_cant_be_deleted'] = 'This alias belongs to a mailbox and 
 $PALANG['protected_alias_cant_be_deleted'] = 'The alias %s is protected and can only be deleted by a superadmin'; # XXX
 $PALANG['alias_points_to_itself'] = 'Alias may not point to itself'; # XXX
 
+$PALANG['edit_address_alias'] = 'Edita l’àlies'; # XXX
+$PALANG['mailbox_forwarding'] = 'Reenviament'; # XXX
+$PALANG['mailbox_forwarding_active'] = 'Reenviament actiu'; # XXX
 $PALANG['pEdit_alias_welcome'] = 'Editi un àlies pel seu domini.'; # XXX Text change to: 'Edit forwarding settings'
 $PALANG['pEdit_alias_active_warning'] = 'Si desactives aquest reenviament, també deixarà de funcionar per a les adreces dels dominis àlies que l’utilitzin.'; # XXX
+$PALANG['mailbox_forwarding_warning'] = 'Si desactives aquest reenviament, també deixarà de funcionar per a les adreces dels dominis àlies que l’utilitzin.'; # XXX
 $PALANG['pEdit_alias_help'] = 'Una entrada per línia.'; # XXX Text change to: 'Accepts multiple targets, one entry per line.'
 $PALANG['alias'] = 'Àlies';
 $PALANG['to'] = 'Destí';

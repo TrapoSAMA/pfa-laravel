@@ -182,8 +182,12 @@ $PALANG['mailbox_alias_cant_be_deleted'] = 'This alias belongs to a mailbox and 
 $PALANG['protected_alias_cant_be_deleted'] = 'The alias %s is protected and can only be deleted by a superadmin'; # XXX
 $PALANG['alias_points_to_itself'] = 'Alias may not point to itself'; # XXX
 
+$PALANG['edit_address_alias'] = 'Editatu aliasa'; # XXX
+$PALANG['mailbox_forwarding'] = 'Birbidalketa'; # XXX
+$PALANG['mailbox_forwarding_active'] = 'Birbidalketa aktibo'; # XXX
 $PALANG['pEdit_alias_welcome'] = 'Domeinuarentzat aliasa aldatu.'; # XXX Text change to: 'Edit forwarding settings'
 $PALANG['pEdit_alias_active_warning'] = 'Birbidalketa hau desgaitzen baduzu, hura erabiltzen duten alias domeinuetako helbideetan ere funtzionatzeari utziko dio.'; # XXX
+$PALANG['mailbox_forwarding_warning'] = 'Birbidalketa hau desgaitzen baduzu, hura erabiltzen duten alias domeinuetako helbideetan ere funtzionatzeari utziko dio.'; # XXX
 $PALANG['pEdit_alias_help'] = 'Lerroko sarrera bat.'; # XXX # XXX Text change to: 'Accepts multiple targets, one entry per line.'
 $PALANG['alias'] = 'Aliasa';
 $PALANG['to'] = 'Norakoa';

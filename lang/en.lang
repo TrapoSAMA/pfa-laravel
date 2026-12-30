@@ -98,7 +98,7 @@ $PALANG['pMenu_logout'] = 'Logout';
 
 $PALANG['pMain_welcome'] = 'Welcome to Postfix Admin!';
 $PALANG['pMain_overview'] = 'List your domains. You can edit / delete them from here.';
-$PALANG['pMain_create_alias'] = 'Create a new email forward.';
+$PALANG['pMain_create_alias'] = 'Create a new email alias.';
 $PALANG['pMain_create_mailbox'] = 'Create a new mailbox.';
 $PALANG['pMain_sendmail'] = 'Send an email to one of your newly created mailboxes.';
 $PALANG['pMain_password'] = 'Change the password for your admin account.';
@@ -124,11 +124,11 @@ $PALANG['pOverview_alias_domain_aliases'] = 'Alias Domains';
 $PALANG['pOverview_alias_address'] = 'From';
 $PALANG['active'] = 'Active';
 $PALANG['inactive'] = 'Inactive';
-$PALANG['alias_active_filter'] = 'Forward status:';
-$PALANG['delete_inactive_button'] = 'Delete all inactive forwards';
-$PALANG['delete_inactive_confirm'] = 'Delete ALL inactive forwards in this domain? This cannot be undone.';
-$PALANG['pDelete_inactive_success'] = 'Deleted %s inactive forward(s).';
-$PALANG['pDelete_inactive_skipped'] = 'Skipped %s forward(s) that could not be deleted (protected or mailbox aliases).';
+$PALANG['alias_active_filter'] = 'Alias status:';
+$PALANG['delete_inactive_button'] = 'Delete all inactive aliases';
+$PALANG['delete_inactive_confirm'] = 'Delete ALL inactive aliases in this domain? This cannot be undone.';
+$PALANG['pDelete_inactive_success'] = 'Deleted %s inactive alias(es).';
+$PALANG['pDelete_inactive_skipped'] = 'Skipped %s alias(es) that could not be deleted (protected or mailbox aliases).';
 $PALANG['smtp_active'] = 'Smtp';
 $PALANG['and_x_more'] = '[and %s more...]';
 $PALANG['pOverview_mailbox_username'] = 'Email';
@@ -188,8 +188,12 @@ $PALANG['mailbox_alias_cant_be_deleted'] = 'This alias belongs to a mailbox and 
 $PALANG['protected_alias_cant_be_deleted'] = 'The alias %s is protected and can only be deleted by a superadmin';
 $PALANG['alias_points_to_itself'] = 'Forward may not point to itself';
 
+$PALANG['edit_address_alias'] = 'Edit alias';
+$PALANG['mailbox_forwarding'] = 'Forwarding';
+$PALANG['mailbox_forwarding_active'] = 'Forwarding enabled';
 $PALANG['pEdit_alias_welcome'] = 'Edit forwarding settings';
-$PALANG['pEdit_alias_active_warning'] = 'If an alias domain uses this forward, disabling it also stops forwarding for that address.';
+$PALANG['pEdit_alias_active_warning'] = 'Disabling this alias also disables it in alias domains.';
+$PALANG['mailbox_forwarding_warning'] = 'Turning off forwarding also stops it for the corresponding addresses in alias domains.';
 $PALANG['pEdit_alias_help'] = 'Accepts multiple targets, one entry per line.';
 $PALANG['alias'] = 'Forward';
 $PALANG['to'] = 'To';
@@ -202,7 +206,7 @@ $PALANG['alias_goto_default_deleted'] = 'The saved default "To" address has been
 $PALANG['pEdit_alias_goto_text_error1'] = 'You didn\'t enter anything at To';
 $PALANG['pEdit_alias_goto_text_error2'] = 'The email address that you have entered is not valid: ';
 $PALANG['pEdit_alias_domain_result_error'] = 'Unable to modify the alias domain!';
-$PALANG['pEdit_alias_forward_and_store'] = 'Deliver to the local mailbox.';
+$PALANG['pEdit_alias_forward_and_store'] = 'Keep a copy in this mailbox';
 $PALANG['pEdit_alias_forward_only'] = 'Forward to given email addresses only.';
 $PALANG['pEdit_alias_result_error'] = 'Modifying the alias %s failed!';
 
@@ -483,7 +487,7 @@ $PALANG['pUsersLogin_password_incorrect'] = 'Your password is not correct!';
 $PALANG['pUsersLogin_password_recover'] = 'I forgot my password';
 
 $PALANG['pUsersMenu_vacation'] = 'Auto Response';
-$PALANG['pUsersMenu_edit_alias'] = 'Change your forward';
+$PALANG['pUsersMenu_edit_alias'] = 'Configure forwarding';
 
 $PALANG['pUsersMain_vacation'] = 'Set an "out of office" message or auto responder for your mail.';
 $PALANG['pUsersMain_vacationSet'] = 'Auto Response is ON, click \'Auto Response\' to edit/remove';

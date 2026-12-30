@@ -122,7 +122,7 @@ final class Domain extends AccountRecord
                 /* not_in_db */ 0,
                 /* dont_write_to_db */ 1,
                 /* select */ 'coalesce(__alias_count,0) - coalesce(__mailbox_count,0)  as alias_count',
-                /* extrafrom */ 'left join ( select count(*) as __alias_count, domain as __alias_domain from '.table_by_key('alias').
+                /* extrafrom */ 'left join ( select count(*) as __alias_count, domain as __alias_domain from '.table_by_key('alias_base').
                               ' group by domain) as __alias on domain = __alias_domain'),
             'aliases_quot' => AccountField::define(0, 0, 1, 'quot', 'aliases', '', 0, [], 0, 0, db_quota_text('__alias_count - coalesce(__mailbox_count,0)', 'aliases', 'aliases_quot')),
             '_aliases_quot_percent' => AccountField::define(0, 0, 1, 'vnum', '', '', 0, [], 0, 0, db_quota_percent('__alias_count - coalesce(__mailbox_count,0)', 'aliases', '_aliases_quot_percent')),
@@ -335,13 +335,14 @@ final class Domain extends AccountRecord
     {
         $timestamp = $this->database->connection()->raw('CURRENT_TIMESTAMP');
         foreach (Config::read_array('default_aliases') as $address => $goto) {
-            $this->database->table('alias')->insert([
+            $this->database->table('alias_base')->insert([
                 'address' => $address.'@'.$domain,
-                'goto' => str_contains($goto, '@') ? $goto : $goto.'@'.$domain,
                 'domain' => $domain,
                 'created' => $timestamp,
                 'modified' => $timestamp,
             ]);
+            $targets = array_map(static fn (string $target): string => str_contains($target, '@') ? $target : $target.'@'.$domain, array_map('trim', explode(',', $goto)));
+            (new AliasDestinations($this->database))->sync($address.'@'.$domain, $targets);
         }
     }
 
@@ -351,7 +352,7 @@ final class Domain extends AccountRecord
         foreach (['vacation_notification' => 'on_vacation', 'quota' => 'username', 'quota2' => 'username', 'fetchmail' => 'mailbox'] as $table => $field) {
             $this->database->table($table)->where($field, $domain)->orWhereRaw("$field LIKE ? ESCAPE '!'", ['%@'.$escaped])->delete();
         }
-        foreach (['domain_admins' => 'domain', 'alias' => 'domain', 'mailbox' => 'domain', 'alias_domain' => 'alias_domain', 'vacation' => 'domain', 'log' => 'domain'] as $table => $field) {
+        foreach (['domain_admins' => 'domain', 'alias_base' => 'domain', 'mailbox' => 'domain', 'alias_domain' => 'alias_domain', 'vacation' => 'domain', 'log' => 'domain'] as $table => $field) {
             $this->database->table($table)->where($field, $domain)->delete();
         }
 

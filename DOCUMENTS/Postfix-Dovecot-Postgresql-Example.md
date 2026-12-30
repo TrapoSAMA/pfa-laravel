@@ -74,7 +74,7 @@ user = postfix
 password = whatever
 hosts = localhost
 dbname = postfix
-query = SELECT goto FROM alias WHERE address='%s' AND active = true
+query = SELECT d.destination FROM alias_base a JOIN alias_destination d ON d.address=a.address WHERE a.address='%s' AND a.active = true
 ```
 
 ## /etc/postfix/pgsql/virtual_domains_maps.cf

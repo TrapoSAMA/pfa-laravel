@@ -20,7 +20,7 @@ final class VacationRepository
     /** @param array<string, string> $tables */
     public function __construct(private readonly PDO $database, array $tables, private readonly string $databaseType)
     {
-        foreach (['vacation', 'vacation_notification', 'alias', 'alias_domain', 'mailbox'] as $key) {
+        foreach (['vacation', 'vacation_notification', 'mailbox'] as $key) {
             $identifier = (string) ($tables[$key] ?? $key);
             if (! preg_match('/^[A-Za-z_][A-Za-z0-9_$]*$/', $identifier)) {
                 throw VacationException::configuration("Unsafe table identifier: {$identifier}");
@@ -30,84 +30,14 @@ final class VacationRepository
     }
 
     /** @return array<string, mixed>|null */
-    public function findActiveVacation(string $email, string $vacationDomain): ?array
+    public function findActiveVacation(string $email): ?array
     {
-        return $this->resolveActiveVacation(strtolower($email), strtolower($vacationDomain), 0, []);
-    }
-
-    /** @return array<string, mixed>|null @param array<string, true> $visited */
-    private function resolveActiveVacation(string $email, string $vacationDomain, int $depth, array $visited): ?array
-    {
-        if ($depth >= 20 || isset($visited[$email])) {
-            throw new RuntimeException("Vacation alias resolution loop detected at {$email}");
-        }
-        $visited[$email] = true;
-        $vacation = $this->activeVacation($email);
-        if ($vacation !== null) {
-            return $vacation;
-        }
-
-        $encodedVacation = strtolower(Vacation::aliasTarget($email, $vacationDomain));
-        $statement = $this->database->prepare("SELECT goto FROM {$this->tables['alias']} WHERE address = ? AND active");
-        $statement->execute([$email]);
-        foreach ($statement->fetchAll(PDO::FETCH_COLUMN) as $targets) {
-            $aliases = array_values(array_filter(array_map('trim', explode(',', strtolower((string) $targets)))));
-            if (! in_array($encodedVacation, $aliases, true)) {
-                continue;
-            }
-            foreach ($aliases as $alias) {
-                if ($alias === $encodedVacation || $alias === $email) {
-                    continue;
-                }
-                $vacation = $this->activeVacation($alias);
-                if ($vacation !== null) {
-                    return $vacation;
-                }
-            }
-        }
-
-        if (! str_contains($email, '@')) {
-            return null;
-        }
-        [$user, $domain] = explode('@', $email, 2);
-        $statement = $this->database->prepare(
-            "SELECT target_domain FROM {$this->tables['alias_domain']} WHERE alias_domain = ? AND active"
-        );
-        $statement->execute([$domain]);
-        $targetDomain = $statement->fetchColumn();
-        if (is_string($targetDomain) && $targetDomain !== '') {
-            return $this->resolveActiveVacation(
-                "{$user}@".strtolower($targetDomain),
-                $vacationDomain,
-                $depth + 1,
-                $visited,
-            );
-        }
-
-        $statement = $this->database->prepare("SELECT goto FROM {$this->tables['alias']} WHERE address = ? AND active");
-        $statement->execute(["@{$domain}"]);
-        $wildcard = $statement->fetchColumn();
-        if (! is_string($wildcard) || $wildcard === '') {
-            return null;
-        }
-        $wildcard = strtolower(trim(explode(',', $wildcard, 2)[0]));
-        if (! str_contains($wildcard, '@')) {
-            return null;
-        }
-        [$wildcardUser, $wildcardDomain] = explode('@', $wildcard, 2);
-        $target = $wildcardUser !== '' ? $wildcard : "{$user}@{$wildcardDomain}";
-
-        return $this->resolveActiveVacation($target, $vacationDomain, $depth + 1, $visited);
-    }
-
-    /** @return array<string, mixed>|null */
-    private function activeVacation(string $email): ?array
-    {
+        // Postfix already resolved forwarding and encoded the mailbox for this delivery.
         $statement = $this->database->prepare(
             'SELECT email, subject, body, activefrom, activeuntil, interval_time, active '
             ."FROM {$this->tables['vacation']} WHERE email = ?"
         );
-        $statement->execute([$email]);
+        $statement->execute([strtolower($email)]);
         $row = $statement->fetch(PDO::FETCH_ASSOC);
         if (! is_array($row) || ! $this->databaseBoolean($row['active'] ?? false)) {
             return null;

@@ -359,7 +359,7 @@ The `[database]` section can select a dedicated account instead of the main
 PostfixAdmin credentials. Read access is sufficient for diagnostics, while the
 production transport requires:
 
-- `SELECT` on `vacation`, `alias`, `alias_domain`, and `mailbox`.
+- `SELECT` on `vacation` and on `mailbox` when using mailbox display names.
 - `SELECT`, `INSERT`, `UPDATE`, and `DELETE` on
   `vacation_notification`.
 - No schema or privilege-management rights.
@@ -368,8 +368,6 @@ Example for standard MySQL or MariaDB names:
 
 ```sql
 GRANT SELECT ON postfix.vacation TO 'postfix_vacation'@'localhost';
-GRANT SELECT ON postfix.alias TO 'postfix_vacation'@'localhost';
-GRANT SELECT ON postfix.alias_domain TO 'postfix_vacation'@'localhost';
 GRANT SELECT ON postfix.mailbox TO 'postfix_vacation'@'localhost';
 GRANT SELECT, INSERT, UPDATE, DELETE ON postfix.vacation_notification
     TO 'postfix_vacation'@'localhost';
@@ -378,9 +376,11 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON postfix.vacation_notification
 Adapt the database name, account host, prefix, table mappings, and engine. The
 script never creates accounts or grants privileges.
 
-These grants cover runtime delivery. The separate administrative `--fix` action
-can also require `INSERT`, `UPDATE` and `DELETE` on `alias_domain` and `UPDATE` on `alias` for domain repairs
-and rollback. Use appropriate administrative credentials for repairs. The
+These grants cover runtime delivery. Full diagnostics also read `alias_base`,
+`alias_destination` and `alias_domain`. For repairs, use administrative
+credentials. The `--fix` action can insert, update and delete rows in
+`alias_domain`. Changing the Vacation domain also requires updating
+`alias_base` and deleting and inserting rows in `alias_destination`. The
 Postfix SQL lookup account needs only read access.
 
 ## 8. Optionally import settings from Perl
@@ -421,14 +421,14 @@ fails this check. Message delivery never repairs maps.
 
 Run `--fix` as root or via `sudo` from the trusted project directory. PHP POSIX is
 required. Unprivileged invocations exit with code 77 before loading configuration.
-The SQL account needs write access to `alias_domain` and, for a domain change, `alias`.
+The SQL account needs write access to `alias_domain` and, for a domain change, `alias_base` and `alias_destination`.
 
     sudo php scripts/vacation.php --fix
 
 Set the single `$CONF['vacation_domain']` in `pfa-config/config.local.php`.
 After a change, `--check` flags stale routes or an outdated INI override.
 Back up the database and configuration. After verifying the new MySQL route,
-`--fix` updates each mailbox's own encoded recipient in `alias.goto`, retains
+`--fix` updates each mailbox's own encoded recipient in `alias_destination.destination`, retains
 ordinary forwards and removes obsolete `target_domain='vacation'` rows in the
 same transaction. It synchronizes an existing `[vacation] domain` override.
 Rows with other targets are preserved. Check the final INI and SQL status
@@ -535,8 +535,7 @@ php /path/to/pfa-laravel/scripts/vacation.php --config /etc/postfixadmin/vacatio
 The production path:
 
 - parses and rejects unsafe automatic, list, spam, virus, loop, and no-reply mail
-- restores the original recipient from `vacation_domain`
-- resolves direct Vacation records, aliases, alias domains, and catch-all aliases
+- looks up only the mailbox encoded in the Vacation envelope recipient by Postfix
 - requires an active record within `activefrom` and `activeuntil`
 - atomically claims or renews `vacation_notification` and honors
   `interval_time`, preventing concurrent messages from both sending a reply
@@ -548,6 +547,10 @@ The production path:
 - delivers through SMTP, TLS/SSL/STARTTLS and authentication, or `sendmail`
 
 Ignored messages and recipients without active Vacation exit successfully.
+Postfix resolves aliases, alias domains, forwarding and catch-all addresses.
+If A forwards to B and A’s reply has expired, the delivery encoded for A
+ends without a reply or notification claim. A separate delivery encoded
+for B can reply to the envelope sender even when the To header still names A.
 Exit statuses distinguish failures so Postfix does not retry permanent errors:
 
 - `64`: invalid command-line usage

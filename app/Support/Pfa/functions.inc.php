@@ -5,7 +5,7 @@
  * @license GPLv2 or later - see LICENSE.TXT and GPL-LICENSE.TXT
  */
 
-$min_db_version = 1855;  # Minimum supported schema revision.
+$min_db_version = 1864;  # Minimum supported schema revision.
 
 
 /**
@@ -1675,6 +1675,9 @@ function db_open_connection(): PDO
         $link = new PDO($dsn, null, null, $options);
     }
 
+    if (db_sqlite()) {
+        $link->exec('PRAGMA foreign_keys = ON');
+    }
     if (!empty($queries)) {
         foreach ($queries as $q) {
             $link->exec($q);
@@ -2417,7 +2420,7 @@ function check_db_version($error_out = true)
 function gen_show_status($show_alias, array $allowed_domains, bool $structured = false)
 {
     global $CONF;
-    $table_alias = table_by_key('alias');
+    $table_alias = table_by_key('alias_base');
     $indicators = [];
     $add = static function (string $status, bool $present, ?string $label = null, ?string $color = null) use (&$indicators, $CONF): void {
         $indicators[] = [
@@ -2428,17 +2431,14 @@ function gen_show_status($show_alias, array $allowed_domains, bool $structured =
         ];
     };
 
-    $stat_goto = "";
-    $stat_result = db_query_one("SELECT goto FROM $table_alias WHERE address=?", array($show_alias));
-
-    if ($stat_result) {
-        $stat_goto = $stat_result['goto'];
-    }
+    $targets = table_by_key('alias_destination');
+    $destinations = array_column(db_query_all("SELECT destination FROM $targets WHERE address=?", [$show_alias]), 'destination');
+    $stat_goto = implode(',', $destinations);
 
     // Only inspect destination records within the caller's authorized domains.
     if ($CONF['show_undeliverable'] == 'YES') {
         $destination_status = ['undeliverable' => false, 'external' => false];
-        foreach (explode(',', $stat_goto) as $destination) {
+        foreach ($destinations as $destination) {
             $destination = trim($destination);
             if (strpos($destination, '@') === false) {
                 continue;
@@ -2517,21 +2517,20 @@ function gen_show_status($show_alias, array $allowed_domains, bool $structured =
 
     // POP/IMAP CHECK
     if ($CONF['show_popimap'] == 'YES') {
-        $stat_delimiter = "";
+        $delimiter_gotos = [];
         if (!empty($CONF['recipient_delimiter'])) {
             $delimiter_gotos = array_map(
                 static fn (string $goto): string => recipient_delimiter_base_address(
                     $goto,
                     $CONF['recipient_delimiter']
                 ),
-                explode(',', $stat_goto)
+                $destinations
             );
-            $stat_delimiter = ',' . implode(',', $delimiter_gotos);
         }
 
         //if the address passed in appears in its own goto field, its POP/IMAP
         # TODO: or not (might also be an alias loop) -> check mailbox table!
-        $add('popimap', in_array($show_alias, explode(',', $stat_goto.$stat_delimiter), true));
+        $add('popimap', in_array($show_alias, array_merge($destinations, $delimiter_gotos), true));
     }
 
     // CUSTOM DESTINATION CHECK

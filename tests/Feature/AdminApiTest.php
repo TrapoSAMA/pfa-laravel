@@ -508,6 +508,10 @@ final class AdminApiTest extends TestCase
         $this->getJson("$api/mailboxes")->assertOk()->assertJsonCount(1, 'data')->assertJsonMissingPath('data.0.password');
         $this->patchJson("$api/mailboxes/owner@allowed.test", ['name' => 'Changed'])->assertOk();
         $this->getJson("$api/quotas/owner@allowed.test")->assertOk()->assertJsonPath('data.quota', 10);
+        $this->patchJson("$api/aliases/owner@allowed.test", ['goto' => ['target@allowed.test'], 'goto_mailbox' => false])->assertOk();
+        $this->getJson("$api/aliases/owner@allowed.test")->assertOk()->assertJsonPath('data.goto', ['target@allowed.test'])->assertJsonPath('data.goto_mailbox', 0);
+        $this->deleteJson("$api/aliases/owner@allowed.test")->assertNotFound();
+        $this->getJson("$api/aliases")->assertJsonCount(0, 'data');
         $this->postJson("$api/aliases", ['address' => 'team@allowed.test', 'goto' => ['owner@allowed.test']])->assertCreated();
         $this->patchJson("$api/aliases/team@allowed.test", ['active' => false])->assertOk();
         $this->getJson("$api/aliases/team@allowed.test")->assertJsonPath('data.active', 0);
@@ -536,7 +540,7 @@ final class AdminApiTest extends TestCase
         $api = $this->resourceFixture();
         $user = 'owner@allowed.test';
         db_insert('mailbox', ['username' => $user, 'name' => 'Owner', 'local_part' => 'owner', 'domain' => 'allowed.test', 'password' => 'unused', 'maildir' => 'allowed.test/owner/'], throw_exceptions: true);
-        db_insert('alias', ['address' => $user, 'domain' => 'allowed.test', 'goto' => $user], throw_exceptions: true);
+        $this->seedAlias(['address' => $user, 'domain' => 'allowed.test', 'goto' => $user]);
         $this->postJson("$api/fetchmail", ['mailbox' => $user, 'src_server' => 'pop.example.test', 'src_port' => '995', 'src_auth' => 'password', 'src_user' => 'demo', 'src_password' => 'private-secret', 'src_folder' => '', 'poll_time' => '10', 'fetchall' => '0', 'keep' => '0', 'protocol' => 'POP3', 'usessl' => '1', 'sslcertck' => '1', 'active' => '1'])->assertCreated();
         $job = $this->getJson("$api/fetchmail")->assertOk()->assertJsonMissingPath('data.0.src_password')->json('data.0.id');
         $this->patchJson("$api/fetchmail/$job", ['poll_time' => 20])->assertOk();
@@ -554,7 +558,7 @@ final class AdminApiTest extends TestCase
     {
         global $CONF;
         $api = $this->resourceFixture();
-        db_insert('alias', ['address' => 'x@outside.test', 'domain' => 'outside.test', 'goto' => 'y@outside.test'], throw_exceptions: true);
+        $this->seedAlias(['address' => 'x@outside.test', 'domain' => 'outside.test', 'goto' => 'y@outside.test']);
         db_insert('alias_domain', ['alias_domain' => 'second.test', 'target_domain' => 'outside.test'], throw_exceptions: true);
         $this->getJson("$api/domain-aliases")->assertJsonCount(0, 'data');
         $this->patchJson("$api/domain-aliases/second.test", ['target_domain' => 'allowed.test'])->assertNotFound();

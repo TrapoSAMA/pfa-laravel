@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Console;
 
 use App\Support\DomainAliasCli;
+use App\Support\Pfa\MailboxForwarding;
 use App\Support\Pfa\CliDelete;
 use App\Support\Pfa\CliEdit;
 use App\Support\Pfa\CliResetmfa;
@@ -20,7 +21,7 @@ final class ManagePostfixAdmin extends Command
 
     protected $description = 'Manage PostfixAdmin records through the configured account handlers';
 
-    private const MODULES = [...PostfixAdmin::HANDLERS, 'aliasdomain' => DomainAliasCli::class];
+    private const MODULES = [...PostfixAdmin::HANDLERS, 'aliasdomain' => DomainAliasCli::class, 'forwarding' => MailboxForwarding::class];
 
     private const TASKS = [
         'add' => CliEdit::class,

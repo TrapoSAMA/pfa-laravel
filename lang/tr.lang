@@ -184,8 +184,12 @@ $PALANG['mailbox_alias_cant_be_deleted'] = 'Bu yönlendirme bir e-posta kutusuna
 $PALANG['protected_alias_cant_be_deleted'] = '%s yönlendirmesi korumalıdır ve yalnızca bir süper yönetici tarafından silinebilir';
 $PALANG['alias_points_to_itself'] = 'Yönlendirme kendisine işaret edemez';
 
+$PALANG['edit_address_alias'] = 'Takma adı düzenle'; # XXX
+$PALANG['mailbox_forwarding'] = 'Yönlendirme'; # XXX
+$PALANG['mailbox_forwarding_active'] = 'Yönlendirme etkin'; # XXX
 $PALANG['pEdit_alias_welcome'] = 'Yönlendirme ayarlarını düzenleyin. '; # XXX Text change to: 'Edit forwarding settings'
 $PALANG['pEdit_alias_active_warning'] = 'Bu yönlendirmeyi devre dışı bırakırsanız takma alan adlarında bu yönlendirmeyi kullanan adresler için de ileti yönlendirme durur.'; # XXX
+$PALANG['mailbox_forwarding_warning'] = 'Bu yönlendirmeyi devre dışı bırakırsanız takma alan adlarında bu yönlendirmeyi kullanan adresler için de ileti yönlendirme durur.'; # XXX
 $PALANG['pEdit_alias_help'] = 'Her bir satıra bir giriş şeklinde, çoklu hedefler kabul edilir.'; # XXX # XXX Text change to: 'Accepts multiple targets, one entry per line.'
 $PALANG['alias'] = 'Yönlendirme';
 $PALANG['to'] = 'Kime'; # XXX check text - should be 'To'

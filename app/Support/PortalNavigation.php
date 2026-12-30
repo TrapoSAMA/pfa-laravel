@@ -239,7 +239,7 @@ final class PortalNavigation
             $actions[] = [route('postfixadmin.mailbox.vacation'), 'pUsersMenu_vacation', $onVacation ? 'pUsersMain_vacationSet' : 'pUsersMain_vacation'];
         }
         if (Config::bool('edit_alias')) {
-            $actions[] = [route('postfixadmin.mailbox.edit', ['table' => 'alias', 'edit' => $username]), 'pUsersMenu_edit_alias', 'pUsersMain_edit_alias'];
+            $actions[] = [route('postfixadmin.mailbox.edit', ['table' => 'forwarding', 'edit' => $username]), 'pUsersMenu_edit_alias', 'pUsersMain_edit_alias'];
         }
         $actions[] = [route('postfixadmin.mailbox.password'), 'change_password', 'pUsersMain_password'];
         if (MailboxName::canEdit($username)) {

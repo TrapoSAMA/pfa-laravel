@@ -121,11 +121,11 @@ $PALANG['pOverview_alias_domain_aliases'] = 'Alias de Dominios';
 $PALANG['pOverview_alias_address'] = 'De';
 $PALANG['active'] = 'Activo'; 
 $PALANG['inactive'] = 'Inactivo';
-$PALANG['alias_active_filter'] = 'Estado del reenvío:';
-$PALANG['delete_inactive_button'] = 'Eliminar todos los reenvíos inactivos';
-$PALANG['delete_inactive_confirm'] = '¿Desea eliminar todos los reenvíos inactivos de este dominio? Esta acción no se puede deshacer.';
-$PALANG['pDelete_inactive_success'] = 'Reenvíos inactivos eliminados: %s.';
-$PALANG['pDelete_inactive_skipped'] = 'Reenvíos omitidos: %s. No se pudieron eliminar porque están protegidos o asociados a buzones.';
+$PALANG['alias_active_filter'] = 'Estado del alias:';
+$PALANG['delete_inactive_button'] = 'Eliminar todos los alias inactivos';
+$PALANG['delete_inactive_confirm'] = '¿Desea eliminar todos los alias inactivos de este dominio? Esta acción no se puede deshacer.';
+$PALANG['pDelete_inactive_success'] = 'Alias inactivos eliminados: %s.';
+$PALANG['pDelete_inactive_skipped'] = 'Alias omitidos: %s. No se pudieron eliminar porque están protegidos o asociados a buzones.';
 $PALANG['smtp_active'] = 'SMTP'; 
 $PALANG['and_x_more'] = '[y %s más...]'; 
 $PALANG['pOverview_mailbox_username'] = 'E-mail';
@@ -184,8 +184,12 @@ $PALANG['mailbox_alias_cant_be_deleted'] = 'Este alias pertenece a un buzón y n
 $PALANG['protected_alias_cant_be_deleted'] = 'Este alias %s esta protegido y solo puede ser eliminado por un superadmin';
 $PALANG['alias_points_to_itself'] = 'Un alias no puede apuntar a si mismo';
 
+$PALANG['edit_address_alias'] = 'Editar alias';
+$PALANG['mailbox_forwarding'] = 'Reenvío';
+$PALANG['mailbox_forwarding_active'] = 'Reenvío activo';
 $PALANG['pEdit_alias_welcome'] = 'Editar configuración de reenvío';
-$PALANG['pEdit_alias_active_warning'] = 'Si desactivas este reenvío, también dejará de funcionar para las direcciones de dominios alias que lo utilicen.';
+$PALANG['pEdit_alias_active_warning'] = 'Si desactivas este alias, también dejará de funcionar en los dominios alias.';
+$PALANG['mailbox_forwarding_warning'] = 'Si desactivas el reenvío, también se desactivará para las direcciones equivalentes en los dominios alias.';
 $PALANG['pEdit_alias_help'] = 'Admite múltiples destinos, uno por línea.';
 $PALANG['alias'] = 'Alias';
 $PALANG['to'] = 'Destino';
@@ -198,7 +202,7 @@ $PALANG['alias_goto_default_deleted'] = 'Se eliminó el destino predeterminado g
 $PALANG['pEdit_alias_goto_text_error1'] = 'No ha introducido nada en el destino';
 $PALANG['pEdit_alias_goto_text_error2'] = 'La dirección de e-mail introducida no es válida: ';
 $PALANG['pEdit_alias_domain_result_error'] = '¡No se pudo modificar el alias de dominio!'; 
-$PALANG['pEdit_alias_forward_and_store'] = 'Entregar también al buzón local.';
+$PALANG['pEdit_alias_forward_and_store'] = 'Guardar copia local';
 $PALANG['pEdit_alias_forward_only'] = 'Reenviar solo a las direcciones especificadas.';
 $PALANG['pEdit_alias_result_error'] = '¡Imposible modificar el alias! (%s)';
 
@@ -471,11 +475,11 @@ $PALANG['pUsersLogin_password_incorrect'] = '¡Su contraseña no es correcta!';
 $PALANG['pUsersLogin_password_recover'] = 'He olvidado mi contraseña';
 
 $PALANG['pUsersMenu_vacation'] = 'Respuesta automática';
-$PALANG['pUsersMenu_edit_alias'] = 'Cambiar la redirección';
+$PALANG['pUsersMenu_edit_alias'] = 'Configurar reenvío';
 
 $PALANG['pUsersMain_vacation'] = 'Configure un mensaje de "fuera del trabajo" o una respuesta automática para su correo.';
 $PALANG['pUsersMain_vacationSet'] = $PALANG['pUsersMenu_vacation'] . ' está ACTIVADA, pulse \'' . $PALANG['pUsersMenu_vacation'] . '\' para ' . $PALANG['edit'] . '/eliminar';
-$PALANG['pUsersMain_edit_alias'] = 'Cambie su redirección de correo.';
+$PALANG['pUsersMain_edit_alias'] = 'Configura el reenvío de tu correo.';
 $PALANG['pUsersMain_password'] = 'Cambie su contraseña.';
 
 $PALANG['pUsersVacation_welcome'] = 'Autorespuesta.';

@@ -197,7 +197,7 @@ final class Mailbox extends AccountRecord
         $message = match (true) {
             $username === '' || substr_count($username, '@') !== 1 || ! $this->domainScope()->where('domain', $domain)->exists() => Config::lang(self::DOES_NOT_EXIST),
             $this->scope()->where('username', $username)->exists() ||
-                $this->database->table('alias')->where('address', $username)->exists() => Config::lang(self::ALREADY_EXISTS),
+                $this->database->table('alias_base')->where('address', $username)->exists() => Config::lang(self::ALREADY_EXISTS),
             default => check_email($username),
         };
 
@@ -312,13 +312,11 @@ final class Mailbox extends AccountRecord
                     $values['quota'] = self::integer($quota) < 0 ? -1 : (int) round(self::integer($quota) * $this->quotaMultiplier());
                 }
 
-                $alias = (new Alias((int) $creating, $this->actor, database: $this->database))->forMailbox();
-                $aliasValues = isset($values['active']) ? ['active' => $values['active']] : [];
-                $result = $creating ? $alias->create($username, $aliasValues + ['goto' => [$username]]) : $alias->update($username, $aliasValues);
-                if (! $result['saved']) {
-                    $errors = $result['errors'];
-
-                    return null;
+                $routes = new AliasDestinations($this->database);
+                if ($creating) {
+                    $routes->initializeMailbox($username, $domain, (bool) ($values['active'] ?? true));
+                } elseif (isset($values['active'])) {
+                    $routes->setMailboxActive($username, (bool) $values['active']);
                 }
 
                 $now = $db->raw('CURRENT_TIMESTAMP');
@@ -549,7 +547,7 @@ final class Mailbox extends AccountRecord
                 }
                 foreach ([
                     'fetchmail' => 'mailbox', 'vacation_notification' => 'on_vacation', 'vacation' => 'email',
-                    'quota' => 'username', 'quota2' => 'username', 'alias' => 'address',
+                    'quota' => 'username', 'quota2' => 'username', 'alias_base' => 'address',
                     'mailbox_app_password' => 'username', 'totp_exception_address' => 'username',
                 ] as $table => $column) {
                     $this->database->table($table)->where($column, $username)->delete();
@@ -769,13 +767,9 @@ final class Mailbox extends AccountRecord
         $from = "FROM $mailbox";
         $params = [];
         $conditions = [];
-        $alias = table_by_key('alias');
+        $targets = table_by_key('alias_destination');
         $includeAliases = Config::bool('alias_control_admin');
 
-        if ($includeAliases) {
-            $select .= ", $alias.goto";
-            $from .= " LEFT JOIN $alias ON $mailbox.username = $alias.address";
-        }
         if (Config::bool('password_expiration')) {
             $domainsTable = table_by_key('domain');
             $select .= ", $mailbox.password_expiry, $domainsTable.password_expiry AS domain_expiry";
@@ -819,7 +813,7 @@ final class Mailbox extends AccountRecord
             $match = "$mailbox.username $like :username OR $mailbox.name $like :name";
             $params['username'] = $params['name'] = '%'.$search.'%';
             if ($includeAliases) {
-                $match .= " OR $alias.goto $like :goto";
+                $match .= " OR $mailbox.username IN (SELECT address FROM $targets WHERE destination $like :goto)";
                 $params['goto'] = '%'.$search.'%';
             }
             $conditions[] = "($match)";
@@ -827,18 +821,33 @@ final class Mailbox extends AccountRecord
 
         $query = $from.' WHERE '.implode(' AND ', $conditions);
         $order = "ORDER BY $mailbox.username";
+        $window = '';
+        if ($size !== null) {
+            /** @var list<string> $pages */
+            $pages = create_page_browser("$mailbox.username", "$query $order", $params);
+            $offset = min(max(0, count($pages) - 1), intdiv(max(0, $requested), $size)) * $size;
+            $showMfa = db_query_one("SELECT 1 $query AND $mailbox.totp_secret IS NOT NULL AND $mailbox.totp_secret <> '' LIMIT 1", $params) !== null;
+            $window = " LIMIT $size OFFSET $offset";
+        }
+        /** @var list<array<string, mixed>> $rows */
+        $rows = db_query_all("SELECT $select $query $order$window", $params);
+        $forwarding = [];
+        if ($includeAliases) {
+            $addresses = array_values(array_filter(array_column($rows, 'username'), 'is_string'));
+            $forwarding = (new AliasDestinations($this->database))->grouped($addresses);
+        }
         if ($size === null) {
-            /** @var list<array<string, mixed>> $rows */
-            $rows = db_query_all("SELECT $select $query $order", $params);
+            if ($includeAliases) {
+                foreach ($rows as &$row) {
+                    if (is_string($row['username'])) {
+                        $row['goto'] = implode(',', $forwarding[$row['username']] ?? []);
+                    }
+                }
+                unset($row);
+            }
 
             return [$rows];
         }
-        /** @var list<string> $pages */
-        $pages = create_page_browser("$mailbox.username", "$query $order", $params);
-        $offset = min(max(0, count($pages) - 1), intdiv(max(0, $requested), $size)) * $size;
-        $showMfa = db_query_one("SELECT 1 $query AND $mailbox.totp_secret IS NOT NULL AND $mailbox.totp_secret <> '' LIMIT 1", $params) !== null;
-        /** @var list<array<string, mixed>> $rows */
-        $rows = db_query_all("SELECT $select $query $order LIMIT $size OFFSET $offset", $params);
 
         $showStatus = Config::bool('show_status');
         $delimiter = Config::read_string('recipient_delimiter');
@@ -854,7 +863,7 @@ final class Mailbox extends AccountRecord
             if ($includeAliases) {
                 $row['goto_mailbox'] = false;
                 $row['goto_other'] = [];
-                foreach (explode(',', is_string($row['goto'] ?? null) ? $row['goto'] : '') as $destination) {
+                foreach ($forwarding[$username] ?? [] as $destination) {
                     if ($destination === $username
                         || recipient_delimiter_base_address($destination, $delimiter) === $username) {
                         $row['goto_mailbox'] = true;

@@ -3476,9 +3476,6 @@
               "type": "string"
             }
           },
-          "goto_mailbox": {
-            "type": "boolean"
-          },
           "active": {
             "type": "boolean"
           }
@@ -3490,6 +3487,7 @@
         ]
       },
       "AliasUpdate": {
+        "description": "For mailbox forwarding, goto_mailbox keeps a local copy and active controls forwarding. Only standalone aliases accept description.",
         "type": "object",
         "properties": {
           "description": {

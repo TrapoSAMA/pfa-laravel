@@ -57,7 +57,7 @@ final class VacationCli
     public const VERSION = '1.0.0';
 
     /** @var list<string> */
-    private const TABLE_KEYS = ['vacation', 'vacation_notification', 'alias', 'alias_domain', 'mailbox'];
+    private const TABLE_KEYS = ['vacation', 'vacation_notification', 'alias_base', 'alias_destination', 'alias_domain', 'mailbox'];
 
     /** @var resource|null */
     private $input;
@@ -1265,7 +1265,8 @@ final class VacationCli
                     $arguments['fix'],
                     fn () => $this->connectDatabase($configuration),
                     $postfixAdmin['resolved_tables']['alias_domain'] ?? 'alias_domain',
-                    $postfixAdmin['resolved_tables']['alias'] ?? 'alias',
+                    $postfixAdmin['resolved_tables']['alias_base'] ?? 'alias_base',
+                    $postfixAdmin['resolved_tables']['alias_destination'] ?? 'alias_destination',
                 );
                 if ($domainChanged && $path !== null) {
                     $this->repairIni($path, false, $vacationDomain);

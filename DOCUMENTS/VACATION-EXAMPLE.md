@@ -208,5 +208,5 @@ you can keep the existing `php scripts/vacation.php --expire` job instead
 and leave the scheduler off. Keep the delivery pipe in either case.
 
 After the test period ends, confirm the mailbox no longer has the internal
-Vacation target in `alias.goto`. Its normal delivery and forwarding addresses
+Vacation target in `alias_destination.destination`. Its normal delivery and forwarding addresses
 should remain. The global `alias_domain` route stays active for other mailboxes.

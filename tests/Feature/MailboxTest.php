@@ -91,7 +91,7 @@ final class MailboxTest extends TestCase
                 'username' => $mailbox, 'name' => $local, 'local_part' => $local, 'domain' => $domain,
                 'password' => pacrypt('Original fixture password'), 'maildir' => "$domain/$local/",
             ], throw_exceptions: true);
-            db_insert('alias', ['address' => $mailbox, 'domain' => $domain, 'goto' => $mailbox], throw_exceptions: true);
+            $this->seedAlias(['address' => $mailbox, 'domain' => $domain, 'goto' => $mailbox]);
         }
         db_insert('admin', ['username' => 'scoped-admin', 'password' => 'unused'], throw_exceptions: true);
         db_insert('domain_admins', ['username' => 'scoped-admin', 'domain' => 'allowed.test'], ['created'], true);
@@ -107,6 +107,24 @@ final class MailboxTest extends TestCase
             }
         }
         parent::tearDown();
+    }
+
+    public function test_forwarding_search_and_csv_keep_one_row_per_mailbox(): void
+    {
+        global $CONF;
+        $CONF['alias_control_admin'] = 'YES';
+        app(PostfixAdmin::class)->labels('en');
+        $address = db_connect()->query("SELECT address FROM test_alias_base WHERE domain='allowed.test' LIMIT 1")->fetchColumn();
+        foreach (['one@remote.test', 'two@remote.test'] as $target) {
+            db_insert('alias_destination', ['address' => $address, 'destination' => $target], [], true);
+        }
+        $mailboxes = new Mailbox(0, 'scoped-admin');
+        [$export] = $mailboxes->overview(['allowed.test'], 'allowed.test', ['_' => 'remote.test'], null, 0, null);
+        self::assertCount(1, $export);
+        self::assertEqualsCanonicalizing([$address, 'one@remote.test', 'two@remote.test'], explode(',', $export[0]['goto']));
+        [$page] = $mailboxes->overview(['allowed.test'], 'allowed.test', ['_' => 'remote.test'], 10, 0, null);
+        self::assertCount(1, $page);
+        self::assertSame(['one@remote.test', 'two@remote.test'], $page[0]['goto_other']);
     }
 
     public function test_mailbox_password_changes_require_current_password_and_apply_policy(): void
@@ -246,7 +264,7 @@ final class MailboxTest extends TestCase
         $labels = app(PostfixAdmin::class)->labels('en');
         $actions = [
             [route('postfixadmin.admin.vacation', ['username' => self::OWNER]), $expectVacation],
-            [route('postfixadmin.admin.edit', ['table' => 'alias', 'edit' => self::OWNER]), $expectAlias],
+            [route('postfixadmin.admin.edit', ['table' => 'forwarding', 'edit' => self::OWNER]), $expectAlias],
         ];
 
         foreach ([false, true] as $modern) {

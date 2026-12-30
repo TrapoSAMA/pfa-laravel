@@ -43,7 +43,7 @@ final class AdminMainController
             if ($allowed !== []) {
                 $params = ['q' => '%'.$query.'%'];
                 $filter = db_in_clause('domain', $allowed, $params);
-                $alias = table_by_key('alias');
+                $alias = table_by_key('alias_base');
                 $domain = table_by_key('domain');
                 $mailbox = table_by_key('mailbox');
 

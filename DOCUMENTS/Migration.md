@@ -53,4 +53,17 @@ It assumes the password hash format is compatible. If not some sort of blanket r
 
 ### Migrate Aliases
 
-`insert into alias (address, goto, domain) select concat(a.source, '@', d.name), a.destination, d.name FROM postfix_legacy.virtual_aliases a INNER JOIN postfix_legacy.virtual_domains d ON d.id = a.domain_id;`
+For revision 1864, first split any comma-separated legacy destinations so
+each source row contains one recipient. Import the metadata and recipients
+in one transaction.
+
+```sql
+START TRANSACTION;
+INSERT INTO alias_base (address, domain)
+SELECT DISTINCT CONCAT(a.source, '@', d.name), d.name
+FROM postfix_legacy.virtual_aliases a JOIN postfix_legacy.virtual_domains d ON d.id = a.domain_id;
+INSERT INTO alias_destination (address, destination)
+SELECT DISTINCT CONCAT(a.source, '@', d.name), TRIM(a.destination)
+FROM postfix_legacy.virtual_aliases a JOIN postfix_legacy.virtual_domains d ON d.id = a.domain_id;
+COMMIT;
+```

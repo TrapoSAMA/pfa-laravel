@@ -312,10 +312,10 @@
                                         <i class="ti ti-refresh" aria-hidden="true"></i>
                                     </a>
                                     @endif
-                                    @if ($editMailboxAlias)
+                                    @if ($editForwarding)
                                     <a class="btn btn-sm btn-primary list-action-icon"
-                                       href="{{ route('postfixadmin.admin.edit', ['table' => 'alias', 'edit' => $row['username']]) }}"
-                                       title="{{ $labels['alias'] }}" aria-label="{{ $labels['alias'] }}">
+                                       href="{{ route('postfixadmin.admin.edit', ['table' => 'forwarding', 'edit' => $row['username']]) }}"
+                                       title="{{ $labels['mailbox_forwarding'] }}" aria-label="{{ $labels['mailbox_forwarding'] }}">
                                         <i class="ti ti-mail" aria-hidden="true"></i>
                                     </a>
                                     @endif

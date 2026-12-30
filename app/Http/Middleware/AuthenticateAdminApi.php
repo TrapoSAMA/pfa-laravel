@@ -35,7 +35,7 @@ final class AuthenticateAdminApi
             abort_unless($request->isSecure(), 403, 'HTTPS required.');
             $maxBytes = ApiSecurity::limit('api_max_request_bytes');
             abort_if((int) $request->header('Content-Length') > $maxBytes || strlen($request->getContent()) > $maxBytes, 413);
-            abort_if(check_db_version(false) < 1862, 503);
+            abort_unless(app(PostfixAdmin::class)->hasSupportedSchema(), 503);
             AdminTokens::pruneIfDue();
             // Only the named availability route is public. Keep the shared limits and audit.
             if ($request->routeIs('api.v1.index')) {

@@ -116,6 +116,17 @@ dbname = postfix
 query = SELECT username FROM mailbox WHERE username = '%s' AND active = '1'
 ```
 
+### Address aliases since revision 1864
+
+Use the direct queries below for new installations. The old
+`SELECT goto FROM alias WHERE address='%s' AND active='1'` lookup remains
+available through a temporary compatibility view. Postfix combines multiple
+rows. Do not add LIMIT 1 or set expansion_limit to 1 on these maps.
+Grant the lookup user SELECT on both tables and use the configured table names.
+Compare the old and new maps with `postmap -q sales@example.org mysql:/path/to/map.cf`
+using an active alias with several recipients, then check an inactive alias.
+The direct maps work independently of the view.
+
 ### `mysql_virtual_alias_maps.cf`
 
 ```ini
@@ -123,7 +134,7 @@ user = postfix
 password = DATABASE_PASSWORD
 hosts = localhost
 dbname = postfix
-query = SELECT goto FROM alias WHERE address='%s' AND active = '1'
+query = SELECT d.destination FROM alias_base a JOIN alias_destination d ON d.address=a.address WHERE a.address='%s' AND a.active='1'
 #expansion_limit = 100
 ```
 
@@ -134,7 +145,7 @@ user = postfix
 password = DATABASE_PASSWORD
 hosts = localhost
 dbname = postfix
-query = SELECT goto FROM alias,alias_domain WHERE alias_domain.alias_domain = '%d' and alias.address = CONCAT('%u', '@', alias_domain.target_domain) AND alias.active='1' AND alias_domain.active='1'
+query = SELECT d.destination FROM alias_domain ad JOIN alias_base a ON a.address=CONCAT('%u', '@', ad.target_domain) JOIN alias_destination d ON d.address=a.address WHERE ad.alias_domain='%d' AND a.active='1' AND ad.active='1'
 ```
 
 ### `mysql_virtual_alias_domain_catchall_maps.cf`
@@ -145,7 +156,7 @@ user = postfix
 password = DATABASE_PASSWORD
 hosts = localhost
 dbname = postfix
-query  = SELECT goto FROM alias,alias_domain WHERE alias_domain.alias_domain = '%d' and alias.address = CONCAT('@', alias_domain.target_domain) AND alias.active='1' AND alias_domain.active='1'
+query  = SELECT d.destination FROM alias_domain ad JOIN alias_base a ON a.address=CONCAT('@', ad.target_domain) JOIN alias_destination d ON d.address=a.address WHERE ad.alias_domain='%d' AND a.active='1' AND ad.active='1'
 ```
 
 ### `mysql_virtual_domains_maps.cf`

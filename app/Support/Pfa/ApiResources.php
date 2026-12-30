@@ -107,7 +107,8 @@ final readonly class ApiResources
             if ($resource === 'vacation') {
                 return $this->vacations($access, $operation, $id, $input, $limit, $offset);
             }
-            $class = self::ACCOUNTS[$resource];
+            $class = $resource === 'aliases' && $id !== null && in_array($operation, ['read', 'update'], true)
+                && MailboxForwarding::isMailbox($id) ? MailboxForwarding::class : self::ACCOUNTS[$resource];
             $handler = new $class((int) ($operation === 'create'), $actor, activeAssignmentsOnly: true);
             if ($operation === 'read') {
                 if ($id === null) {

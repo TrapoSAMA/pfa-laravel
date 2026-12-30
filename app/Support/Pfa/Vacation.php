@@ -67,9 +67,8 @@ final readonly class Vacation
 
     public function isAway(string $mailbox): bool
     {
-        $goto = $this->alias($mailbox)->value('goto');
-
-        return is_string($goto) && in_array(self::aliasTarget($mailbox), explode(',', $goto), true);
+        return $this->database->table('alias_destination')->where('address', $mailbox)
+            ->where('destination', self::aliasTarget($mailbox))->exists();
     }
 
     /** @return array{selection: string, amount: string, unit: string, options: array<int|string,string>} */
@@ -183,7 +182,7 @@ final readonly class Vacation
                 }
 
                 $alias = $this->alias($mailbox);
-                $goto = (clone $alias)->lockForUpdate()->value('goto');
+                $locked = (clone $alias)->lockForUpdate()->value('address');
                 $entry = $this->entry($mailbox);
                 if ($expectActive !== null && $this->isAway($mailbox) !== $expectActive) {
                     return false;
@@ -191,24 +190,24 @@ final readonly class Vacation
                 if ($actor === null && $this->expired(clone $entry)->lockForUpdate()->first(['email']) === null) {
                     return null; // A user renewed or disabled this entry after the initial scan.
                 }
-                if (! is_string($goto)) {
+                if (! is_string($locked)) {
                     return false;
                 }
 
                 $target = self::aliasTarget($mailbox);
-                $destinations = array_values(array_filter(explode(',', $goto), static fn (string $address): bool => $address !== '' && $address !== $target));
+                $store = new AliasDestinations($this->database);
                 $modified = $connection->raw('CURRENT_TIMESTAMP');
                 if ($settings === null) {
                     $entry->update(['active' => false, 'modified' => $modified]);
                 } else {
-                    $destinations[] = $target;
                     $this->database->table('vacation')->upsert(
                         [$settings + ['email' => $mailbox, 'created' => $modified, 'modified' => $modified]],
                         ['email'],
                         [...array_keys($settings), 'modified'],
                     );
                 }
-                $alias->update(['goto' => implode(',', $destinations), 'modified' => $modified]);
+                $store->setTarget($mailbox, $target, $settings !== null);
+                $alias->update(['modified' => $modified]);
                 $this->database->table('vacation_notification')->where('on_vacation', $mailbox)->delete();
 
                 return true;
@@ -233,7 +232,7 @@ final readonly class Vacation
 
     private function alias(string $mailbox): Builder
     {
-        return $this->database->table('alias')->where('address', $mailbox);
+        return $this->database->table('alias_base')->where('address', $mailbox);
     }
 
     private function expired(Builder $query): Builder

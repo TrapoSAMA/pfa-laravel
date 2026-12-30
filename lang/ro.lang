@@ -186,8 +186,12 @@ $PALANG['mailbox_alias_cant_be_deleted'] = 'Acest alias apartine unei casute si 
 $PALANG['protected_alias_cant_be_deleted'] = 'The alias %s is protected and can only be deleted by a superadmin'; # XXX
 $PALANG['alias_points_to_itself'] = 'Alias may not point to itself'; # XXX
 
+$PALANG['edit_address_alias'] = 'Editare alias'; # XXX
+$PALANG['mailbox_forwarding'] = 'Redirecționare'; # XXX
+$PALANG['mailbox_forwarding_active'] = 'Redirecționare activă'; # XXX
 $PALANG['pEdit_alias_welcome'] = 'Editeaza setarile de redirectionare';
 $PALANG['pEdit_alias_active_warning'] = 'Dacă dezactivați această redirecționare, ea nu va mai funcționa nici pentru adresele din domeniile alias care o folosesc.'; # XXX
+$PALANG['mailbox_forwarding_warning'] = 'Dacă dezactivați această redirecționare, ea nu va mai funcționa nici pentru adresele din domeniile alias care o folosesc.'; # XXX
 $PALANG['pEdit_alias_help'] = 'Se accepta inregistrari multiple, cate una pe linie.';
 $PALANG['alias'] = 'Alias';
 $PALANG['to'] = 'Catre';

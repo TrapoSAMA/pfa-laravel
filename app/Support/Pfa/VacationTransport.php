@@ -35,7 +35,7 @@ final class VacationTransport
         $repository = ($this->openRepository)();
         $recipient = $incoming->envelopeRecipient;
         $sender = $incoming->envelopeSender;
-        $vacation = $repository->findActiveVacation($recipient, (string) $configuration['vacation_domain']);
+        $vacation = $repository->findActiveVacation($recipient);
         if ($vacation === null) {
             $log('debug', "No active Vacation record for {$recipient}");
 

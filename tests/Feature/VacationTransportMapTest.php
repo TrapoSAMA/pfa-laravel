@@ -65,13 +65,15 @@ final class VacationTransportMapTest extends TestCase
             return $fail ? null : ($result ?: null);
         });
 
-        return $map->check(self::DOMAIN, $fix, fn () => $this->db, 'p_alias_domain', 'p_alias');
+        return $map->check(self::DOMAIN, $fix, fn () => $this->db, 'p_alias_domain', 'p_alias_base', 'p_alias_destination');
     }
 
     public function test_domain_migration_preserves_forwarding_and_checks_new_route_first(): void
     {
-        $this->db->exec("CREATE TABLE p_alias(address TEXT, goto TEXT, modified TEXT);
-            INSERT INTO p_alias VALUES('a@example.org','forward@example.org,a#example.org@old.example.org,a@example.org',NULL);
+        $this->db->exec("CREATE TABLE p_alias_base(address TEXT, modified TEXT);
+            CREATE TABLE p_alias_destination(address TEXT, destination TEXT);
+            INSERT INTO p_alias_base VALUES('a@example.org',NULL);
+            INSERT INTO p_alias_destination VALUES('a@example.org','forward@example.org'),('a@example.org','a#example.org@old.example.org'),('a@example.org','a@example.org');
             INSERT INTO p_alias_domain VALUES('old.example.org','vacation',1,NULL,NULL),('unrelated.example.org','relay.example.org',1,NULL,NULL)");
         foreach ([[false, false], [true, true]] as [$fix, $failedLookup]) {
             try {
@@ -80,10 +82,12 @@ final class VacationTransportMapTest extends TestCase
             } catch (RuntimeException $e) {
                 self::assertStringContainsString($fix ? 'lookup failed' : 'Run --fix', $e->getMessage());
             }
-            self::assertStringContainsString('@old.example.org', $this->db->query('SELECT goto FROM p_alias')->fetchColumn());
+            self::assertStringContainsString('@old.example.org', $this->db->query("SELECT destination FROM p_alias_destination WHERE destination LIKE '%#%'")->fetchColumn());
         }
         self::assertStringContainsString('1 mailbox aliases updated', $this->sql(true));
-        self::assertSame('forward@example.org,a#example.org@'.self::DOMAIN.',a@example.org', $this->db->query('SELECT goto FROM p_alias')->fetchColumn());
+        self::assertSame('a#example.org@'.self::DOMAIN, $this->db->query("SELECT destination FROM p_alias_destination WHERE destination LIKE '%#%'")->fetchColumn());
+        self::assertEqualsCanonicalizing(['forward@example.org', 'a@example.org', 'a#example.org@'.self::DOMAIN],
+            $this->db->query('SELECT destination FROM p_alias_destination')->fetchAll(\PDO::FETCH_COLUMN));
         self::assertSame(2, $this->db->query('SELECT COUNT(*) FROM p_alias_domain')->fetchColumn());
         self::assertStringNotContainsString('Replaced', $this->sql(true));
     }

@@ -17,6 +17,8 @@ abstract class AccountRecord implements AccountRead, AccountWrite
 {
     protected const TABLE = '';
 
+    protected const STRUCT_HOOK = null;
+
     protected const MODULE = '';
 
     protected const ID_FIELD = 'id';
@@ -87,7 +89,7 @@ abstract class AccountRecord implements AccountRead, AccountWrite
             '_can_delete' => AccountField::define(0, 0, 1, 'vnum', '', '', dont_write_to_db: 1, select: '1 as _can_delete'),
         ];
 
-        $hook = Config::read(static::TABLE.'_struct_hook');
+        $hook = Config::read(static::STRUCT_HOOK ?? static::TABLE.'_struct_hook');
         if (is_callable($hook)) {
             $this->fields = $hook($this->fields);
         }
@@ -283,7 +285,7 @@ abstract class AccountRecord implements AccountRead, AccountWrite
         }
         $rows = [];
         $dates = $this->selectDisplayDates($query);
-        foreach ($query->get() as $row) {
+        foreach ($this->listRecords($query) as $row) {
             $rows[$row->{static::ID_FIELD}] = $this->displayRow((array) $row, $dates);
         }
 
@@ -359,7 +361,7 @@ abstract class AccountRecord implements AccountRead, AccountWrite
      * @param  array<array-key, scalar>  $search
      * @param  array<array-key, string>  $modes
      */
-    private function filtered(array $search, array $modes): Builder
+    protected function filtered(array $search, array $modes): Builder
     {
         $query = $this->database->connection()->query()->fromSub($this->projection(false), 'account_records');
         foreach (static::ORDER as $column) {
@@ -390,6 +392,12 @@ abstract class AccountRecord implements AccountRead, AccountWrite
         }
 
         return $query;
+    }
+
+    /** @return iterable<object> */
+    protected function listRecords(Builder $query): iterable
+    {
+        return $query->get();
     }
 
     protected function projection(bool $includeForm): Builder

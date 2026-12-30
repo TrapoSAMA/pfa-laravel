@@ -4,7 +4,13 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ## Unreleased
 
+### Changed
+
+- Manage mailbox forwarding separately from standalone aliases. Administrators can keep a local copy and toggle forwarding on the same line. Existing mailbox edit links and API item URLs still work. Use the forwarding module for mailbox routing in the CLI.
+
 ### Fixed
+
+- Restrict each Vacation reply to the mailbox encoded by Postfix. An expired or missing reply can no longer trigger another mailbox’s response through forwarding, an alias domain or a catch-all.
 
 - Use the active administrator’s superadmin flag for global access, including Vacation. Ignore obsolete ALL assignments and exclude ALL from Postfix map examples.
 
@@ -12,6 +18,9 @@ This file records user-visible changes, configuration changes, and upgrade notes
 - Encode Vacation reply bodies as quoted-printable after date substitution to preserve UTF-8 on 7-bit SMTP servers. Document the encoding and test non-ASCII text, line wrapping and date placeholders.
 
 ### Installation and upgrades
+
+- Revision 1864 stores each alias destination separately. Back up the database and pause writers before upgrading. Postfix can continue reading the temporary `alias` view while administrators switch to the [direct SQL maps](DOCUMENTS/POSTFIX_CONF.md). Programs that write to `alias` or expect one comma-separated row must be updated.
+- Enable SQLite foreign keys for PFA connections and repair the old Vacation notification reference on installations with mapped or prefixed tables.
 
 - Apply schema revision 1863 to remove the reserved ALL domain and its assignments. Review global roles before upgrading. See [upgrade instructions](INSTALL.md).
 

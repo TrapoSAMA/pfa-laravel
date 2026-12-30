@@ -6,6 +6,30 @@ schema. Move one operation or module at a time, starting with mailbox
 display-name editing. Keep shared form and list behavior available to the
 modules that still use it.
 
+## Mailbox forwarding
+
+MailboxForwarding handles mailbox delivery options in the web portal, CLI
+and API. Alias manages standalone addresses. Both use AddressRouting for
+shared reads and AliasDestinations for destination storage. Existing alias
+edit links for mailboxes resolve to the forwarding form. Clearing all
+forwarding recipients restores local delivery.
+Vacation now checks only the mailbox encoded by Postfix. Transport tests
+cover expired replies, forwarding, alias domains, catch-all addresses and
+independent deliveries to forwarded mailboxes.
+
+## Address alias storage (revision 1864)
+
+Alias, mailbox, domain, broadcast and Vacation operations now use the base
+and destination tables. AliasDestinations handles batched list reads and
+transactional changes. Web, CLI and API callers keep the existing field names.
+The compatibility view is for Postfix lookups during migration. Upgrades
+from 1863 passed on isolated SQLite, MySQL, MariaDB and PostgreSQL databases.
+Postfix returned the same recipients through the view and the direct query.
+Backup restores passed on MySQL, MariaDB and PostgreSQL. The production
+installer upgraded an SQLite fixture and skipped the revision on a second run.
+Pending release work includes testing site-specific grants and real delivery
+and agreeing on a retirement date for the view.
+
 ## Administrator scope
 
 DomainScope now checks the active administrator’s superadmin flag for domain

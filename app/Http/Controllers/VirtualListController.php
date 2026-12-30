@@ -6,6 +6,7 @@ namespace App\Http\Controllers;
 
 use App\Support\DomainAliases;
 use App\Support\Pfa\Alias;
+use App\Support\Pfa\MailboxForwarding;
 use App\Support\ListCsv;
 use App\Support\PostfixAdmin;
 use Config;
@@ -150,7 +151,7 @@ final class VirtualListController
             'showSmtp' => Config::bool('smtp_active_flag'),
             'showAliases' => Config::bool('alias_control_admin'),
             'showStatus' => Config::bool('show_status'),
-            'editMailboxAlias' => Config::bool($global ? 'alias_control' : 'alias_control_admin'),
+            'editForwarding' => MailboxForwarding::adminEnabled($global),
         ] + compact('active', 'allDomains', 'domain', 'domains', 'labels', 'language', 'params', 'search', 'tab', 'modernMailboxes', 'modernUiEnabled', 'mailboxStatus'));
     }
 

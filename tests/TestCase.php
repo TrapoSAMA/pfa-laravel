@@ -7,6 +7,16 @@ use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 
 abstract class TestCase extends BaseTestCase
 {
+    protected function seedAlias(array $row): void
+    {
+        $targets = explode(',', $row['goto']);
+        unset($row['goto']);
+        db_insert('alias_base', $row, throw_exceptions: true);
+        foreach ($targets as $target) {
+            db_insert('alias_destination', ['address' => $row['address'], 'destination' => $target], [], true);
+        }
+    }
+
     protected function withPortalSession(array $session): static
     {
         foreach (['admin', 'mailbox'] as $portal) {

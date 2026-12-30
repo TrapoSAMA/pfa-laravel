@@ -10,7 +10,7 @@ use App\Support\HandlerNavigation;
 use App\Support\MailboxName;
 use App\Support\Pfa\AccountRecord;
 use App\Support\Pfa\Admin;
-use App\Support\Pfa\Alias;
+use App\Support\Pfa\MailboxForwarding;
 use App\Support\Pfa\Domain;
 use App\Support\Pfa\Languages;
 use App\Support\Pfa\Mailbox;
@@ -38,8 +38,8 @@ final class EditAccountItemController
 
         $table = $request->input('table');
         $id = $request->input('edit', '');
-        abort_unless(is_string($table) && PostfixAdmin::supportsWebTable($table) && is_string($id), 400);
-        abort_if(! $isAdmin && ! in_array($table, ['alias', 'mailboxname', 'totpexception', 'fetchmail'], true), 403);
+        abort_unless(is_string($table) && ($table === 'forwarding' || PostfixAdmin::supportsWebTable($table)) && is_string($id), 400);
+        abort_if(! $isAdmin && ! in_array($table, ['alias', 'forwarding', 'mailboxname', 'totpexception', 'fetchmail'], true), 403);
         abort_unless($backend->hasSupportedSchema(), 503);
 
         if ($isAdmin) {
@@ -49,7 +49,7 @@ final class EditAccountItemController
             $mailbox = table_by_key('mailbox');
             $account = db_query_one("SELECT username FROM $mailbox WHERE username = :username AND active = :active", ['username' => $username, 'active' => true]);
             $roles = ['user'];
-            if ($table === 'alias') {
+            if (in_array($table, ['alias', 'forwarding'], true)) {
                 abort_unless(Config::bool('edit_alias'), 403);
             }
         }
@@ -172,7 +172,10 @@ final class EditAccountItemController
     ): RedirectResponse|View {
         $session = $request->session();
         $new = $id === '';
-        $class = PostfixAdmin::HANDLERS[$table];
+        if ($table === 'alias' && $id !== '' && (! $isAdmin || MailboxForwarding::isMailbox($id))) {
+            $table = 'forwarding';
+        }
+        $class = $table === 'forwarding' ? MailboxForwarding::class : PostfixAdmin::HANDLERS[$table];
         /** @var AccountRecord $handler */
         $handler = new $class($new ? 1 : 0, $username, $isAdmin ? 1 : 0);
         $form = $handler->webformConfig();
@@ -193,7 +196,6 @@ final class EditAccountItemController
             $values = $lookup['record'];
             $formFields = match (true) {
                 $handler instanceof Mailbox => $handler->editFields($id),
-                $handler instanceof Alias => $handler->editFields($values),
                 default => $formFields,
             };
         }

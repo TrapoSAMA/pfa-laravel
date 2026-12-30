@@ -24,7 +24,7 @@ final class VacationTransportMap
     }
 
     /** @param Closure(): PDO $connect */
-    public function check(string $domain, bool $fix, Closure $connect, string $table, string $aliases = 'alias'): string
+    public function check(string $domain, bool $fix, Closure $connect, string $table, string $aliases = 'alias_base', string $targets = 'alias_destination'): string
     {
         if (! filter_var($domain, FILTER_VALIDATE_DOMAIN, FILTER_FLAG_HOSTNAME) || ! preg_match('/^[a-zA-Z_][a-zA-Z0-9_]*$/D', $table)) {
             throw new RuntimeException('Invalid vacation domain or alias table');
@@ -154,7 +154,7 @@ final class VacationTransportMap
                 $changes[] = "$path: previous query commented and new query enabled";
             }
             if ($previous) {
-                $count = $this->moveRecipients($db, $table, $aliases, $previous, $domain);
+                $count = $this->moveRecipients($db, $table, $aliases, $targets, $previous, $domain);
                 $changes[] = 'Replaced '.implode(', ', $previous)." with $domain ($count mailbox aliases updated)";
             }
         } catch (Throwable $error) {
@@ -177,16 +177,19 @@ final class VacationTransportMap
     }
 
     /** Only replace the mailbox's own encoded recipient. Preserve ordinary forwarding destinations. */
-    private function moveRecipients(PDO $db, string $table, string $aliases, array $previous, string $domain): int
+    private function moveRecipients(PDO $db, string $table, string $aliases, string $targets, array $previous, string $domain): int
     {
-        if (! preg_match('/^[a-zA-Z_][a-zA-Z0-9_]*$/D', $aliases)) {
+        if (! preg_match('/^[a-zA-Z_][a-zA-Z0-9_]*$/D', $aliases) || ! preg_match('/^[a-zA-Z_][a-zA-Z0-9_]*$/D', $targets)) {
             throw new RuntimeException('Invalid alias table name');
         }
         $count = 0;
         $db->beginTransaction();
         try {
-            $read = $db->prepare("SELECT address, goto FROM $aliases WHERE goto LIKE ?".($db->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql' ? ' FOR UPDATE' : ''));
-            $save = $db->prepare("UPDATE $aliases SET goto=?, modified=CURRENT_TIMESTAMP WHERE address=? AND goto=?");
+            $read = $db->prepare("SELECT a.address, d.destination FROM $aliases a JOIN $targets d ON d.address=a.address WHERE d.destination LIKE ?".($db->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql' ? ' FOR UPDATE' : ''));
+            $save = $db->prepare("UPDATE $aliases SET modified=CURRENT_TIMESTAMP WHERE address=?");
+            $delete = $db->prepare("DELETE FROM $targets WHERE address=? AND destination=?");
+            $exists = $db->prepare("SELECT 1 FROM $targets WHERE address=? AND LOWER(destination)=LOWER(?)");
+            $insert = $db->prepare("INSERT INTO $targets (address, destination) VALUES (?, ?)");
             $remove = $db->prepare("DELETE FROM $table WHERE alias_domain=? AND target_domain='vacation'");
             foreach ($previous as $old) {
                 if (! filter_var($old, FILTER_VALIDATE_DOMAIN, FILTER_FLAG_HOSTNAME)) {
@@ -196,30 +199,18 @@ final class VacationTransportMap
                 foreach ($read->fetchAll(PDO::FETCH_ASSOC) as $row) {
                     $oldTarget = Vacation::aliasTarget($row['address'], $old);
                     $newTarget = Vacation::aliasTarget($row['address'], $domain);
-                    $targets = explode(',', $row['goto']);
-                    $updated = [];
-                    $found = false;
-                    $added = false;
-                    foreach ($targets as $target) {
-                        if (strcasecmp(trim($target), $oldTarget) === 0) {
-                            $found = true;
-                            $target = $newTarget;
-                        }
-                        if (strcasecmp(trim($target), $newTarget) === 0) {
-                            if ($added) {
-                                continue;
-                            }
-                            $added = true;
-                        }
-                        $updated[] = $target;
-                    }
-                    if (! $found) {
+                    if (strcasecmp($row['destination'], $oldTarget) !== 0) {
                         continue;
                     }
-                    $save->execute([implode(',', $updated), $row['address'], $row['goto']]);
-                    if ($save->rowCount() !== 1) {
+                    $delete->execute([$row['address'], $row['destination']]);
+                    if ($delete->rowCount() !== 1) {
                         throw new RuntimeException('Mailbox alias changed during migration');
                     }
+                    $exists->execute([$row['address'], $newTarget]);
+                    if (! $exists->fetchColumn()) {
+                        $insert->execute([$row['address'], $newTarget]);
+                    }
+                    $save->execute([$row['address']]);
                     $count++;
                 }
                 $remove->execute([$old]);

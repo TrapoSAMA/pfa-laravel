@@ -184,8 +184,12 @@ $PALANG['protected_alias_cant_be_deleted'] = 'The alias %s is protected and can 
 $PALANG['alias_points_to_itself'] = 'Alias may not point to itself'; # XXX
 
 
+$PALANG['edit_address_alias'] = 'Redaguoti pseudonimą'; # XXX
+$PALANG['mailbox_forwarding'] = 'Persiuntimas'; # XXX
+$PALANG['mailbox_forwarding_active'] = 'Persiuntimas įjungtas'; # XXX
 $PALANG['pEdit_alias_welcome'] = 'Keisti persiuntimo nustatymus';
 $PALANG['pEdit_alias_active_warning'] = 'Jei išjungsite šį persiuntimą, jis nebeveiks ir tiems alternatyviųjų domenų adresams, kurie jį naudoja.'; # XXX
+$PALANG['mailbox_forwarding_warning'] = 'Jei išjungsite šį persiuntimą, jis nebeveiks ir tiems alternatyviųjų domenų adresams, kurie jį naudoja.'; # XXX
 $PALANG['pEdit_alias_help'] = 'Gali būti keli įrašai, vienas įrašas eilutėje.';
 $PALANG['alias'] = 'Sinonimas';
 $PALANG['to'] = 'Kam'; # XXX check text - should be 'To'

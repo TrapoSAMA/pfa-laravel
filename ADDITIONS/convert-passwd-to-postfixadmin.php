@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PostfixAdmin\Additions\ShadowImport;
 
+use App\Support\Pfa\AliasDestinations;
 use App\Support\Pfa\Config;
 use App\Support\Pfa\Mailbox;
 use App\Support\PostfixAdmin;
@@ -108,10 +109,7 @@ function importShadow(InputInterface $input, OutputInterface $output): int
                     'domain' => $domain, 'maildir' => $maildir, 'active' => true, 'quota' => 0,
                     'created' => $now, 'modified' => $now, 'password_expiry' => get_mailbox_password_expiry($domain),
                 ]);
-                $db->table('alias')->insert([
-                    'address' => $address, 'goto' => $address, 'domain' => $domain,
-                    'active' => true, 'created' => $now, 'modified' => $now,
-                ]);
+                (new AliasDestinations($db))->initializeMailbox($address, $domain, true);
                 db_log($domain, 'create_mailbox', $address);
             }
             if (! feof($file)) {

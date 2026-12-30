@@ -187,8 +187,12 @@ $PALANG['mailbox_alias_cant_be_deleted'] = 'Зазначений псевдон�
 $PALANG['protected_alias_cant_be_deleted'] = 'Псевдоним (аліас) %s захищений і може бути вилучений тільки суперадміністратором!';
 $PALANG['alias_points_to_itself'] = 'Переадресація не може вказувати на себе саму!';
 
+$PALANG['edit_address_alias'] = 'Редагувати псевдонім'; # XXX
+$PALANG['mailbox_forwarding'] = 'Пересилання'; # XXX
+$PALANG['mailbox_forwarding_active'] = 'Пересилання ввімкнено'; # XXX
 $PALANG['pEdit_alias_welcome'] = 'Редагування налаштувань пересилання';
 $PALANG['pEdit_alias_active_warning'] = 'Якщо вимкнути це пересилання, воно перестане працювати й для адрес у доменах-псевдонімах, які його використовують.'; # XXX
+$PALANG['mailbox_forwarding_warning'] = 'Якщо вимкнути це пересилання, воно перестане працювати й для адрес у доменах-псевдонімах, які його використовують.'; # XXX
 $PALANG['pEdit_alias_help'] = 'Можна вказати декілька цілей, по одному запису на рядок.';
 $PALANG['alias'] = 'Переадресація';
 $PALANG['to'] = 'До';

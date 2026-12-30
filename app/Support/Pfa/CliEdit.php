@@ -54,7 +54,6 @@ final class CliEdit extends CliTask
 
         $fields = match (true) {
             $handler instanceof Mailbox => $handler->editFields($id),
-            $handler instanceof Alias && ! $this->creating => $handler->editFields($handler->find($id) ?? []),
             default => $fields,
         };
         $values = [$key => $id];

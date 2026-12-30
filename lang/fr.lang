@@ -183,8 +183,12 @@ $PALANG['mailbox_alias_cant_be_deleted'] = 'Cet alias appartient à une boîte a
 $PALANG['protected_alias_cant_be_deleted'] = 'L\'alias %s est protégé et ne peut être supprimé que par un Super Administrateur.';
 $PALANG['alias_points_to_itself'] = 'L\'alias ne peut pas pointer vers lui-même';
 
+$PALANG['edit_address_alias'] = 'Modifier l’alias'; # XXX
+$PALANG['mailbox_forwarding'] = 'Transfert'; # XXX
+$PALANG['mailbox_forwarding_active'] = 'Transfert activé'; # XXX
 $PALANG['pEdit_alias_welcome'] = 'Modifier les paramètres de transfert.';
 $PALANG['pEdit_alias_active_warning'] = 'Si vous désactivez ce transfert, il cessera aussi de fonctionner pour les adresses des domaines alias qui l’utilisent.'; # XXX
+$PALANG['mailbox_forwarding_warning'] = 'Si vous désactivez ce transfert, il cessera aussi de fonctionner pour les adresses des domaines alias qui l’utilisent.'; # XXX
 $PALANG['pEdit_alias_help'] = 'Destinataires multiples acceptés, une entrée par ligne.';
 $PALANG['alias'] = 'Alias';
 $PALANG['to'] = 'À';

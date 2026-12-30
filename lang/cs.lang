@@ -185,8 +185,12 @@ $PALANG['mailbox_alias_cant_be_deleted'] = 'Toto přesměrování je svázáno s
 $PALANG['protected_alias_cant_be_deleted'] = 'Tento alias %s je chráněný a může být odstraněn pouze superadministrátorem';
 $PALANG['alias_points_to_itself'] = 'Alias nemůže směřovat sám na sebe';
 
+$PALANG['edit_address_alias'] = 'Upravit alias'; # XXX
+$PALANG['mailbox_forwarding'] = 'Přeposílání'; # XXX
+$PALANG['mailbox_forwarding_active'] = 'Přeposílání aktivní'; # XXX
 $PALANG['pEdit_alias_welcome'] = 'Upravit nastavení přesměrování.';
 $PALANG['pEdit_alias_active_warning'] = 'Pokud toto přeposílání vypnete, přestane fungovat i pro adresy v aliasových doménách, které ho využívají.'; # XXX
+$PALANG['mailbox_forwarding_warning'] = 'Pokud toto přeposílání vypnete, přestane fungovat i pro adresy v aliasových doménách, které ho využívají.'; # XXX
 $PALANG['pEdit_alias_help'] = 'Je možné zadat více cílových adres, jeden záznam na řádek.';
 $PALANG['alias'] = 'Přesměrování';
 $PALANG['to'] = 'Cíl';

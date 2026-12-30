@@ -70,7 +70,7 @@ function everyone(InputInterface $input, OutputInterface $output): int
     if ($recipients === []) {
         throw new RuntimeException('No active mailboxes match the selected domain and exclusions.');
     }
-    $existing = $db->table('alias')->where('address', $target)->exists();
+    $existing = $db->table('alias_base')->where('address', $target)->exists();
     $alias = new Alias((int) ! $existing, database: $db);
     $values = ['goto' => $recipients];
     if ($input->getOption('apply')) {

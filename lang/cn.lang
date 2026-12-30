@@ -184,8 +184,12 @@ $PALANG['mailbox_alias_cant_be_deleted'] = 'This alias belongs to a mailbox and 
 $PALANG['protected_alias_cant_be_deleted'] = 'The alias %s is protected and can only be deleted by a superadmin'; # XXX
 $PALANG['alias_points_to_itself'] = 'Alias may not point to itself'; # XXX
 
+$PALANG['edit_address_alias'] = '编辑别名'; # XXX
+$PALANG['mailbox_forwarding'] = '邮件转发'; # XXX
+$PALANG['mailbox_forwarding_active'] = '启用邮件转发'; # XXX
 $PALANG['pEdit_alias_welcome'] = '编辑你域名中的别名.'; # XXX Text change to: 'Edit forwarding settings'
 $PALANG['pEdit_alias_active_warning'] = '如果停用此转发规则，使用该规则的别名域下的地址也将停止转发邮件。'; # XXX
+$PALANG['mailbox_forwarding_warning'] = '如果停用此转发规则，使用该规则的别名域下的地址也将停止转发邮件。'; # XXX
 $PALANG['pEdit_alias_help'] = '每行一条记录.'; # XXX # XXX Text change to: 'Accepts multiple targets, one entry per line.'
 $PALANG['alias'] = '别名';
 $PALANG['to'] = '转到';

@@ -136,7 +136,7 @@ final class DomainTest extends TestCase
         $operation = new Domain(1, 'global-admin');
         $name = 'explicit.example.test';
         try {
-            db_connect()->exec("CREATE TRIGGER reject_default_alias BEFORE INSERT ON test_alias BEGIN SELECT RAISE(ABORT, 'fixture'); END");
+            db_connect()->exec("CREATE TRIGGER reject_default_alias BEFORE INSERT ON test_alias_base BEGIN SELECT RAISE(ABORT, 'fixture'); END");
             $failed = $operation->create($name, ['default_aliases' => '1']);
             self::assertFalse($failed['saved']);
             self::assertFileDoesNotExist($capture);
