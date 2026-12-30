@@ -45,7 +45,6 @@ final class MailboxNameTest extends TestCase
             'mailbox_struct_hook' => '',
             'logging' => true,
             'language_hook' => '',
-            'modern_ui' => false,
         ]);
 
         app(PostfixAdmin::class)->labels('en');
@@ -156,12 +155,9 @@ final class MailboxNameTest extends TestCase
     {
         global $CONF;
         $this->withPortalSession(['pfa.mailbox.username' => self::OWNER, 'pfa.language' => 'en']);
-        foreach ([false, true] as $modern) {
-            $CONF['modern_ui'] = $modern;
-            $this->get('/users/main.php')->assertOk()->assertSee('table=mailboxname');
-            $this->get(self::EDIT)->assertOk()->assertSee('value[name]', false)->assertDontSee('value[quota]', false)
-                ->assertViewHas('canReset', false);
-        }
+        $this->get('/users/main.php')->assertOk()->assertSee('table=mailboxname');
+        $this->get(self::EDIT)->assertOk()->assertSee('value[name]', false)->assertDontSee('value[quota]', false)
+            ->assertViewHas('canReset', false);
         $this->post(self::EDIT, ['value' => ['name' => 'Updated', 'quota' => '1', 'username' => self::OTHER]])
             ->assertRedirect('/users/main.php')->assertSessionHas('pfa.admin_messages');
         self::assertSame('Updated', db_query_one('SELECT name FROM test_accounts WHERE username = ?', [self::OWNER])['name']);

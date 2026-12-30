@@ -859,9 +859,6 @@ $CONF['password_expiration'] = 'NO';
 // recovery links must not be constructed from untrusted HTTP request headers.
 $CONF['site_url'] = null;
 
-// Enable the modern interface on screens that provide it.
-$CONF['modern_ui'] = false;
-
 // Keep the packaged version for release notes before applying local overrides.
 $CONF['version'] = '4.1.0-rc.9';
 config(['postfixadmin.package_version' => $CONF['version']]);

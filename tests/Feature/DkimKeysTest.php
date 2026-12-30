@@ -42,7 +42,6 @@ final class DkimKeysTest extends TestCase
             'dkim_struct_hook' => '',
             'logging' => true,
             'language_hook' => '',
-            'modern_ui' => false,
             'page_size' => 2,
         ]);
         app(PostfixAdmin::class)->labels('en');
@@ -126,11 +125,8 @@ final class DkimKeysTest extends TestCase
         $this->withPortalSession(['pfa.admin.username' => 'scoped-admin', 'pfa.language' => 'en', 'pfa.virtual.domain' => 'allowed.test']);
         $list = '/list.php?table=dkim';
         $filtered = $list.'&search[description]=Visible&searchmode[description]=CONT';
-        foreach ([false, true] as $modern) {
-            $CONF['modern_ui'] = $modern;
-            $this->get($filtered)->assertOk()->assertSee('Visible one')->assertSee('Custom note')
-                ->assertDontSee('Outside key')->assertDontSee(self::PRIVATE_KEY);
-        }
+        $this->get($filtered)->assertOk()->assertSee('Visible one')->assertSee('Custom note')
+            ->assertDontSee('Outside key')->assertDontSee(self::PRIVATE_KEY);
         $this->get($filtered.'&limit=2')->assertOk()->assertSee('Visible two')->assertDontSee('Outside key');
         $csv = $this->get($list.'&output=csv')->assertOk()->streamedContent();
         self::assertStringContainsString('Visible two', $csv);
@@ -226,11 +222,8 @@ final class DkimKeysTest extends TestCase
         }
         $this->withPortalSession(['pfa.admin.username' => 'scoped-admin', 'pfa.language' => 'en', 'pfa.virtual.domain' => 'allowed.test']);
         $list = '/list.php?table=dkimsigning';
-        foreach ([false, true] as $modern) {
-            $CONF['modern_ui'] = $modern;
-            $this->get($list)->assertOk()->assertSee('member@allowed.test')->assertSee('Rule note')
-                ->assertDontSee('retired@allowed.test')->assertDontSee('retired@outside.test')->assertDontSee(self::PRIVATE_KEY);
-        }
+        $this->get($list)->assertOk()->assertSee('member@allowed.test')->assertSee('Rule note')
+            ->assertDontSee('retired@allowed.test')->assertDontSee('retired@outside.test')->assertDontSee(self::PRIVATE_KEY);
         $this->get($list.'&limit=999')->assertOk()->assertSee('retired@allowed.test')->assertDontSee('retired@outside.test');
         $filtered = $list.'&search[__dkim_description]=Key%20second&searchmode[__dkim_description]=CONT';
         $this->get($filtered)->assertOk()->assertSee('retired@allowed.test')->assertDontSee('member@allowed.test');

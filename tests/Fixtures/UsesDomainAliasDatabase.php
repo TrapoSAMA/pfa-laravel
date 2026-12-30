@@ -28,7 +28,6 @@ trait UsesDomainAliasDatabase
             'alias_domain' => true,
             'logging' => true,
             'language_hook' => '',
-            'modern_ui' => false,
         ]);
 
         $backend = app(PostfixAdmin::class);

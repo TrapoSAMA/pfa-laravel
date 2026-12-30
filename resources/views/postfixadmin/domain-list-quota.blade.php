@@ -8,19 +8,15 @@
         if (\App\Support\Pfa\Config::bool('used_quotas')) {
             if ($limit === 0) {
                 $caption = $row['total_quota_used'].' / ∞';
-            } elseif ($modernDomains && $limit > 0 && $percent >= 0) {
+            } elseif ($limit > 0 && $percent >= 0) {
                 $caption = $row['total_quota_used'].' / '.$limit;
             }
         }
     }
 @endphp
-@if ($modernDomains || $percent >= 0 || $details !== null)
-    @include('postfixadmin.quota-meter', [
-        'modern' => $modernDomains,
-        'meterLabel' => $field['label'],
-        'showTrack' => $percent >= 0,
-        'borderless' => $percent < 0,
-    ])
-@else
-    {{ $caption }}
-@endif
+@include('postfixadmin.quota-meter', [
+    'modern' => true,
+    'meterLabel' => $field['label'],
+    'showTrack' => $percent >= 0,
+    'borderless' => $percent < 0,
+])

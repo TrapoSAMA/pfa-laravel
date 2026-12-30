@@ -60,7 +60,6 @@ final class MailboxTest extends TestCase
             'emailcheck_resolve_domain' => false,
             'logging' => true,
             'language_hook' => '',
-            'modern_ui' => false,
         ]);
         $driver = getenv('PFA_TEST_DATABASE');
         if ($driver !== false) {
@@ -267,50 +266,43 @@ final class MailboxTest extends TestCase
             [route('postfixadmin.admin.edit', ['table' => 'forwarding', 'edit' => self::OWNER]), $expectAlias],
         ];
 
-        foreach ([false, true] as $modern) {
-            $CONF['modern_ui'] = $modern;
-            $response = $this->get('/list-virtual.php?domain=allowed.test&tab=mailbox')->assertOk();
-            $overview = $this->get('/list-virtual.php?domain=allowed.test&tab=all')->assertOk();
-            $overview->assertSee('id="overview"', false);
-            if ($modern) {
-                $response->assertSee('class="card-header d-block p-3"', false);
-                $overview->assertSee('aria-labelledby="mailbox-list-heading"', false);
-                $overview->assertSee('class="modern-mailbox-status"', false);
-            } else {
-                $overview->assertDontSee('class="modern-mailbox-status"', false);
-            }
-            $document = new \DOMDocument;
-            $document->loadHTML($response->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING | LIBXML_NONET);
-            $xpath = new \DOMXPath($document);
-            $headers = $xpath->query('//table[@id="mailbox_table"]/thead/tr/th');
-            $rows = $xpath->query('//table[@id="mailbox_table"]/tbody/tr');
-            self::assertCount(1, $rows);
-            $row = $rows->item(0);
-            self::assertStringContainsString(self::OWNER, $row->textContent);
-            self::assertCount($modern ? 1 : 0, $xpath->query('./th[@scope="row"]', $row));
-            $cells = $xpath->query('./th | ./td', $row);
-            self::assertCount($headers->length, $cells);
+        $response = $this->get('/list-virtual.php?domain=allowed.test&tab=mailbox')->assertOk();
+        $overview = $this->get('/list-virtual.php?domain=allowed.test&tab=all')->assertOk();
+        $overview->assertSee('id="overview"', false);
+        $response->assertSee('class="card-header d-block p-3"', false);
+        $overview->assertSee('aria-labelledby="mailbox-list-heading"', false);
+        $overview->assertSee('class="modern-mailbox-status"', false);
+        $document = new \DOMDocument;
+        $document->loadHTML($response->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING | LIBXML_NONET);
+        $xpath = new \DOMXPath($document);
+        $headers = $xpath->query('//table[@id="mailbox_table"]/thead/tr/th');
+        $rows = $xpath->query('//table[@id="mailbox_table"]/tbody/tr');
+        self::assertCount(1, $rows);
+        $row = $rows->item(0);
+        self::assertStringContainsString(self::OWNER, $row->textContent);
+        self::assertCount(1, $xpath->query('./th[@scope="row"]', $row));
+        $cells = $xpath->query('./th | ./td', $row);
+        self::assertCount($headers->length, $cells);
 
-            $actionHeader = $headers->item($headers->length - 1);
-            self::assertSame($labels['modern_list_actions'], trim($actionHeader->textContent));
-            $actionCell = $cells->item($cells->length - 1);
-            $group = $xpath->query('./div[contains(concat(" ", normalize-space(@class), " "), " gap-1 ")]', $actionCell);
-            self::assertCount(1, $group);
-            $links = $xpath->query('./a', $group->item(0));
-            $expectedLinks = [];
-            foreach ($actions as [$href, $expected]) {
-                if ($expected) {
-                    $expectedLinks[] = $href;
-                }
+        $actionHeader = $headers->item($headers->length - 1);
+        self::assertSame($labels['modern_list_actions'], trim($actionHeader->textContent));
+        $actionCell = $cells->item($cells->length - 1);
+        $group = $xpath->query('./div[contains(concat(" ", normalize-space(@class), " "), " gap-1 ")]', $actionCell);
+        self::assertCount(1, $group);
+        $links = $xpath->query('./a', $group->item(0));
+        $expectedLinks = [];
+        foreach ($actions as [$href, $expected]) {
+            if ($expected) {
+                $expectedLinks[] = $href;
             }
-            $expectedLinks[] = route('postfixadmin.admin.edit', ['table' => 'mailbox', 'edit' => self::OWNER]);
-
-            self::assertSame($expectedLinks, array_map(
-                static fn (\DOMElement $link): string => $link->getAttribute('href'),
-                iterator_to_array($links),
-            ));
-            self::assertCount($modern ? 2 : 1, $xpath->query('.//form', $group->item(0)));
         }
+        $expectedLinks[] = route('postfixadmin.admin.edit', ['table' => 'mailbox', 'edit' => self::OWNER]);
+
+        self::assertSame($expectedLinks, array_map(
+            static fn (\DOMElement $link): string => $link->getAttribute('href'),
+            iterator_to_array($links),
+        ));
+        self::assertCount(2, $xpath->query('.//form', $group->item(0)));
     }
 
     public function test_legacy_sessions_require_sign_in_and_logout_keeps_the_other_portal(): void
@@ -532,13 +524,10 @@ final class MailboxTest extends TestCase
         self::assertSame([$username], array_keys($mailboxes->search(['active' => '1'], [], 1, 0)));
         $edit = '/edit.php?table=mailbox&edit='.rawurlencode($username);
         $this->withPortalSession($auth);
-        foreach ([false, true] as $modern) {
-            $CONF['modern_ui'] = $modern;
-            $this->get('/list.php?table=mailbox')->assertOk()->assertSee($username)->assertDontSee(self::OTHER);
-            $this->get('/list-virtual.php?domain=allowed.test&tab=mailbox')->assertOk()->assertSee($username);
-            $this->get('/edit.php?table=mailbox&domain=allowed.test')->assertOk()->assertSee('value[local_part]', false);
-            $this->get($edit)->assertOk()->assertSee('value[smtp_active]', false);
-        }
+        $this->get('/list.php?table=mailbox')->assertOk()->assertSee($username)->assertDontSee(self::OTHER);
+        $this->get('/list-virtual.php?domain=allowed.test&tab=mailbox')->assertOk()->assertSee($username);
+        $this->get('/edit.php?table=mailbox&domain=allowed.test')->assertOk()->assertSee('value[local_part]', false);
+        $this->get($edit)->assertOk()->assertSee('value[smtp_active]', false);
         $csv = $this->get('/list.php?table=mailbox&search%5Busername%5D='.rawurlencode($username).'&output=csv')
             ->assertOk()->streamedContent();
         self::assertStringContainsString($username, $csv);

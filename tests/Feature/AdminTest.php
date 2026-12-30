@@ -52,7 +52,6 @@ final class AdminTest extends TestCase
             'emailcheck_resolve_domain' => false,
             'logging' => true,
             'language_hook' => '',
-            'modern_ui' => false,
         ]);
         app(PostfixAdmin::class)->labels('en');
         ob_start();
@@ -193,12 +192,9 @@ final class AdminTest extends TestCase
         $this->get($list)->assertForbidden();
 
         $this->withPortalSession(['pfa.admin.username' => self::ADMIN, 'pfa.language' => 'en']);
-        foreach ([false, true] as $modern) {
-            $CONF['modern_ui'] = $modern;
-            $this->get($list)->assertOk()->assertSee(self::OTHER);
-            $this->get('/edit.php?table=admin')->assertOk()->assertSee('value[username]', false);
-            $this->get($edit)->assertOk()->assertSee('value[password2]', false);
-        }
+        $this->get($list)->assertOk()->assertSee(self::OTHER);
+        $this->get('/edit.php?table=admin')->assertOk()->assertSee('value[username]', false);
+        $this->get($edit)->assertOk()->assertSee('value[password2]', false);
         $this->post($edit, ['value' => ['active' => '1', 'domains' => ['other.test'], 'password' => '', 'password2' => '']])->assertRedirect($list);
         $this->post('/editactive.php', ['table' => 'admin', 'id' => self::OTHER, 'active' => '0'])->assertRedirect($list);
         self::assertFalse((new Login('admin'))->login(self::OTHER, self::CURRENT));

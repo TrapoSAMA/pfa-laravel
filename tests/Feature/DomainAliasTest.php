@@ -46,10 +46,8 @@ final class DomainAliasTest extends TestCase
         ]);
     }
 
-    public function test_domain_admin_can_manage_an_alias_in_both_interface_modes(): void
+    public function test_domain_admin_can_manage_an_alias(): void
     {
-        global $CONF;
-
         $this->get('/edit.php?table=aliasdomain&target_domain=target.test')
             ->assertOk()
             ->assertSee('value="target.test" selected', false)
@@ -67,13 +65,10 @@ final class DomainAliasTest extends TestCase
 
         $list = '/list-virtual.php?domain=target.test&tab=alias_domain';
         $this->get($list)->assertOk()->assertSee('A &amp; B', false)
-            ->assertSee('table-striped')->assertSee('editactive.php');
-        $classicCsv = $this->get($list.'&export=aliasdomain')->assertOk()->streamedContent();
-        self::assertStringContainsString('source.test,target.test,"A & B",1', $classicCsv);
+            ->assertSee('badge rounded-pill')->assertSee('editactive.php');
+        $csv = $this->get($list.'&export=aliasdomain')->assertOk()->streamedContent();
+        self::assertStringContainsString('source.test,target.test,"A & B",1', $csv);
 
-        $CONF['modern_ui'] = true;
-        $this->get($list)->assertOk()->assertSee('badge rounded-pill');
-        self::assertSame($classicCsv, $this->get($list.'&export=aliasdomain')->assertOk()->streamedContent());
         $this->get('/edit.php?table=aliasdomain')->assertOk()->assertSee('row gx-0 gx-md-3');
         $this->get('/edit.php?table=aliasdomain&edit=source.test')->assertOk()->assertSee('A &amp; B', false);
 
@@ -307,7 +302,6 @@ final class DomainAliasTest extends TestCase
         self::assertSame(1, (int) $row['x_enabled']);
 
         $edit = $form.'&edit=source.test';
-        $CONF['modern_ui'] = true;
         $this->get($edit)->assertOk()->assertSee('hook default');
         $this->post($edit, ['value' => ['x_note' => 'web edit', 'x_enabled' => '0', 'x_computed' => 'ignored']])
             ->assertRedirect()->assertSessionHas('pfa.admin_messages.success');

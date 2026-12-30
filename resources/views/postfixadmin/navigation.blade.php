@@ -1,8 +1,5 @@
 @php
-    $isCurrent = static function (string $url) use ($modernNavigation): bool {
-        if (! $modernNavigation) {
-            return request()->fullUrl() === $url;
-        }
+    $isCurrent = static function (string $url): bool {
         if (parse_url($url, PHP_URL_PATH) !== parse_url(request()->url(), PHP_URL_PATH)) {
             return false;
         }
@@ -26,7 +23,7 @@
             @if (isset($item['items']) || isset($item['sections']))
                 @php($sections = $item['sections'] ?? [['items' => $item['items']]])
                 <li @class(['nav-item dropdown', 'ms-xl-auto' => $isAccount])>
-                    @php($groupCurrent = $modernNavigation && collect($sections)->pluck('items')->collapse()->contains(fn ($link) => $isCurrent($link['url'])))
+                    @php($groupCurrent = collect($sections)->pluck('items')->collapse()->contains(fn ($link) => $isCurrent($link['url'])))
                     <button @class(['nav-link dropdown-toggle', 'pfa-nav-current' => $groupCurrent]) type="button" data-bs-toggle="dropdown"
                             @if ($nested) data-bs-auto-close="outside" @endif
                             id="nav-toggle-{{ $title }}" aria-expanded="false" aria-controls="nav-{{ $title }}">
@@ -37,7 +34,7 @@
                         @endif
                         {{ $isAccount ? $navigation['username'] : $labels[$title] }}
                     </button>
-                    <ul id="nav-{{ $title }}" aria-labelledby="nav-toggle-{{ $title }}" @class(['dropdown-menu', 'dropdown-menu-end' => $isAccount || ($modernNavigation && $loop->iteration > $loop->count / 2)])>
+                    <ul id="nav-{{ $title }}" aria-labelledby="nav-toggle-{{ $title }}" @class(['dropdown-menu', 'dropdown-menu-end' => $isAccount || $loop->iteration > $loop->count / 2])>
                         @foreach ($sections as $section)
                             @if ($nested && isset($section['title']))
                                 <li>

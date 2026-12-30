@@ -46,7 +46,6 @@ final class TotpExceptionTest extends TestCase
             'emailcheck_resolve_domain' => false,
             'logging' => true,
             'language_hook' => '',
-            'modern_ui' => false,
         ]);
         app(PostfixAdmin::class)->labels('en');
         ob_start();
@@ -144,15 +143,11 @@ final class TotpExceptionTest extends TestCase
 
     public function test_web_preserves_both_forms_and_revokes_only_authorized_rows(): void
     {
-        global $CONF;
         $this->withPortalSession(['pfa.admin.username' => 'scoped-admin', 'pfa.mailbox.username' => self::OWNER, 'pfa.language' => 'en']);
         $url = '/totp-exceptions.php';
-        foreach ([false, true] as $modern) {
-            $CONF['modern_ui'] = $modern;
-            $this->get($url)->assertOk()->assertSee('fPassword_current')->assertSee('fUser');
-            $this->get('/users'.$url)->assertOk()->assertSee('fPassword_current')->assertDontSee('name="fUser"', false);
-            $this->get('/list.php?table=totpexception')->assertOk();
-        }
+        $this->get($url)->assertOk()->assertSee('fPassword_current')->assertSee('fUser');
+        $this->get('/users'.$url)->assertOk()->assertSee('fPassword_current')->assertDontSee('name="fUser"', false);
+        $this->get('/list.php?table=totpexception')->assertOk();
         $input = ['action' => 'add', 'fUser' => self::OTHER, 'fPassword_current' => 'Fixture password', 'fIp' => '192.0.2.20', 'fDesc' => 'Direct web fixture'];
         $this->post($url, $input)->assertForbidden();
         $this->post($url, ['fUser' => 'allowed.test', 'fPassword_current' => 'wrong'] + $input)->assertOk();

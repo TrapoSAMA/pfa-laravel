@@ -28,8 +28,7 @@
         }
         $compactCreateForm = ! $fetchmailForm && request()->routeIs('postfixadmin.admin.edit')
             && request()->input('edit', '') === ''
-            && $table !== 'adminpassword'
-            && ($table === 'aliasdomain' || \App\Support\Pfa\Config::bool('modern_ui'));
+            && $table !== 'adminpassword';
     @endphp
 
     <form id="edit_form" class="card" method="post" action="{{ $actionUrl }}">

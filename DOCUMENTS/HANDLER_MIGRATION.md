@@ -93,7 +93,7 @@ unless the status section records otherwise.
    the shared form processor and account lists as applicable.
 3. Verify each supported operation directly, then test the web path with
    authorized and unauthorized roles and realistic existing data. Check
-   classic and modern_ui against the equivalent master screen. Cover the
+   the Laravel interface against the equivalent master screen. Cover the
    CLI contract where it exists or the task explicitly adds it.
 4. Confirm that the replaced class has no remaining consumers before deleting
    it. Record checks and pending compatibility work in the migration register

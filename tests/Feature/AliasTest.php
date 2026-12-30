@@ -51,7 +51,6 @@ final class AliasTest extends TestCase
             'emailcheck_resolve_domain' => false,
             'logging' => true,
             'language_hook' => '',
-            'modern_ui' => false,
         ]);
         app(PostfixAdmin::class)->labels('en');
         ob_start();
@@ -172,13 +171,10 @@ final class AliasTest extends TestCase
         $this->withPortalSession(['pfa.admin.username' => 'scoped-admin', 'pfa.virtual.domain' => 'allowed.test', 'pfa.language' => 'es']);
         $url = '/edit.php?table=alias&edit=news%40allowed.test';
         $warning = 'Si desactivas este alias, también dejará de funcionar en los dominios alias.';
-        foreach ([false, true] as $modern) {
-            $CONF['modern_ui'] = $modern;
-            $CONF['alias_domain'] = 'YES';
-            $response = $this->get($url)->assertOk()->assertSee($warning)->assertSee('aria-describedby="field-active-help"', false);
-            $CONF['alias_domain'] = 'NO';
-            $this->get($url)->assertOk()->assertDontSee($warning)->assertDontSee('field-active-help');
-        }
+        $CONF['alias_domain'] = 'YES';
+        $response = $this->get($url)->assertOk()->assertSee($warning)->assertSee('aria-describedby="field-active-help"', false);
+        $CONF['alias_domain'] = 'NO';
+        $this->get($url)->assertOk()->assertDontSee($warning)->assertDontSee('field-active-help');
     }
 
     public function test_explicit_alias_reads_share_scope_and_filtered_exports(): void
@@ -209,21 +205,18 @@ final class AliasTest extends TestCase
         $url = '/edit.php?table=forwarding&edit='.rawurlencode(self::OWNER);
         $this->get('/edit.php?table=alias')->assertOk()->assertSee('Para crear un alias general');
         $this->get('/edit.php?table=forwarding')->assertNotFound();
-        foreach ([false, true] as $modern) {
-            $CONF['modern_ui'] = $modern;
-            $this->get('/list-virtual.php?domain=allowed.test&tab=mailbox')->assertOk()->assertSee('title="Reenvío"', false);
-            $form = $this->get($url)->assertOk()->assertSee('Editar configuración de reenvío')
-                ->assertSee('Guardar copia local')->assertSee('Reenvío activo')
-                ->assertSee('Si desactivas el reenvío, también se desactivará para las direcciones equivalentes en los dominios alias.')
-                ->assertDontSee('Para crear un alias general')->assertDontSee('value[description]', false)
-                ->assertSee('aria-describedby="field-active-help"', false);
-            $dom = new \DOMDocument;
-            $dom->loadHTML($form->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING | LIBXML_NONET);
-            $xpath = new \DOMXPath($dom);
-            self::assertCount(2, $xpath->query('//*[@data-forwarding-options]//input[@type="checkbox"]'));
-            $this->get(str_replace('forwarding', 'alias', $url))->assertOk()->assertSee('data-forwarding-options', false);
-            $this->get('/users'.$url)->assertOk()->assertSee('value[goto_mailbox]', false)->assertDontSee('value[active]', false);
-        }
+        $this->get('/list-virtual.php?domain=allowed.test&tab=mailbox')->assertOk()->assertSee('title="Reenvío"', false);
+        $form = $this->get($url)->assertOk()->assertSee('Editar configuración de reenvío')
+            ->assertSee('Guardar copia local')->assertSee('Reenvío activo')
+            ->assertSee('Si desactivas el reenvío, también se desactivará para las direcciones equivalentes en los dominios alias.')
+            ->assertDontSee('Para crear un alias general')->assertDontSee('value[description]', false)
+            ->assertSee('aria-describedby="field-active-help"', false);
+        $dom = new \DOMDocument;
+        $dom->loadHTML($form->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING | LIBXML_NONET);
+        $xpath = new \DOMXPath($dom);
+        self::assertCount(2, $xpath->query('//*[@data-forwarding-options]//input[@type="checkbox"]'));
+        $this->get(str_replace('forwarding', 'alias', $url))->assertOk()->assertSee('data-forwarding-options', false);
+        $this->get('/users'.$url)->assertOk()->assertSee('value[goto_mailbox]', false)->assertDontSee('value[active]', false);
         app(PostfixAdmin::class)->labels('es');
         $forward = new MailboxForwarding(0, 'scoped-admin');
         self::assertNull($forward->find(self::OTHER));
@@ -260,7 +253,6 @@ final class AliasTest extends TestCase
 
     public function test_mailbox_forwarding_rechecks_vacation_and_preserves_local_delivery_in_web_forms(): void
     {
-        global $CONF;
         $owner = self::OWNER;
         $vacation = Vacation::aliasTarget($owner);
         $update = new MailboxForwarding(0, $owner, 0);
@@ -277,12 +269,9 @@ final class AliasTest extends TestCase
         self::assertFalse((bool) $update->find($owner)['goto_mailbox']);
 
         $this->withPortalSession(['pfa.admin.username' => 'scoped-admin', 'pfa.mailbox.username' => $owner, 'pfa.virtual.domain' => 'allowed.test', 'pfa.language' => 'en']);
-        foreach ([false, true] as $modern) {
-            $CONF['modern_ui'] = $modern;
-            $this->get('/edit.php?table=alias')->assertOk()->assertSee('value[localpart]', false);
-            $this->get('/users/edit.php?table=alias&edit='.rawurlencode($owner))->assertOk()->assertSee('value[goto_mailbox]', false)->assertDontSee($vacation);
-            $this->get('/list.php?table=alias')->assertOk()->assertDontSee($owner);
-        }
+        $this->get('/edit.php?table=alias')->assertOk()->assertSee('value[localpart]', false);
+        $this->get('/users/edit.php?table=alias&edit='.rawurlencode($owner))->assertOk()->assertSee('value[goto_mailbox]', false)->assertDontSee($vacation);
+        $this->get('/list.php?table=alias')->assertOk()->assertDontSee($owner);
         $this->post('/users/edit.php?table=alias&edit='.rawurlencode($owner), [
             'value' => ['goto' => "second@outside.test\nthird@outside.test", 'goto_mailbox' => '1'],
         ])->assertRedirect('/users/main.php');

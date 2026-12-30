@@ -48,7 +48,6 @@ final class VacationTest extends TestCase
             'emailcheck_resolve_domain' => false,
             'logging' => true,
             'language_hook' => '',
-            'modern_ui' => false,
         ]);
         app(PostfixAdmin::class)->labels('en');
         ob_start();
@@ -151,10 +150,7 @@ final class VacationTest extends TestCase
         $this->get('/vacation.php?username='.rawurlencode(self::OTHER))->assertForbidden();
         $this->get('/vacation.php?username='.rawurlencode($owner))->assertOk()->assertSee('fSubject');
         $url = '/users/vacation.php';
-        foreach ([false, true] as $modern) {
-            $CONF['modern_ui'] = $modern;
-            $this->get($url)->assertOk()->assertSee('fActiveUntil');
-        }
+        $this->get($url)->assertOk()->assertSee('fActiveUntil');
         $payload = [
             'action' => 'fChange', 'fSubject' => 'Fixture vacation', 'fBody' => 'Fixture body', 'fInterval_Time' => 'not a choice',
             'fActiveFrom' => (new DateTimeImmutable('+1 day'))->format('Y-m-d\TH:i'),

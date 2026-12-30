@@ -65,18 +65,15 @@ final class VirtualListController
         $search = $filters['_'] ?? '';
         $active = $request->input('alias_active', $session->get('pfa.virtual.alias_active', 'all'));
         $active = in_array($active, ['all', 'active', 'inactive'], true) ? $active : 'all';
-        $modernUiEnabled = Config::bool('modern_ui');
-        $defaultTab = $modernUiEnabled ? 'mailbox' : $session->get('pfa.virtual.tab', 'all');
-        $tab = $request->query('tab', $defaultTab);
+        $tab = $request->query('tab', 'mailbox');
         $tab = in_array($tab, ['all', 'alias', 'mailbox', 'alias_domain'], true) ? $tab : 'all';
         $export = $request->query('export');
         abort_if($export !== null && ! in_array($export, ['mailbox', 'alias', 'aliasdomain'], true), 404);
         if ($export === null) {
-            $session->put(['pfa.virtual.domain' => $domain, 'pfa.virtual.alias_active' => $active, 'pfa.virtual.tab' => $tab]);
+            $session->put(['pfa.virtual.domain' => $domain, 'pfa.virtual.alias_active' => $active]);
         }
 
-        $modernMailboxes = $modernUiEnabled && in_array($tab, ['all', 'mailbox'], true);
-        $mailboxStatus = $modernMailboxes && $tab === 'mailbox' ? $request->query('mailbox_status') : null;
+        $mailboxStatus = $tab === 'mailbox' ? $request->query('mailbox_status') : null;
         $mailboxStatus = in_array($mailboxStatus, ['active', 'inactive'], true) ? $mailboxStatus : null;
 
         $size = max(1, (int) Config::read('page_size'));
@@ -152,7 +149,7 @@ final class VirtualListController
             'showAliases' => Config::bool('alias_control_admin'),
             'showStatus' => Config::bool('show_status'),
             'editForwarding' => MailboxForwarding::adminEnabled($global),
-        ] + compact('active', 'allDomains', 'domain', 'domains', 'labels', 'language', 'params', 'search', 'tab', 'modernMailboxes', 'modernUiEnabled', 'mailboxStatus'));
+        ] + compact('active', 'allDomains', 'domain', 'domains', 'labels', 'language', 'params', 'search', 'tab', 'mailboxStatus'));
     }
 
     private function csv(string $table, array $rows, array $labels): StreamedResponse

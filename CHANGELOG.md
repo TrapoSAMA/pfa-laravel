@@ -4,6 +4,10 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ## Unreleased
 
+### Changed
+
+- Make the modern interface always active. Existing `modern_ui` settings are ignored.
+
 ### Installation and upgrades
 
 - Print the scheduler entry on first installation, even with no enabled services, and after verification. Show how to edit the crontab for the application user, with examples for `apache` and `www-data`, alongside the actual project and PHP CLI paths.

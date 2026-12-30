@@ -17,10 +17,8 @@ schema. Never run the delete, password, or mail steps against live accounts.
    features you intend to test. Enable recovery for each portal being tested.
    Leave external scripts disabled, or point them to fixture scripts that record
    their arguments. Point SMTP to a local capture service such as Mailpit.
-4. Use independent browser contexts for the admin and mailbox portals. Run
-   the sequence with `modern_ui` disabled, then restore the database and run
-   again with it enabled. Check the main screens at 1440 px and at 390 px.
-   Exercise the light/dark switch separately from `modern_ui`.
+4. Use independent browser contexts for the admin and mailbox portals. Check
+   the main screens at 1440 px and at 390 px. Exercise both light and dark themes.
 
 ## Administrator
 

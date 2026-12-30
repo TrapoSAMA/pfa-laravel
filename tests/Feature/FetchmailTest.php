@@ -47,7 +47,6 @@ final class FetchmailTest extends TestCase
             'emailcheck_resolve_domain' => false,
             'logging' => true,
             'language_hook' => '',
-            'modern_ui' => false,
         ]);
         app(PostfixAdmin::class)->labels('en');
         ob_start();
@@ -225,13 +224,10 @@ final class FetchmailTest extends TestCase
         $this->withPortalSession(['pfa.admin.username' => 'scoped-admin', 'pfa.language' => 'en', 'pfa.virtual.domain' => 'allowed.test']);
         $form = '/edit.php?table=fetchmail';
         $list = '/list.php?table=fetchmail';
-        foreach ([false, true] as $modern) {
-            $CONF['modern_ui'] = $modern;
-            $this->get($form.'&mailbox='.rawurlencode(self::OWNER))->assertOk()->assertSee('Job note')
-                ->assertSee('value="'.self::OWNER.'" selected', false)->assertDontSee(self::OTHER)
-                ->assertDontSee('value[mda]', false)
-                ->assertSeeInOrder(['data-fetchmail-connection', 'value[protocol]', 'value[usessl]', 'value[src_port]', '</fieldset>', 'value[src_user]'], false);
-        }
+        $this->get($form.'&mailbox='.rawurlencode(self::OWNER))->assertOk()->assertSee('Job note')
+            ->assertSee('value="'.self::OWNER.'" selected', false)->assertDontSee(self::OTHER)
+            ->assertDontSee('value[mda]', false)
+            ->assertSeeInOrder(['data-fetchmail-connection', 'value[protocol]', 'value[usessl]', 'value[src_port]', '</fieldset>', 'value[src_user]'], false);
         $this->post($form, ['value' => ['src_user' => 'remote@example.test', 'x_note' => 'Scoped job', 'mda' => 'ignored'] + $this->formValues()])
             ->assertRedirect($list);
         $row = db_query_one("SELECT * FROM test_fetch_rules WHERE domain='allowed.test'");

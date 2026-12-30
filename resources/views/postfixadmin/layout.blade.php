@@ -2,7 +2,6 @@
     $theme = \App\Support\Pfa\Config::getInstance()->getAll();
     $favicon = ($theme['theme_favicon'] ?? '') ?: 'images/favicon.ico';
     $isLogin = request()->routeIs('postfixadmin.admin.login', 'postfixadmin.mailbox.login');
-    $modernNavigation = $navigation && \App\Support\Pfa\Config::bool('modern_ui');
 @endphp
 <!doctype html>
 <html lang="{{ $language }}" data-tblr-theme="dark">
@@ -13,7 +12,7 @@
     <link rel="icon" href="{{ asset($favicon) }}">
     @include('postfixadmin.theme-styles')
     <script src="{{ asset('assets/tabler/tabler.min.js') }}?v=1.8.4" defer></script>
-    @if ($modernNavigation)
+    @if ($navigation)
         <link rel="stylesheet" href="{{ asset('css/modern-navigation.css') }}?v=5">
     @endif
     @stack('styles')
@@ -32,7 +31,7 @@
         $showFooterLink = ($theme['show_footer_text'] ?? null) === 'YES'
             && in_array(parse_url($footerUrl, PHP_URL_SCHEME), ['http', 'https'], true);
     @endphp
-    <header @class(['navbar navbar-expand-xl bg-body-secondary', 'pfa-navbar-modern' => $modernNavigation])>
+    <header @class(['navbar navbar-expand-xl bg-body-secondary', 'pfa-navbar-modern' => $navigation])>
         <div class="container-fluid">
             @php
                 $portalName = $navigation['portal'] ?? (request()->routeIs('postfixadmin.mailbox.*') ? 'mailbox' : 'admin');

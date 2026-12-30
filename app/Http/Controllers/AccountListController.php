@@ -138,7 +138,7 @@ final class AccountListController
                 'idField' => $handler?->getId_field() ?? 'alias_domain',
                 'labels' => $labels,
                 'language' => $language,
-                'modernDomains' => $table === 'domain' && Config::bool('modern_ui'),
+                'isDomainList' => $table === 'domain',
                 'pagination' => page_browser_pagination($pages, $offset, $size, $params, 'main_div'),
                 'params' => $params,
                 'rows' => $rows,

@@ -1,7 +1,7 @@
 {{-- Derived from Postfix Admin templates/list.tpl, GPL-2.0-or-later. --}}
 @extends('postfixadmin.layout')
 
-@if ($modernDomains)
+@if ($isDomainList)
     @push('styles')
         <link rel="stylesheet" href="{{ asset('css/modern-quota.css') }}?v=4">
     @endpush
@@ -9,7 +9,7 @@
 
 @section('content')
     <section id="main_div" class="card">
-        @if ($modernDomains)
+        @if ($isDomainList)
             <div class="card-header p-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
                 <h1 id="domain-list-heading" class="h3 mb-0">{{ $labels['pAdminMenu_list_domain'] }}</h1>
                 @if ($createLabel !== null)
@@ -60,7 +60,7 @@
         @if ($simpleSearch && $table !== 'domain')
             @include('postfixadmin.account-list-search')
         @endif
-        @if ($heading !== '' && ! $modernDomains)
+        @if ($heading !== '' && ! $isDomainList)
             <h1 class="card-header text-center fw-bold fs-6 mb-0">{{ html_entity_decode($heading) }}</h1>
         @endif
         <div class="card-body">
@@ -78,9 +78,9 @@
                 @include('postfixadmin.fetchmail-list')
             @else
             <x-postfixadmin.list-table id="admin_table"
-                :table-class="\Illuminate\Support\Arr::toCssClasses(['table table-hover table-sm align-middle', 'table-striped' => ! $modernDomains, 'mb-0' => $modernDomains])"
-                :labelled-by="$modernDomains ? 'domain-list-heading' : null"
-                :class="\Illuminate\Support\Arr::toCssClasses(['domain-list-scroll' => $table === 'domain', 'modern-domain-list' => $modernDomains, 'virtual-list-scroll' => in_array($table, ['alias', 'aliasdomain'], true)])">
+                :table-class="\Illuminate\Support\Arr::toCssClasses(['table table-hover table-sm align-middle', 'table-striped' => ! $isDomainList, 'mb-0' => $isDomainList])"
+                :labelled-by="$isDomainList ? 'domain-list-heading' : null"
+                :class="\Illuminate\Support\Arr::toCssClasses(['domain-list-scroll' => $table === 'domain', 'modern-domain-list' => $isDomainList, 'virtual-list-scroll' => in_array($table, ['alias', 'aliasdomain'], true)])">
                 <x-slot:heading>
                     @foreach ($fields as $fieldKey => $field)
                         <th scope="col" class="list-col-{{ $fieldKey }}">{{ html_entity_decode($field['label']) }}</th>
@@ -88,7 +88,7 @@
                             <th scope="col" class="list-col-smtp-status">{{ $labels['smtp_active'] }}</th>
                         @endif
                     @endforeach
-                    @if ($modernDomains)
+                    @if ($isDomainList)
                         <th scope="col" class="modern-domain-actions text-end">{{ $labels['modern_list_actions'] }}</th>
                     @else
                         <th scope="col" class="list-col-action"><span class="visually-hidden">{{ $labels['edit'] }}</span></th>
@@ -100,7 +100,7 @@
                     <tr>
                         @foreach ($fields as $key => $field)
                             @php($value = $field['type'] === 'bool' ? ($row['_'.$key] ?? '') : ($row[$key] ?? ''))
-                            @if ($modernDomains && $key === 'domain')
+                            @if ($isDomainList && $key === 'domain')
                                 <th scope="row" class="list-col-domain">
                             @else
                                 <td class="list-col-{{ $key }}">
@@ -115,7 +115,7 @@
                                     @include('postfixadmin.domain-list-quota')
                                 @elseif ($key === 'mfa')
                                     @include('postfixadmin.status-icon', ['statusKey' => 'mfa', 'status' => $row['mfa'] ?? false, 'statusCaption' => $labels['mfa']])
-                                @elseif ($key === 'active' && ($modernDomains || empty($row['_can_edit']) || !isset($row[$idField])))
+                                @elseif ($key === 'active' && ($isDomainList || empty($row['_can_edit']) || !isset($row[$idField])))
                                     @include('postfixadmin.status-icon', ['statusKey' => 'active', 'status' => $row['active'] ?? false, 'statusCaption' => $labels['active']])
                                 @elseif ($key === 'active' && !empty($row['_can_edit']) && isset($row[$idField]))
                                     @include('postfixadmin.active-status', ['id' => $row[$idField], 'field' => 'active', 'status' => $row['active'], 'caption' => $field['label']])
@@ -124,7 +124,7 @@
                                 @else
                                     {{ $value }}
                                 @endif
-                            @if ($modernDomains && $key === 'domain')
+                            @if ($isDomainList && $key === 'domain')
                                 </th>
                             @else
                                 </td>
@@ -135,18 +135,18 @@
                                 </td>
                             @endif
                         @endforeach
-                        <td @class(['list-col-action' => ! $modernDomains, 'modern-domain-actions text-end' => $modernDomains])>
-                            @if ($modernDomains)
+                        <td @class(['list-col-action' => ! $isDomainList, 'modern-domain-actions text-end' => $isDomainList])>
+                            @if ($isDomainList)
                                 <div class="d-inline-flex flex-nowrap align-items-start gap-1">
                             @endif
                             @if (!empty($row['_can_edit']) && isset($row[$idField]))
-                                <a class="btn btn-sm {{ $modernDomains ? 'btn-outline-secondary' : 'btn-primary' }} list-action-icon"
+                                <a class="btn btn-sm {{ $isDomainList ? 'btn-outline-secondary' : 'btn-primary' }} list-action-icon"
                                    href="{{ route((request()->routeIs('postfixadmin.mailbox.*') ? 'postfixadmin.mailbox.' : 'postfixadmin.admin.') . 'edit', ['table' => $table, 'edit' => $row[$idField]]) }}"
                                    title="{{ $labels['edit'] }}" aria-label="{{ $labels['edit'] }}">
                                     <i class="ti ti-pencil" aria-hidden="true"></i>
                                 </a>
                             @endif
-                            @if ($modernDomains)
+                            @if ($isDomainList)
                                     @if (isset($fields['active'], $row[$idField]) && !empty($row['_can_edit']))
                                         @include('postfixadmin.active-status', ['id' => $row[$idField], 'field' => 'active', 'status' => $row['active'], 'caption' => $fields['active']['label'], 'toggleStyle' => true])
                                     @endif
@@ -155,9 +155,9 @@
                                 <td class="list-col-action">
                             @endif
                             @if (!empty($row['_can_delete']) && isset($row[$idField]))
-                                @include('postfixadmin.delete-item', ['id' => $row[$idField], 'outline' => $modernDomains])
+                                @include('postfixadmin.delete-item', ['id' => $row[$idField], 'outline' => $isDomainList])
                             @endif
-                            @if ($modernDomains)
+                            @if ($isDomainList)
                                 </div>
                             @endif
                         </td>
@@ -173,7 +173,7 @@
         </div>
         <div class="card-footer">
             <div class="btn-group">
-                @if (! $modernDomains && $createLabel !== null)
+                @if (! $isDomainList && $createLabel !== null)
                     <a class="btn btn-secondary" href="{{ route((request()->routeIs('postfixadmin.mailbox.*') ? 'postfixadmin.mailbox.' : 'postfixadmin.admin.') . 'edit', ['table' => $table]) }}">
                         <i class="ti ti-circle-plus" aria-hidden="true"></i> {{ $createLabel }}
                     </a>

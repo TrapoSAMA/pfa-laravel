@@ -50,7 +50,6 @@ final class AdminPasswordTest extends TestCase
             'emailcheck_resolve_domain' => false,
             'logging' => true,
             'language_hook' => '',
-            'modern_ui' => false,
         ]);
         app(PostfixAdmin::class)->labels('en');
         ob_start();
@@ -108,30 +107,25 @@ final class AdminPasswordTest extends TestCase
         self::assertArrayHasKey('username', $service->change(self::OTHER, self::CURRENT, self::NEXT, self::NEXT));
     }
 
-    public function test_web_form_changes_only_the_signed_in_admin_in_both_modes(): void
+    public function test_web_form_changes_only_the_signed_in_admin(): void
     {
-        global $CONF;
         $url = '/edit.php?table=adminpassword&edit='.rawurlencode(self::OTHER);
         $login = new Login('admin');
         $message = app(PostfixAdmin::class)->labels('en')['pPassword_password_current_text_error'];
         $current = self::CURRENT;
         $next = self::NEXT;
 
-        foreach ([false, true] as $mode) {
-            $CONF['modern_ui'] = $mode;
-            $this->post('/login.php', ['fUsername' => self::ADMIN, 'fPassword' => $current, 'lang' => 'en'])->assertRedirect('/main.php');
-            $this->get($url)->assertOk()->assertSee('value[oldpass]', false)->assertSee(self::ADMIN)->assertDontSee(self::OTHER);
-            $this->post($url, ['value' => ['oldpass' => 'wrong', 'password' => $next, 'password2' => $next]])
-                ->assertOk()->assertSee($message)->assertDontSee($next);
-            $this->post($url, ['value' => ['username' => self::OTHER, 'oldpass' => $current, 'password' => $next, 'password2' => $next]])
-                ->assertRedirect('/main.php')->assertSessionHas('pfa.admin_messages.success');
-            self::assertTrue($login->login(self::ADMIN, $next));
-            self::assertTrue($login->login(self::OTHER, self::CURRENT));
-            $this->get($url)->assertRedirect('/login.php')->assertSessionMissing('pfa.admin');
-            [$current, $next] = [$next, $current];
-        }
-
         $this->post('/login.php', ['fUsername' => self::ADMIN, 'fPassword' => $current, 'lang' => 'en'])->assertRedirect('/main.php');
+        $this->get($url)->assertOk()->assertSee('value[oldpass]', false)->assertSee(self::ADMIN)->assertDontSee(self::OTHER);
+        $this->post($url, ['value' => ['oldpass' => 'wrong', 'password' => $next, 'password2' => $next]])
+            ->assertOk()->assertSee($message)->assertDontSee($next);
+        $this->post($url, ['value' => ['username' => self::OTHER, 'oldpass' => $current, 'password' => $next, 'password2' => $next]])
+            ->assertRedirect('/main.php')->assertSessionHas('pfa.admin_messages.success');
+        self::assertTrue($login->login(self::ADMIN, $next));
+        self::assertTrue($login->login(self::OTHER, self::CURRENT));
+        $this->get($url)->assertRedirect('/login.php')->assertSessionMissing('pfa.admin');
+
+        $this->post('/login.php', ['fUsername' => self::ADMIN, 'fPassword' => $next, 'lang' => 'en'])->assertRedirect('/main.php');
         $this->post($url, ['reset_totp' => '1'])->assertForbidden();
     }
 }
