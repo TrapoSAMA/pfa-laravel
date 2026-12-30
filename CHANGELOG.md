@@ -4,6 +4,8 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ## Unreleased
 
+## 4.1.0-rc.9 (2026-12-30)
+
 ### Changed
 
 - Manage mailbox forwarding separately from standalone aliases. Administrators can keep a local copy and toggle forwarding on the same line. Existing mailbox edit links and API item URLs still work. Use the forwarding module for mailbox routing in the CLI.
