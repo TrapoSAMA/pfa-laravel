@@ -4,6 +4,10 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ## Unreleased
 
+### Installation and upgrades
+
+- Print the scheduler entry on first installation, even with no enabled services, and after verification. Show how to edit the crontab for the application user, with examples for `apache` and `www-data`, alongside the actual project and PHP CLI paths.
+
 ## 4.1.0-rc.9 (2026-12-30)
 
 ### Changed

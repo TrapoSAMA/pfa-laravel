@@ -8,6 +8,28 @@ use Illuminate\Contracts\Console\Kernel;
 if (PHP_SAPI !== 'cli') {
     exit(1);
 }
+function printSchedulerEntry(): void
+{
+    echo <<<'CRON'
+    Set up one scheduler entry at first install, even if all optional services are off.
+    Enabled tasks are picked up automatically. Run as an unprivileged application user.
+    Check your PHP-FPM pool user. As root, edit the matching user crontab (choose one):
+      Rocky Linux / RHEL / AlmaLinux (usually apache): crontab -u apache -e
+      Debian / Ubuntu (usually www-data):              crontab -u www-data -e
+    For a custom account, substitute its name. Do not use root's crontab.
+    Retire individual jobs first (see INSTALL.md). Add this entry once or update it if paths change:
+
+    CRON;
+    printf("* * * * * cd %s && %s artisan schedule:run >> /dev/null\n",
+        str_replace('%', '\\%', escapeshellarg(dirname(__DIR__))),
+        str_replace('%', '\\%', escapeshellarg(PHP_BINARY)));
+}
+
+if (($argv[1] ?? '') === '--print-cron') {
+    printSchedulerEntry();
+    exit(0);
+}
+
 chdir(dirname(__DIR__));
 $step = 'Composer autoload';
 try {
@@ -72,7 +94,4 @@ try {
 
 printf("PFA Laravel %s passed the installation checks on PHP %s.\n", config('postfixadmin.version'), PHP_VERSION);
 
-echo "Use one user crontab entry for enabled services. Retire individual jobs first (see INSTALL.md).\n";
-printf("* * * * * cd %s && %s artisan schedule:run >> /dev/null\n",
-    str_replace('%', '\\%', escapeshellarg(dirname(__DIR__))),
-    str_replace('%', '\\%', escapeshellarg(PHP_BINARY)));
+printSchedulerEntry();

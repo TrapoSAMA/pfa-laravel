@@ -116,6 +116,7 @@ Setup is incomplete. Review both files before continuing.
 4. Open /setup.php in your browser, save the generated setup password hash in pfa-config/config.local.php, initialize the schema and create the first global administrator.
 5. Run bash ./install.sh again to verify the installation. See INSTALL.md for details.
 NEXT
+    "$php_bin" scripts/install-check.php --print-cron
     exit 0
 fi
 

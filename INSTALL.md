@@ -137,9 +137,12 @@ scheduled jobs.
 
 ### 6. Enable scheduled maintenance
 
-Follow [scheduled maintenance](#scheduled-maintenance) after checking service
-permissions. The installer prints the entry after verification and leaves the
-system crontab unchanged.
+Set up [scheduled maintenance](#scheduled-maintenance) during the first
+installation, even if all optional services are disabled. The installer prints
+the same entry when it creates the configuration files and after successful
+verification. It leaves crontabs unchanged. Register the entry once. The
+scheduler picks up newly enabled services on subsequent runs when their
+configuration and permissions are in place.
 
 ### Updating an existing installation
 
@@ -503,8 +506,13 @@ elapsed minutes against the Unix epoch every minute. In that case
 3. Remove old user and system cron entries for Vacation expiration, Fetchmail
    (including Perl), and domain DNS checks. Wait for active jobs to finish.
    Keep the Postfix Vacation delivery pipe. Leave unrelated cron entries intact.
-4. Run `crontab -e` as the chosen user and add this single line, using the
-   actual project directory and PHP CLI path printed by the installer.
+4. Check the PHP-FPM pool user. If it meets the requirements in step 1,
+   use its crontab. As root, run `crontab -u apache -e` on a typical Rocky
+   Linux, RHEL or AlmaLinux system, or `crontab -u www-data -e` on Debian
+   or Ubuntu. Substitute your actual account if different. If already logged
+   in as that unprivileged user, run `crontab -e`. Avoid root's crontab.
+   Add or update one entry using the project and PHP CLI paths printed by
+   the installer. The following paths are examples.
 
 ```cron
 * * * * * cd /var/www/pfa-laravel && /usr/bin/php artisan schedule:run >> /dev/null

@@ -27,6 +27,12 @@ requirements, supported database revisions and commands for this release.
    php scripts/pfa-upgrade.php
    ```
 
+## Verify the scheduler
+
+Check the [scheduler account and cron entry](../INSTALL.md#scheduled-maintenance)
+after upgrading. Compare the existing entry with the paths printed by the
+installer. Update the existing user crontab if the installation moved.
+
 ## Verify the result
 
 Check the revision again, sign in and verify domain, mailbox and alias listings.
