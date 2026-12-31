@@ -130,6 +130,10 @@ configuration and hosted CI for the unpublished changes were not exercised.
 
 ## Mailbox forwarding
 
+MailboxForwarding::userEnabled reads edit_user_forwarding for the mailbox
+menu, direct form access and handler checks. Administrator controls and the
+edit_alias audit action remain independent of this setting.
+
 MailboxForwarding handles mailbox delivery options in the web portal, CLI
 and API. Alias manages standalone addresses. Both use AddressRouting for
 shared reads and AliasDestinations for destination storage. Existing alias

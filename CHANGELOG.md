@@ -13,6 +13,7 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ### Changed
 
+- Rename `edit_alias` to `edit_user_forwarding` for mailbox self-service. The old key is ignored. Rename any local override before upgrading, especially `NO` because the default is `YES`.
 - Avoid a separate superadmin lookup for each ordinary alias during integrity scans and list rendering ([#799](https://github.com/postfixadmin/postfixadmin/issues/799)).
 - Mailbox deletion now removes permitted direct references by default in the admin portal, CLI and API ([#799](https://github.com/postfixadmin/postfixadmin/issues/799)). Review or exclude sources before deleting. The last exclusive forward restores local delivery. Interactive CLI deletion now asks for confirmation even with an explicit ID. Use `--no-interaction` for unattended runs. See README.md and DOCUMENTS/API.md for retention options and token requirements.
 - Show the remote account and server alongside the local mailbox when administrators and mailbox users confirm Fetchmail job deletion ([#436](https://github.com/postfixadmin/postfixadmin/issues/436)).

@@ -6,6 +6,7 @@ namespace App\Support;
 
 use App\Support\Pfa\Config;
 use App\Support\Pfa\DatabaseBackup;
+use App\Support\Pfa\MailboxForwarding;
 use App\Support\Pfa\Vacation;
 use Illuminate\Http\Request;
 
@@ -239,7 +240,7 @@ final class PortalNavigation
             $onVacation = $showVacationStatus && app(Vacation::class)->isAway($username);
             $actions[] = [route('postfixadmin.mailbox.vacation'), 'pUsersMenu_vacation', $onVacation ? 'pUsersMain_vacationSet' : 'pUsersMain_vacation'];
         }
-        if (Config::bool('edit_alias')) {
+        if (MailboxForwarding::userEnabled()) {
             $actions[] = [route('postfixadmin.mailbox.edit', ['table' => 'forwarding', 'edit' => $username]), 'pUsersMenu_edit_alias', 'pUsersMain_edit_alias'];
         }
         $actions[] = [route('postfixadmin.mailbox.password'), 'change_password', 'pUsersMain_password'];

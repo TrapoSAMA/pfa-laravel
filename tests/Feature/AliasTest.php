@@ -41,7 +41,6 @@ final class AliasTest extends TestCase
             'database_name' => $database,
             'database_prefix' => 'test_',
             'database_tables' => ['alias' => 'address_aliases'],
-            'edit_alias' => 'YES',
             'alias_control_admin' => 'YES',
             'special_alias_control' => 'NO',
             'default_aliases' => ['postmaster' => 'root'],
@@ -239,6 +238,27 @@ final class AliasTest extends TestCase
         app(PostfixAdmin::class)->labels('en');
         self::assertNull($forward->find(self::OWNER));
         self::assertNull((new MailboxForwarding(0, 'global-admin'))->find(self::OWNER));
+    }
+
+    public function test_user_forwarding_setting_controls_only_self_service(): void
+    {
+        global $CONF;
+        $this->withPortalSession(['pfa.mailbox.username' => self::OWNER, 'pfa.language' => 'en']);
+        $handler = new MailboxForwarding(0, self::OWNER, 0);
+        self::assertTrue(MailboxForwarding::userEnabled());
+        $this->get('/users/main.php')->assertOk()->assertSee('table=forwarding');
+        $CONF['edit_user_forwarding'] = 'NO';
+        app(PostfixAdmin::class)->labels('en');
+        $this->get('/users/main.php')->assertOk()->assertDontSee('table=forwarding');
+        foreach (['forwarding', 'alias'] as $table) {
+            $url = '/users/edit.php?table='.$table.'&edit='.rawurlencode(self::OWNER);
+            $this->get($url)->assertForbidden();
+            $this->post($url, ['value' => ['goto' => 'other@outside.test']])->assertForbidden();
+        }
+        app(PostfixAdmin::class)->labels('en');
+        self::assertNull($handler->find(self::OWNER));
+        self::assertFalse($handler->update(self::OWNER, ['goto' => ['other@outside.test']])['saved']);
+        self::assertNotNull((new MailboxForwarding(0, 'scoped-admin'))->find(self::OWNER));
     }
 
     public function test_forwarding_cli_edits_only_mailbox_routes(): void

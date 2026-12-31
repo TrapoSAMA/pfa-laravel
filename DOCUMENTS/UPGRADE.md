@@ -9,6 +9,10 @@ requirements, supported database revisions and commands for this release.
   Verify that you can restore them. Keep the existing `APP_KEY`.
 - If another PostfixAdmin installation uses the same database, check its schema
   compatibility and designate one installation to perform the update.
+- Rename any $CONF['edit_alias'] override in pfa-config/config.local.php to
+  $CONF['edit_user_forwarding'] before upgrading. The old key is ignored.
+  To keep personal forwarding edits disabled, set the new key to 'NO'.
+  The default is 'YES'. Existing forwarding destinations are unchanged.
 - Prepare a clean release directory. Compare local overrides with the new
   `pfa-config/config.inc.php` defaults. Review [custom fields](ACCOUNT_FIELDS.md)
   and [password formats](HASHING.md) before changing any passwords.

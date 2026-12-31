@@ -485,14 +485,9 @@ $CONF['vacation_config'] = '/etc/postfixadmin/vacation.ini';
 // End Vacation Stuff.
 //
 
-// Alias Control
-// Postfix Admin inserts an alias in the alias table for every mailbox it creates.
-// The reason for this is that when you want catch-all and normal mailboxes
-// to work you need to have the mailbox replicated in the alias table.
-// If you want to take control of these aliases as well set this to 'YES'.
-
-// If you don't want edit alias tab (user mode) set this to 'NO';
-$CONF['edit_alias'] = 'YES';
+// Allow mailbox users to edit forwarding for their own mailbox.
+// Set to 'NO' to hide the menu item and deny access to the forwarding form.
+$CONF['edit_user_forwarding'] = 'YES';
 
 // Allow mailbox users to edit their own display name.
 // 'NO': disabled (default); 'YES': all domains; array: only listed domains.

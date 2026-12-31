@@ -28,6 +28,11 @@ final class MailboxForwarding extends AddressRouting
             ->where('username', strtolower($address))->exists();
     }
 
+    public static function userEnabled(): bool
+    {
+        return Config::bool('edit_user_forwarding');
+    }
+
     public static function adminEnabled(bool $global): bool
     {
         return Config::bool($global ? 'alias_control' : 'alias_control_admin');
@@ -65,7 +70,7 @@ final class MailboxForwarding extends AddressRouting
         $routes = $this->database->table(self::TABLE);
         $accounts = $this->database->table('mailbox')->select('username');
         if (! $this->administratorPortal) {
-            if ($this->actor === '' || ! Config::bool('edit_alias')) {
+            if ($this->actor === '' || ! self::userEnabled()) {
                 return $routes->whereRaw('1 = 0');
             }
             $accounts->where('username', $this->actor)->where('active', true);

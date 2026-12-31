@@ -50,7 +50,7 @@ final class EditAccountItemController
             $account = db_query_one("SELECT username FROM $mailbox WHERE username = :username AND active = :active", ['username' => $username, 'active' => true]);
             $roles = ['user'];
             if (in_array($table, ['alias', 'forwarding'], true)) {
-                abort_unless(Config::bool('edit_alias'), 403);
+                abort_unless(MailboxForwarding::userEnabled(), 403);
             }
         }
         abort_if($account === null, 403);
