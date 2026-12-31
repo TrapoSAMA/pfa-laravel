@@ -6,6 +6,8 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ### Changed
 
+- Show the remote account and server alongside the local mailbox when administrators and mailbox users confirm Fetchmail job deletion (postfixadmin/postfixadmin#436).
+
 - Make the modern interface always active. Existing `modern_ui` settings are ignored.
 
 ### Installation and upgrades

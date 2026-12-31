@@ -239,7 +239,7 @@ final class FetchmailTest extends TestCase
         $this->get($list.'&search[x_note]=Scoped&searchmode[x_note]=CONT')->assertOk()
             ->assertSeeInOrder(['Remote account', 'Status', 'Last attempt', 'Actions', '<div class="text-break">remote@example.test</div>', '<span class="text-break">pop.example.test</span>', 'aria-controls="fetchmail-detail-0"', 'View details', 'ti-trash', 'id="fetchmail-detail-0"', 'colspan="5"', 'Scoped job'], false)
             ->assertSee('js/delete-confirmation.js')
-            ->assertSee('data-delete-confirm="Do you really want to delete the fetchmail job '.self::OWNER.'?"', false)
+            ->assertSee('data-delete-confirm="Do you really want to delete the fetchmail job '.self::OWNER."?\nRemote account: remote@example.test\nServer: pop.example.test\"", false)
             ->assertSee('name="delete" value="'.$row['id'].'"', false)
             ->assertDontSee('<details class="d-inline-block">', false)
             ->assertSee($attemptOutput)->assertDontSee($attemptOutput, false)
@@ -374,7 +374,9 @@ final class FetchmailTest extends TestCase
         self::assertSame(self::OWNER, $row['mailbox']);
         self::assertSame('allowed.test', $row['domain']);
         $id = (string) $row['id'];
-        $this->get($list)->assertOk()->assertSee('/users/validate-fetchmail.php', false)->assertSee('fixture user');
+        $this->get($list)->assertOk()->assertSee('/users/validate-fetchmail.php', false)->assertSee('fixture user')
+            ->assertSee('data-delete-confirm="Do you really want to delete the fetchmail job '.self::OWNER."?\nRemote account: fixture user\nServer: pop.example.test\"", false)
+            ->assertSee('name="delete" value="'.$id.'"', false);
         $this->get('/users/list.php?table=domain')->assertForbidden();
         $this->post('/users/editactive.php', ['table' => 'fetchmail', 'id' => $id, 'active' => '1'])->assertRedirect($list);
         self::assertSame(0, (int) db_query_one('SELECT active FROM test_fetch_rules')['active']);

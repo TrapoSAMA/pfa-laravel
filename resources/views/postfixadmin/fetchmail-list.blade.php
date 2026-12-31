@@ -85,8 +85,17 @@
                                 {{ $labels['pFetchmail_details'] }}
                             </button>
                             @if (!empty($row['_can_delete']) && $id !== null)
+                                @php
+                                    $deletePrompt = sprintf($labels['confirm_delete_fetchmail'], $row['mailbox'] ?? $id);
+                                    if (isset($fields['src_user']) && ($row['src_user'] ?? '') !== '') {
+                                        $deletePrompt .= "\n".$labels['pFetchmail_remote_account'].': '.$row['src_user'];
+                                    }
+                                    if (isset($fields['src_server']) && ($row['src_server'] ?? '') !== '') {
+                                        $deletePrompt .= "\n".$labels['pFetchmail_field_src_server'].': '.$row['src_server'];
+                                    }
+                                @endphp
                                 <form method="post" action="{{ route((request()->routeIs('postfixadmin.mailbox.*') ? 'postfixadmin.mailbox.' : 'postfixadmin.admin.') . 'delete') }}"
-                                      data-delete-confirm="{{ sprintf($labels['confirm_delete_fetchmail'], $row['mailbox'] ?? $id) }}">
+                                      data-delete-confirm="{{ $deletePrompt }}">
                                     @csrf
                                     <input type="hidden" name="table" value="{{ $table }}">
                                     <input type="hidden" name="delete" value="{{ $id }}">
