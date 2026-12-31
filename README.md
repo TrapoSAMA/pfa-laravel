@@ -85,6 +85,10 @@ Run the scripts with the demo's PHP runtime from the Laravel checkout.
   input. Prefer interactive input for passwords to keep them out of shell history.
   Both `scripts/postfixadmin-cli` and `php scripts/postfixadmin-cli.php` invoke
   the same command and accept the existing `--field value` syntax.
+- Superadmins can open Tools > Maintenance > Alias and forwarding repair.
+  Select individual missing destinations or preview all eligible changes.
+  Check the action for each source before saving. A catch-all does not
+  establish an exact address. Leave intentional exceptions unselected.
 - php8.4 artisan pfa:domain-dns-check --dry-run counts domains without DNS lookups. The original scripts/domain-dns-check.php path invokes the same command. Without the flag, exit status 2 indicates inactive domains.
 - Run `php8.4 scripts/vacation.php --check` to diagnose the [Vacation transport](DOCUMENTS/VACATION.md). Use `php8.4 scripts/vacation.php --expire --dry-run` to count expired replies. See the [complete setup example](DOCUMENTS/VACATION-EXAMPLE.md).
 - ADDITIONS/HOOKS/sync-roundcubemail-totp.php remains an optional external hook. It uses the original arguments, stdin and Roundcube configuration. See [the hook examples](ADDITIONS/HOOKS/README.md) for the available scripts.

@@ -9,6 +9,10 @@ $PALANG['route_missing_local'] = 'Neobstoječi lokalni prejemniki'; # XXX
 $PALANG['route_remove_destination'] = 'Odstrani prejemnika'; # XXX
 $PALANG['route_restore_delivery'] = 'Obnovi lokalno dostavo'; # XXX
 $PALANG['route_keep'] = 'Ohrani'; # XXX
+$PALANG['route_repair'] = 'Popravilo naslovov'; # XXX
+$PALANG['route_preview'] = 'Predogled sprememb'; # XXX
+$PALANG['route_repaired'] = 'Popravljeni naslovi'; # XXX
+$PALANG['route_retry'] = 'Preverite izbor in poskusite znova.'; # XXX
 
 $PALANG['search_mailboxes_aliases'] = 'Search mailboxes and aliases...'; # XXX
 $PALANG['modern_mailboxes_title'] = 'Poštni predali'; # XXX

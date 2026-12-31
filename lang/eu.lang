@@ -9,6 +9,10 @@ $PALANG['route_missing_local'] = 'Existitzen ez diren tokiko hartzaileak'; # XXX
 $PALANG['route_remove_destination'] = 'Kendu hartzailea'; # XXX
 $PALANG['route_restore_delivery'] = 'Berrezarri tokiko entrega'; # XXX
 $PALANG['route_keep'] = 'Mantendu'; # XXX
+$PALANG['route_repair'] = 'Helbideak konpondu'; # XXX
+$PALANG['route_preview'] = 'Aurrebista'; # XXX
+$PALANG['route_repaired'] = 'Konpondutako helbideak'; # XXX
+$PALANG['route_retry'] = 'Egiaztatu hautapena eta saiatu berriro.'; # XXX
 
 $PALANG['search_mailboxes_aliases'] = 'Search mailboxes and aliases...'; # XXX
 $PALANG['modern_mailboxes_title'] = 'Postontziak'; # XXX

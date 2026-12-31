@@ -9,6 +9,10 @@ $PALANG['route_missing_local'] = 'Missing local destinations';
 $PALANG['route_remove_destination'] = 'Remove destination';
 $PALANG['route_restore_delivery'] = 'Restore local delivery';
 $PALANG['route_keep'] = 'Keep';
+$PALANG['route_repair'] = 'Alias and forwarding repair';
+$PALANG['route_preview'] = 'Preview changes';
+$PALANG['route_repaired'] = 'Source addresses repaired';
+$PALANG['route_retry'] = 'Review your selection and try again.';
 
 $PALANG['search_mailboxes_aliases'] = 'Search mailboxes and aliases...';
 $PALANG['modern_mailboxes_title'] = 'Mailboxes';

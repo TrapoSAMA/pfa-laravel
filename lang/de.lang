@@ -9,6 +9,10 @@ $PALANG['route_missing_local'] = 'Fehlende lokale Empfänger'; # XXX
 $PALANG['route_remove_destination'] = 'Empfänger entfernen'; # XXX
 $PALANG['route_restore_delivery'] = 'Lokale Zustellung wiederherstellen'; # XXX
 $PALANG['route_keep'] = 'Beibehalten'; # XXX
+$PALANG['route_repair'] = 'Adressen reparieren'; # XXX
+$PALANG['route_preview'] = 'Vorschau'; # XXX
+$PALANG['route_repaired'] = 'Reparierte Adressen'; # XXX
+$PALANG['route_retry'] = 'Auswahl prüfen und erneut versuchen.'; # XXX
 
 $PALANG['search_mailboxes_aliases'] = 'Search mailboxes and aliases...'; # XXX
 $PALANG['modern_mailboxes_title'] = 'Postfächer'; # XXX

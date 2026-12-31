@@ -9,6 +9,10 @@ $PALANG['route_missing_local'] = '존재하지 않는 로컬 수신자'; # XXX
 $PALANG['route_remove_destination'] = '수신자 제거'; # XXX
 $PALANG['route_restore_delivery'] = '로컬 배달 복원'; # XXX
 $PALANG['route_keep'] = '유지'; # XXX
+$PALANG['route_repair'] = '별칭 및 전달 복구'; # XXX
+$PALANG['route_preview'] = '변경 사항 미리 보기'; # XXX
+$PALANG['route_repaired'] = '복구된 주소'; # XXX
+$PALANG['route_retry'] = '선택을 확인하고 다시 시도하세요.'; # XXX
 
 $PALANG['search_mailboxes_aliases'] = 'Search mailboxes and aliases...'; # XXX
 $PALANG['modern_mailboxes_title'] = '사서함'; # XXX

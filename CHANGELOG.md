@@ -6,12 +6,14 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ### Added
 
+- Let superadmins review and repair selected or all eligible missing local destinations under Tools > Maintenance > Alias and forwarding repair ([#799](https://github.com/postfixadmin/postfixadmin/issues/799)). Changes require a separate confirmation and a fresh permission and route check.
 - Add an internal transactional repair operation for reviewed missing local destinations ([#799](https://github.com/postfixadmin/postfixadmin/issues/799)). It rechecks superadmin access, rejects stale reviews and rolls back the batch on write or audit failure.
 - Flag missing local destinations on domain, alias and mailbox lists with compact, localized warnings. Counts follow source permissions and refresh when the list reloads ([#799](https://github.com/postfixadmin/postfixadmin/issues/799)).
 - Add a read-only route integrity planner for mailbox removal previews, including scoped aliases, recipient lists and restoration of local delivery after the last exclusive forward ([#799](https://github.com/postfixadmin/postfixadmin/issues/799)). The planner selects permitted actions by default and supports keeping all or selected references.
 
 ### Changed
 
+- Avoid a separate superadmin lookup for each ordinary alias during integrity scans and list rendering ([#799](https://github.com/postfixadmin/postfixadmin/issues/799)).
 - Mailbox deletion now removes permitted direct references by default in the admin portal, CLI and API ([#799](https://github.com/postfixadmin/postfixadmin/issues/799)). Review or exclude sources before deleting. The last exclusive forward restores local delivery. Interactive CLI deletion now asks for confirmation even with an explicit ID. Use `--no-interaction` for unattended runs. See README.md and DOCUMENTS/API.md for retention options and token requirements.
 - Show the remote account and server alongside the local mailbox when administrators and mailbox users confirm Fetchmail job deletion ([#436](https://github.com/postfixadmin/postfixadmin/issues/436)).
 

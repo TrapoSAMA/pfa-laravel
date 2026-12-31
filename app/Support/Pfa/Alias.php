@@ -363,8 +363,9 @@ final class Alias extends AddressRouting
         $row = parent::displayRow($row, $dates);
         $address = is_string($row['address'] ?? null) ? $row['address'] : '';
         $local = explode('@', $address, 2)[0];
-        $global = $this->globalAdmin();
-        $protected = ! $global && ! Config::bool('special_alias_control') && array_key_exists($local, Config::read_array('default_aliases'));
+        $protected = ! Config::bool('special_alias_control')
+            && array_key_exists($local, Config::read_array('default_aliases'))
+            && ! $this->globalAdmin();
         $row['_can_edit'] = (int) (! $protected && ! empty($row['_can_edit']));
         $row['_can_delete'] = (int) (! $protected && ! empty($row['_can_delete']));
         if (! empty($this->fields['status']['display_in_list']) && Config::bool('show_status')) {

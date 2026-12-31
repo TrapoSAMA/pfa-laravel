@@ -181,6 +181,75 @@ final class MailboxTest extends TestCase
         self::assertNotNull($handler->find(self::OTHER));
     }
 
+    public function test_global_repair_is_restricted_to_active_superadmins(): void
+    {
+        $this->repairFixture();
+        $this->get('/route-repair.php')->assertRedirectToRoute('postfixadmin.admin.login');
+        $this->withPortalSession(['pfa.admin.username' => 'scoped-admin', 'pfa.language' => 'en']);
+        $this->get('/list.php?table=domain')->assertOk()->assertDontSee('route-repair.php');
+        $this->get('/route-repair.php')->assertForbidden();
+        $this->post('/route-repair.php', ['operation' => 'all'])->assertForbidden();
+    }
+
+    public function test_global_repair_previews_partial_selection_then_repairs_remaining_routes(): void
+    {
+        $engine = $this->repairFixture();
+        $this->withPortalSession(['pfa.admin.username' => 'repair-admin', 'pfa.language' => 'en']);
+        $store = new AliasDestinations(new PostfixAdminDatabase);
+        $store->setTarget('a@allowed.test', 'second@allowed.test', true);
+        $url = '/route-repair.php';
+        $scan = $this->get($url)->assertOk()->assertSee('Alias and forwarding repair')->assertSee('gone@outside.test');
+        $preview = $this->post($url, ['operation' => 'preview', 'selected' => ['0'], 'revision' => $scan->viewData('revision')])
+            ->assertOk()->assertSee('Remove destination')->assertDontSee('b@allowed.test');
+        self::assertCount(2, $store->forAddress('a@allowed.test'));
+        $apply = ['operation' => 'apply', 'confirmation' => $preview->viewData('confirmation')];
+        $this->post($url, $apply)->assertRedirect()->assertSessionHas('pfa.admin_messages');
+        self::assertSame(['second@allowed.test'], $store->forAddress('a@allowed.test'));
+        $this->post($url, $apply)->assertRedirect()->assertSessionHas('pfa.admin_errors');
+        $scan = $this->get($url)->assertOk();
+        $all = $this->post($url, ['operation' => 'all', 'revision' => $scan->viewData('revision')])->assertOk();
+        self::assertCount(2, $all->viewData('routes'));
+        $this->post($url, ['operation' => 'apply', 'confirmation' => $all->viewData('confirmation')])
+            ->assertRedirect()->assertSessionHas('pfa.admin_messages');
+        self::assertSame([], $engine->globalScan('repair-admin')['routes']);
+        $this->get($url)->assertOk()->assertDontSee('name="operation"', false);
+    }
+
+    public function test_global_repair_skips_manual_cases_and_rejects_stale_confirmation(): void
+    {
+        $this->repairFixture();
+        $this->withPortalSession(['pfa.admin.username' => 'repair-admin', 'pfa.language' => 'en']);
+        $store = new AliasDestinations(new PostfixAdminDatabase);
+        $store->setTarget('b@allowed.test', Vacation::aliasTarget('b@allowed.test'), true);
+        $url = '/route-repair.php';
+        $scan = $this->get($url)->assertOk()->assertSee('Keep');
+        $request = ['operation' => 'all', 'revision' => $scan->viewData('revision')];
+        $all = $this->post($url, $request)->assertOk();
+        self::assertSame(['a@allowed.test'], array_keys($all->viewData('routes')));
+        $this->seedAlias(['address' => 'gone@outside.test', 'domain' => 'outside.test', 'goto' => self::OTHER]);
+        $this->post($url, ['operation' => 'apply', 'confirmation' => $all->viewData('confirmation')])
+            ->assertRedirect()->assertSessionHas('pfa.admin_errors');
+        $this->post($url, $request)->assertRedirect()->assertSessionHas('pfa.admin_errors');
+        self::assertSame(['gone@outside.test'], $store->forAddress('a@allowed.test'));
+    }
+
+    public function test_global_scan_batches_queries_for_ordinary_aliases(): void
+    {
+        $this->repairFixture();
+        $database = new PostfixAdminDatabase;
+        $connection = $database->connection();
+        $engine = new RouteIntegrity($database);
+        $connection->enableQueryLog();
+        $engine->globalScan('repair-admin');
+        $baseline = count($connection->getQueryLog());
+        foreach (range(1, 40) as $index) {
+            $this->seedAlias(['address' => "team$index@allowed.test", 'domain' => 'allowed.test', 'goto' => "gone$index@outside.test"]);
+        }
+        $connection->flushQueryLog();
+        self::assertCount(42, $engine->globalScan('repair-admin')['routes']);
+        self::assertLessThanOrEqual($baseline + 1, count($connection->getQueryLog()));
+    }
+
     private function repairFixture(): RouteIntegrity
     {
         global $CONF;

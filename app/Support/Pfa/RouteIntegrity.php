@@ -18,7 +18,7 @@ final class RouteIntegrity
      * @param  list<string>|null  $sources
      * @return array{counts: array<string, int>, missing: array<string, array<string, true>>}
      */
-    public function findings(string $actor, array $domains, ?array $sources = null): array
+    public function findings(string $actor, array $domains, ?array $sources = null, bool $details = false): array
     {
         $result = ['counts' => [], 'missing' => []];
         if ($domains === [] || $sources === []) {
@@ -26,11 +26,15 @@ final class RouteIntegrity
         }
 
         $scope = new DomainScope($actor, $this->database);
+        if ($details && ! $scope->global()) {
+            throw new \DomainException('Repair requires an active superadmin.');
+        }
         $base = $this->database->table('alias_base')->select('address', 'domain')
             ->whereIn('domain', $scope->domains()->select('domain'));
-        if (! Config::bool('alias_control_admin') || ! MailboxForwarding::adminEnabled($scope->global())) {
+        if ((! $details && ! Config::bool('alias_control_admin')) || ! MailboxForwarding::adminEnabled($scope->global())) {
             $base->whereNotIn('address', $this->database->table('mailbox')->select('username'));
         }
+        $domainSet = array_fill_keys($domains, true);
         $delimiter = Config::read_string('recipient_delimiter');
         foreach (array_chunk(array_unique($sources ?? $domains), 350) as $keys) {
             $visible = (clone $base)->whereIn($sources === null ? 'domain' : 'address', $keys);
@@ -39,14 +43,14 @@ final class RouteIntegrity
                 ->select('a.domain', 'a.address', 'd.destination')
                 ->whereColumn('a.address', '<>', 'd.destination')
                 ->orderBy('a.address')->orderBy('d.destination')
-                ->chunk(350, function ($rows) use (&$result, $delimiter, $sources, $domains): void {
+                ->chunk(350, function ($rows) use (&$result, $delimiter, $sources, $domainSet, $details): void {
                     $candidates = [];
                     $names = [];
                     $addresses = [];
                     foreach ($rows as $row) {
                         $target = strtolower($row->destination);
                         $at = strrpos($target, '@');
-                        if (! $at || ! in_array($row->domain, $domains, true)
+                        if (! $at || ! isset($domainSet[$row->domain])
                             || $target === Vacation::aliasTarget($row->address)) {
                             continue;
                         }
@@ -75,7 +79,7 @@ final class RouteIntegrity
                             continue;
                         }
                         $result['counts'][$row->domain] = ($result['counts'][$row->domain] ?? 0) + 1;
-                        if ($sources !== null) {
+                        if ($sources !== null || $details) {
                             $result['missing'][$row->address][$row->destination] = true;
                         }
                     }
@@ -83,6 +87,54 @@ final class RouteIntegrity
         }
 
         return $result;
+    }
+
+    /** List exact findings, including sources that require manual review. */
+    public function globalScan(string $actor): array
+    {
+        $scope = new DomainScope($actor, $this->database);
+        if (! $scope->global()) {
+            throw new \DomainException('Repair requires an active superadmin.');
+        }
+        $domains = $scope->domains()->orderBy('domain')->pluck('domain')->all();
+        $missing = $this->findings($actor, $domains, null, true)['missing'];
+        $selection = array_map('array_keys', $missing);
+        $routes = $this->buildReview($actor, $selection, true);
+
+        return ['routes' => $routes, 'revision' => hash('sha256', serialize([$actor, $routes]))];
+    }
+
+    /** Only a fresh scan can resolve submitted row numbers into destinations. */
+    public function previewSelection(string $actor, string $revision, ?array $indices): array
+    {
+        $scan = $this->globalScan($actor);
+        if ($scan['revision'] !== $revision) {
+            throw new \DomainException('The scan has changed.');
+        }
+        $wanted = [];
+        foreach ($indices ?? [] as $index) {
+            if (! is_string($index) || ! ctype_digit($index) || isset($wanted[$index])) {
+                throw new \InvalidArgumentException('Invalid selection.');
+            }
+            $wanted[$index] = true;
+        }
+
+        $selection = [];
+        $index = 0;
+        foreach ($scan['routes'] as $source => $item) {
+            foreach ($item['targets'] as $target) {
+                if ($item['plan']['permitted'] && ($indices === null || isset($wanted[$index]))) {
+                    $selection[$source][] = $target;
+                    unset($wanted[$index]);
+                }
+                $index++;
+            }
+        }
+        if ($wanted !== [] || $selection === []) {
+            throw new \InvalidArgumentException('No valid selection.');
+        }
+
+        return $this->buildReview($actor, $selection, false);
     }
 
     /**
@@ -98,18 +150,27 @@ final class RouteIntegrity
         }
 
         $domains = $this->repairDomains($selection);
-        $missing = $this->findings($actor, $domains, array_keys($selection))['missing'];
-        $aliases = new Alias(0, $actor, 1, $this->database);
-        $forwards = new MailboxForwarding(0, $actor, 1, $this->database);
-        $review = [];
-        ksort($selection);
+        $missing = $this->findings($actor, $domains, array_keys($selection), true)['missing'];
         foreach ($selection as $source => $targets) {
             if (array_diff($targets, array_keys($missing[$source] ?? [])) !== []) {
                 throw new \DomainException('The route selection is no longer available.');
             }
+        }
+
+        return $this->buildReview($actor, $selection, false);
+    }
+
+    private function buildReview(string $actor, array $selection, bool $includeBlocked): array
+    {
+        $aliases = new Alias(0, $actor, 1, $this->database);
+        $forwards = new MailboxForwarding(0, $actor, 1, $this->database);
+        $plans = $aliases->repairPlans($selection) + $forwards->repairPlans($selection);
+        $review = [];
+        ksort($selection);
+        foreach ($selection as $source => $targets) {
             sort($targets);
-            $plan = $aliases->repairPlan($source, $targets) ?? $forwards->repairPlan($source, $targets);
-            if (empty($plan['permitted'])) {
+            $plan = $plans[$source] ?? null;
+            if ($plan === null || (! $includeBlocked && empty($plan['permitted']))) {
                 throw new \DomainException('The route cannot be repaired automatically.');
             }
             $review[$source] = ['targets' => $targets, 'plan' => $plan];

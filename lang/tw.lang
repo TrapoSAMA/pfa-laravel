@@ -9,6 +9,10 @@ $PALANG['route_missing_local'] = '不存在的本機收件者'; # XXX
 $PALANG['route_remove_destination'] = '移除收件者'; # XXX
 $PALANG['route_restore_delivery'] = '恢復本機投遞'; # XXX
 $PALANG['route_keep'] = '保留'; # XXX
+$PALANG['route_repair'] = '修復郵件地址'; # XXX
+$PALANG['route_preview'] = '預覽變更'; # XXX
+$PALANG['route_repaired'] = '已修復的地址'; # XXX
+$PALANG['route_retry'] = '請檢查選項並重試。'; # XXX
 
 $PALANG['search_mailboxes_aliases'] = 'Search mailboxes and aliases...'; # XXX
 $PALANG['modern_mailboxes_title'] = '信箱'; # XXX

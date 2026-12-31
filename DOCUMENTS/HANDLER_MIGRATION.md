@@ -68,7 +68,7 @@ scans expose any new missing destinations. No new endpoint is enabled.
 
 SQLite tests cover intervening edits, role revocation, forged plans, target
 recreation, list changes, partial batch failure and failed audit insertion.
-Real concurrent sessions on MariaDB/MySQL and PostgreSQL remain to be tested.
+See stage 6 for the two-connection checks on MySQL and PostgreSQL.
 ### 4. Mailbox deletion entry points (implemented locally)
 
 Mailbox::removalPreview binds the visible plan to the actor, mailbox timestamps
@@ -87,22 +87,46 @@ scope are excluded from previews and results. Domain deletion is unchanged.
 
 Local SQLite regression and launcher checks passed (100 tests, 1671 assertions).
 Chromium checked selection and confirmation with a Spanish admin fixture.
-Real concurrent engine tests and live mail delivery remain pending.
+See stage 6 for concurrent writes and isolated SMTP delivery checks.
 
-### 5. Global repair (pending)
+### 5. Global repair (implemented locally)
 
-Require a current superadmin for both scan and execution. Preview the same
-findings and allow selected or all eligible repairs with explicit confirmation.
-Group by source before planning. Revalidate each destination, skip recreated
-addresses and report changed rows, failures and remaining findings. Repeated
-runs must be safe. Keep intentional exceptions visible while unresolved.
+Tools > Maintenance > Alias and forwarding repair is available only to active
+superadmins. RouteIntegrity::globalScan batches scoped sources and destinations.
+The scan counts source-destination pairs, so one absent mailbox may account
+for multiple findings. Select individual destinations or preview all eligible
+changes. Manual cases stay visible and are excluded from automatic repair.
 
-### 6. Release checks (pending)
+The server resolves selection indices against a fresh scan and recalculates
+the plan per source. Previewing a subset can turn alias deletion into a list
+edit. Only Save changes applies the batch. The current session holds one
+review bound to the actor with a single-use confirmation valid for 15 minutes.
+A stale review aborts the batch, including when a destination has reappeared.
+The result reports repaired sources and refreshes the remaining findings.
 
-Exercise role boundaries, alias chains, catch-alls, partial selections, query
-counts, concurrency, hooks and audit across SQLite, MariaDB/MySQL and PostgreSQL.
-Verify all 36 catalogs, keyboard and mobile behavior, web, CLI and API parity.
-Validate actual SMTP delivery separately in a disposable mail environment.
+### 6. Local validation (completed)
+
+- PHP 8.4.28 and SQLite passed the full suite (176 tests, 2,679 assertions).
+  Strict MX, Composer platform checks and the 36 translation catalogs were
+  checked separately. Historical placeholder differences outside the route
+  labels remain unchanged.
+- Private MySQL 9.7.4 and PostgreSQL 16 instances each passed 18 targeted
+  scenarios using separate fixture databases. A further two-connection
+  experiment on each engine held a source lock and added a destination.
+  The repair waited, rejected the stale plan and preserved both destinations.
+- An ordinary alias scan used 18 queries for both 2 and 42 sources in the
+  SQLite fixture. The previous 42-source scan used 60. The regression test
+  checks growth within one batch rather than a fixed query count.
+- Chromium checked the domain, virtual address, deletion, scan and review
+  screens at 390 and 1280 pixels with keyboard and emulated touch.
+- A network-isolated Postfix 3.8.6 instance used SQLite snapshots and local
+  Maildir delivery. Without a catch-all, the deleted mailbox and removed
+  standalone alias returned SMTP 550. The remaining list recipient, restored
+  local delivery and a retained cross-domain alias with a catch-all each
+  delivered to the expected Maildir. No external delivery was attempted.
+
+These checks cover the local checkout. MariaDB, Dovecot LMTP, production
+configuration and hosted CI for the unpublished changes were not exercised.
 
 ## Mailbox forwarding
 

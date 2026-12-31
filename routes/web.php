@@ -24,6 +24,7 @@ use App\Http\Controllers\MailboxMainController;
 use App\Http\Controllers\MailboxPasswordController;
 use App\Http\Controllers\PasswordRecoveryController;
 use App\Http\Controllers\RecoveredPasswordController;
+use App\Http\Controllers\RouteRepairController;
 use App\Http\Controllers\SchemaUpgradeController;
 use App\Http\Controllers\SetupController;
 use App\Http\Controllers\TotpExceptionsController;
@@ -90,6 +91,7 @@ Route::middleware([PostfixAdminHeaders::class, ValidatePortalSession::class])->g
     Route::match(['get', 'post'], '/broadcast-message.php', [BroadcastController::class, 'compose'])->name('postfixadmin.admin.broadcast');
     Route::match(['get', 'post'], '/broadcast-status.php', [BroadcastController::class, 'status'])->name('postfixadmin.admin.broadcast.status');
     Route::match(['get', 'post'], '/sendmail.php', AdminSendMailController::class)->name('postfixadmin.admin.sendmail');
+    Route::match(['get', 'post'], '/route-repair.php', RouteRepairController::class)->name('postfixadmin.admin.route_repair');
     Route::match(['get', 'post'], '/backup.php', AdminBackupController::class)->name('postfixadmin.admin.backup');
     Route::get('/update-check.php', AdminUpdateController::class)->name('postfixadmin.admin.update');
     Route::get('/delete-preference.php', fn (): RedirectResponse => redirect()->route('postfixadmin.admin.main'));

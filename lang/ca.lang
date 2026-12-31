@@ -9,6 +9,10 @@ $PALANG['route_missing_local'] = 'Destinataris locals inexistents'; # XXX
 $PALANG['route_remove_destination'] = 'Elimina el destinatari'; # XXX
 $PALANG['route_restore_delivery'] = 'Restaura el lliurament local'; # XXX
 $PALANG['route_keep'] = 'Conserva'; # XXX
+$PALANG['route_repair'] = 'Reparació d’adreces'; # XXX
+$PALANG['route_preview'] = 'Previsualitza'; # XXX
+$PALANG['route_repaired'] = 'Adreces reparades'; # XXX
+$PALANG['route_retry'] = 'Reviseu la selecció i torneu-ho a provar.'; # XXX
 
 $PALANG['search_mailboxes_aliases'] = 'Search mailboxes and aliases...'; # XXX
 $PALANG['modern_mailboxes_title'] = 'Bústies'; # XXX

@@ -9,6 +9,10 @@ $PALANG['route_missing_local'] = 'Destinatari locali inexistenți'; # XXX
 $PALANG['route_remove_destination'] = 'Elimină destinatarul'; # XXX
 $PALANG['route_restore_delivery'] = 'Restabilește livrarea locală'; # XXX
 $PALANG['route_keep'] = 'Păstrează'; # XXX
+$PALANG['route_repair'] = 'Repararea adreselor'; # XXX
+$PALANG['route_preview'] = 'Previzualizare'; # XXX
+$PALANG['route_repaired'] = 'Adrese reparate'; # XXX
+$PALANG['route_retry'] = 'Verificați selecția și încercați din nou.'; # XXX
 
 $PALANG['search_mailboxes_aliases'] = 'Search mailboxes and aliases...'; # XXX
 $PALANG['modern_mailboxes_title'] = 'Căsuțe poștale'; # XXX

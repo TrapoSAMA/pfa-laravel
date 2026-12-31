@@ -9,6 +9,10 @@ $PALANG['route_missing_local'] = 'Lokalir móttakarar, ið ikki finnast'; # XXX
 $PALANG['route_remove_destination'] = 'Tak móttakara burtur'; # XXX
 $PALANG['route_restore_delivery'] = 'Endurset lokala levering'; # XXX
 $PALANG['route_keep'] = 'Varðveit'; # XXX
+$PALANG['route_repair'] = 'Rætta adressur'; # XXX
+$PALANG['route_preview'] = 'Undansýning'; # XXX
+$PALANG['route_repaired'] = 'Rættaðar adressur'; # XXX
+$PALANG['route_retry'] = 'Kanna valið og royn aftur.'; # XXX
 
 $PALANG['search_mailboxes_aliases'] = 'Search mailboxes and aliases...'; # XXX
 $PALANG['modern_mailboxes_title'] = 'Postkassar'; # XXX

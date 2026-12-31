@@ -9,6 +9,10 @@ $PALANG['route_missing_local'] = 'Manglende lokale modtagere'; # XXX
 $PALANG['route_remove_destination'] = 'Fjern modtager'; # XXX
 $PALANG['route_restore_delivery'] = 'Gendan lokal levering'; # XXX
 $PALANG['route_keep'] = 'Behold'; # XXX
+$PALANG['route_repair'] = 'Reparer adresser'; # XXX
+$PALANG['route_preview'] = 'Forhåndsvisning'; # XXX
+$PALANG['route_repaired'] = 'Reparerede adresser'; # XXX
+$PALANG['route_retry'] = 'Kontrollér valget, og prøv igen.'; # XXX
 
 $PALANG['search_mailboxes_aliases'] = 'Search mailboxes and aliases...'; # XXX
 $PALANG['modern_mailboxes_title'] = 'Postkasser'; # XXX

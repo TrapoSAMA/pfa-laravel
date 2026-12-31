@@ -89,6 +89,21 @@ abstract class AddressRouting extends AccountRecord
         ];
     }
 
+    /** @param array<string, list<string>> $selection */
+    public function repairPlans(array $selection): array
+    {
+        $plans = [];
+        foreach (array_chunk(array_keys($selection), 350) as $addresses) {
+            $query = $this->filtered([], [])->whereIn('address', $addresses);
+            foreach ($this->listRecords($query) as $record) {
+                $row = $this->displayRow((array) $record, []);
+                $plans[$record->address] = $this->planSelection($row, $selection[$record->address]);
+            }
+        }
+
+        return $plans;
+    }
+
     /** @param list<string> $targets */
     public function repairPlan(string $source, array $targets): ?array
     {

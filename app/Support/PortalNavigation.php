@@ -28,7 +28,7 @@ final class PortalNavigation
         'pMenu_security' => 'lock', 'pMenu_password' => 'lock', 'change_password' => 'lock',
         'pMenu_totp' => 'lock', 'pUsersMenu_totp' => 'lock', 'pMenu_totp_exceptions' => 'lock',
         'pMenu_api_tokens' => 'key', 'pMenu_app_passwords' => 'lock', 'pMenu_viewlog' => 'file-text',
-        'pUpdate_title' => 'refresh', 'pAdminMenu_backup' => 'list',
+        'route_repair' => 'tool', 'pUpdate_title' => 'refresh', 'pAdminMenu_backup' => 'list',
         'pUsersMenu_vacation' => 'calendar-event', 'pUsersMenu_edit_alias' => 'arrow-forward',
         'pUsersMenu_edit_name' => 'user',
     ];
@@ -99,7 +99,7 @@ final class PortalNavigation
         $sections = self::orderedMenu($links, [
             'pMenu_fetchmail_menu' => ['pMenu_fetchmail', 'pFetchmail_new_entry'],
             'pMenu_sendmail_menu' => ['pMenu_sendmail', 'pAdminMenu_broadcast_message'],
-            'pMenu_maintenance' => ['pMenu_viewlog', 'pAdminMenu_backup', 'pUpdate_title'],
+            'pMenu_maintenance' => ['pMenu_viewlog', 'route_repair', 'pAdminMenu_backup', 'pUpdate_title'],
         ]);
         if ($sections !== []) {
             $menu[] = [
@@ -218,6 +218,7 @@ final class PortalNavigation
             $actions[] = [route('postfixadmin.admin.list', ['table' => 'admin']), 'pAdminMenu_list_admin', null];
             $actions[] = [route('postfixadmin.admin.edit', ['table' => 'admin']), 'pAdminMenu_create_admin', null];
             $actions[] = [route('postfixadmin.admin.edit', ['table' => 'domain']), 'pAdminMenu_create_domain', null];
+            $actions[] = [route('postfixadmin.admin.route_repair'), 'route_repair', null];
             $actions[] = [route('postfixadmin.admin.update'), 'pUpdate_title', null];
             if (DatabaseBackup::enabled()) {
                 $actions[] = [route('postfixadmin.admin.backup'), 'pAdminMenu_backup', null];
