@@ -128,6 +128,25 @@ The result reports repaired sources and refreshes the remaining findings.
 These checks cover the local checkout. MariaDB, Dovecot LMTP, production
 configuration and hosted CI for the unpublished changes were not exercised.
 
+## Incoming aliases and forwards ([#960](https://github.com/postfixadmin/postfixadmin/issues/960), proposal only)
+
+Show mailbox users a read-only list of direct source addresses and their
+type (alias or personal forward) across hosted domains. Resolve the target
+from the authenticated mailbox only. Exclude self-delivery and Vacation
+routes. Never expose co-recipients, descriptions or management controls.
+Do not infer indirect delivery through alias chains or catch-alls.
+
+Use the exact destination lookup in AliasDestinations with a mailbox-specific
+projection. Administrative cleanup permissions do not apply to this view.
+Test cross-domain visibility, forged target parameters and recipient privacy.
+
+Proposed notifications would compare the previous and committed destination
+sets for web, CLI and API writes. Notify each newly added local mailbox once
+after commit, even if the user never opens the portal. Do not send on rollback,
+unchanged saves or unrelated edits. The proposed default is local delivery
+with a disable option. External delivery and abuse prevention remain open.
+No notification setting or runtime behavior is introduced by this proposal.
+
 ## Mailbox forwarding
 
 MailboxForwarding::userEnabled reads edit_user_forwarding for the mailbox

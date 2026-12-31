@@ -50,6 +50,7 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ### Documentation
 
+- Document the proposed read-only mailbox view and notification scope for [#960](https://github.com/postfixadmin/postfixadmin/issues/960).
 - Link upstream issue and pull request numbers directly to PostfixAdmin throughout the Markdown documentation.
 - Show where to place Strict MX in global and authenticated submission recipient restrictions.
 - Remove obsolete comments, disabled code examples, and historical references from migrated PHP helpers and schema scripts.
