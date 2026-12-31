@@ -536,15 +536,64 @@ final class Mailbox extends AccountRecord
         return Config::lang($warning);
     }
 
-    public function remove(string $name): array
+    /** A preview never authorizes a subsequent write. */
+    public function removalDependencies(string $name): ?array
+    {
+        $username = $this->initialId($name);
+        if (empty($this->find($username)['_can_delete'])) {
+            return null;
+        }
+
+        $aliases = new Alias(0, $this->actor, 1, $this->database, $this->actor !== '');
+        $forwarding = new MailboxForwarding(0, $this->actor, 1, $this->database);
+
+        return $aliases->incomingRoutes($username) + $forwarding->incomingRoutes($username);
+    }
+
+    /** API callers supply the token's current abilities in addition to domain scope. */
+    public function removalPreview(string $name, ?array $abilities = null): ?array
+    {
+        $routes = $this->removalDependencies($name);
+        if ($routes === null) {
+            return null;
+        }
+        if ($abilities !== null) {
+            $routes = RouteIntegrity::tokenRoutes($routes, $abilities);
+        }
+        ksort($routes);
+        $account = $this->scope()->where('username', $this->initialId($name))->first(['username', 'created', 'modified']);
+        if ($account === null) {
+            return null;
+        }
+        $revision = hash('sha256', serialize([$this->actor, $account, $routes]));
+        foreach ($routes as &$route) {
+            unset($route['revision']);
+        }
+
+        return ['revision' => $revision, 'routes' => $routes];
+    }
+
+    public function remove(string $name, ?array $selected = null, ?string $revision = null, ?array $abilities = null): array
     {
         $username = $this->initialId($name);
         try {
-            $deleted = $this->database->connection()->transaction(function () use ($username): bool {
+            $deleted = $this->database->connection()->transaction(function () use ($username, $selected, $revision, $abilities): bool {
+                if ($this->actor !== '') {
+                    $this->activeAdmin()->lockForUpdate()->first(['username']);
+                    $this->database->table('domain_admins')->where('username', $this->actor)
+                        ->orderBy('domain')->lockForUpdate()->get(['domain']);
+                }
                 $account = $this->scope()->where('username', $username);
-                if ((clone $account)->lockForUpdate()->first(['username']) === null || empty($this->find($username)['_can_delete'])) {
+                if ((clone $account)->lockForUpdate()->first(['username']) === null) {
                     return false;
                 }
+                $integrity = new RouteIntegrity($this->database);
+                $integrity->lockIncoming($username);
+                $preview = $this->removalPreview($username, $abilities);
+                if ($preview === null || ($revision !== null && $preview['revision'] !== $revision)) {
+                    return false;
+                }
+                $integrity->cleanIncoming($username, $this->actor, $preview['routes'], $selected);
                 foreach ([
                     'fetchmail' => 'mailbox', 'vacation_notification' => 'on_vacation', 'vacation' => 'email',
                     'quota' => 'username', 'quota2' => 'username', 'alias_base' => 'address',
@@ -555,11 +604,14 @@ final class Mailbox extends AccountRecord
                 if ($account->delete() !== 1) {
                     throw new RuntimeException('Unable to delete the locked mailbox.');
                 }
+                if (! db_log(self::domainOf($username), self::DELETE_ACTION, $username, $this->actor !== '' ? $this->actor : null)) {
+                    throw new RuntimeException('Unable to record mailbox removal.');
+                }
 
                 return true;
             }, 3);
-        } catch (QueryException $error) {
-            error_log('Mailbox removal failed. SQLSTATE: '.$error->getCode());
+        } catch (RuntimeException|\InvalidArgumentException|\DomainException $error) {
+            error_log('Mailbox removal failed: '.get_class($error).' ('.$error->getCode().')');
 
             return $this->failure([Config::lang_f('mailbox_update_failed', $username)]);
         }
@@ -567,7 +619,6 @@ final class Mailbox extends AccountRecord
             return $this->failure([$this->notFoundMessage()]);
         }
 
-        db_log(self::domainOf($username), self::DELETE_ACTION, $username, $this->actor !== '' ? $this->actor : null);
         $warning = $this->runScript($username, 'mailbox_postdeletion_script', 'mailbox_postdel_failed');
 
         return [

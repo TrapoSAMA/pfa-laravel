@@ -17,6 +17,9 @@
        @if ($details !== []) title="{{ implode("\n", $details) }}" @endif>{{ $value }}</a>
     @if (!empty($row['mfa'])) <span class="badge text-bg-success">{{ $labels['mfa'] }}</span> @endif
     @if (!empty($row['full_mailbox_count'])) <span class="text-danger">({{ $row['full_mailbox_count'] }})</span> @endif
+    @if (!empty($routeCounts[$value]))
+        @include('postfixadmin.route-warning', ['total' => $routeCounts[$value]])
+    @endif
     @if ($dnsEnabled && isset($row['dns_active']) && !$row['dns_active'])
         <span class="ti ti-alert-triangle text-danger" role="img" aria-label="{{ $labels['dns_inactive'] }}" title="{{ $labels['dns_inactive'] }}"></span>
     @endif

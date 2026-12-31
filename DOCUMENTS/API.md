@@ -197,6 +197,28 @@ mailboxes:read token cannot change a mailbox or read quota limits.
   time zone for both dates and seconds for interval_time. DELETE disables
   the response and retains the saved settings for individual GET requests.
 
+### Mailbox deletion and incoming routes
+
+`GET /api/v1/mailboxes/owner@example.org?preview=delete` requires both
+`mailboxes:read` and `mailboxes:delete`. It returns `data.revision` and
+`data.routes`, keyed by visible source address. Each entry describes its
+action, permission, activity, forwarding, local copy and Vacation state.
+The preview is optional and does not reserve or change any record.
+
+`DELETE /api/v1/mailboxes/owner@example.org` removes all permitted direct
+references by default. Use query parameters only. Send `cleanup=false` to
+keep every reference. For partial cleanup, pass the returned `revision`
+and repeat `keep[]=sales@example.org` for each source to preserve. Encode
+addresses as query values, including any literal plus sign. A revision
+may also accompany a full cleanup. Stale or invalid selections return 422
+without deleting the mailbox. Fetch a fresh preview before retrying.
+
+Only `mailboxes:delete` is required for the mailbox itself. Without
+`aliases:read`, the token sees and changes no incoming routes. Editing
+destinations or restoring local delivery requires `aliases:update`.
+Removing a standalone alias requires `aliases:delete`. Unselected or
+inaccessible references remain available for integrity checks by their owners.
+
 For example, set PFA_URL to the application origin and PFA_TOKEN to a token
 with domains:read. Supply --cacert with the certificate path for a private CA
 or a self-signed development certificate.

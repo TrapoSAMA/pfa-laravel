@@ -39,6 +39,15 @@ final class ApiResourceController
             }
             $input = get_object_vars($payload);
         }
+        if ($resource === 'mailboxes' && $operation === 'read' && $request->query->has('preview')) {
+            $input = ['preview' => $request->query('preview')];
+        }
+        if ($resource === 'mailboxes' && $operation === 'delete') {
+            if (! in_array(trim($request->getContent()), ['', '[]', '{}'], true)) {
+                return response()->json(['message' => 'Use query parameters for mailbox deletion.'], 422);
+            }
+            $input = $request->query();
+        }
         $limit = filter_var($request->query('limit', '25'), FILTER_VALIDATE_INT);
         $offset = filter_var($request->query('offset', '0'), FILTER_VALIDATE_INT);
         if ($limit === false || $offset === false) {

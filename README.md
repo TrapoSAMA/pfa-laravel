@@ -73,6 +73,13 @@ Run the scripts with the demo's PHP runtime from the Laravel checkout.
   Use `php artisan pfa:manage forwarding view user@example.org` to inspect mailbox forwarding.
   Run `php artisan pfa:manage forwarding update user@example.org goto=other@example.org goto_mailbox=1`
   to forward messages and keep a local copy.
+  `php artisan pfa:manage mailbox delete user@example.org` reviews incoming
+  routes and asks for confirmation, even when the address is supplied.
+  For unattended deletion, use `php artisan pfa:manage --no-interaction mailbox delete user@example.org`.
+  The wrappers accept `--no-interaction` before the module. All permitted
+  actions are selected by default. Append `keep=all` or
+  `keep=sales@example.org,team@example.org` to retain references.
+  Removing a mailbox's last exclusive forward restores local delivery.
   For example, `php artisan pfa:manage domain view example.org` looks up a domain.
   For writes, supply `field=value` after the ID or omit the ID for interactive
   input. Prefer interactive input for passwords to keep them out of shell history.

@@ -8,6 +8,7 @@ use App\Support\DomainAliases;
 use App\Support\ListCsv;
 use App\Support\Pfa\Domain;
 use App\Support\Pfa\DomainDnsStatus;
+use App\Support\Pfa\RouteIntegrity;
 use App\Support\Pfa\Languages;
 use App\Support\PostfixAdmin;
 use Config;
@@ -131,6 +132,8 @@ final class AccountListController
                 'admins' => $admins,
                 'createLabel' => $createLabel,
                 'dnsCount' => $dns ? $handler->countInactiveDns() : 0,
+                'routeCounts' => $table === 'domain'
+                    ? (new RouteIntegrity)->findings($admin['username'], array_column($rows, 'domain'))['counts'] : [],
                 'dnsEnabled' => $dns,
                 'dnsOldest' => $dns ? $handler->oldestDnsCheck() : '',
                 'fields' => $fields,

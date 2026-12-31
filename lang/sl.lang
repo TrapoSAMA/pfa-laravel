@@ -5,6 +5,10 @@ $PALANG['dns_not_checked'] = 'Not checked'; # XXX
 $PALANG['dns_refresh'] = 'Refresh DNS status'; # XXX
 $PALANG['dns_active'] = 'Active DNS'; # XXX
 $PALANG['dns_inactive'] = 'Inactive DNS'; # XXX
+$PALANG['route_missing_local'] = 'Neobstoječi lokalni prejemniki'; # XXX
+$PALANG['route_remove_destination'] = 'Odstrani prejemnika'; # XXX
+$PALANG['route_restore_delivery'] = 'Obnovi lokalno dostavo'; # XXX
+$PALANG['route_keep'] = 'Ohrani'; # XXX
 
 $PALANG['search_mailboxes_aliases'] = 'Search mailboxes and aliases...'; # XXX
 $PALANG['modern_mailboxes_title'] = 'Poštni predali'; # XXX

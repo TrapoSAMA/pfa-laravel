@@ -6,6 +6,104 @@ schema. Move one operation or module at a time, starting with mailbox
 display-name editing. Keep shared form and list behavior available to the
 modules that still use it.
 
+## Route integrity (#799, local development)
+
+One capability covers mailbox removal, ongoing warnings and superadmin repair.
+RouteIntegrity owns the action plan. Existing scoped handlers own permissions,
+storage, validation and side effects. No new notification inbox, SMTP workflow,
+cross-domain creation policy or schema change is planned.
+
+### 1. Direct impact and shared planning (implemented, read-only)
+
+Mailbox::removalDependencies checks the target. AddressRouting loads exact
+incoming routes through Alias and MailboxForwarding, excluding self-delivery
+and the synthetic Vacation target. RouteIntegrity::plan considers all selected
+destinations of one source together. A list keeps its remaining recipients.
+An ordinary alias losing its last destination can be deleted. A mailbox losing
+its last exclusive forward needs local delivery restored, preserving Vacation
+and the active flag. Protected routes and ambiguous Vacation-only aliases
+remain review-only. A preview grants no write access.
+
+RouteIntegrity::selectedActions defaults to permitted actions only. An explicit
+empty selection keeps all references. Unknown, protected, repeated and malformed
+selections fail with the same message. Read-only destination fields prevent
+destination edits. Indirect sources do not appear in the direct impact plan.
+
+Local checks: 32 tests, 468 assertions across RouteIntegrityTest, MailboxTest
+and AliasTest with isolated SQLite. Pint passed on the five affected PHP files.
+
+### 2. Live findings and compact indicators (implemented locally)
+
+RouteIntegrity::findings checks visible source domains or the current page of
+addresses in batches of 350. The domain list receives counts only. The virtual
+list receives affected destinations for authorized sources. Each source and
+destination pair counts once. The scan includes inactive sources and treats
+existing inactive targets as present. A catch-all does not replace an exact
+address. Recipient extensions use the configured delimiter. External addresses,
+secondary MX domains, domain aliases and synthetic Vacation routes are excluded.
+No SMTP probe or persisted alert is required. Reloading reflects corrections.
+
+Amber triangle buttons show counts on domains and sources and flag individual
+destinations. Native titles and popovers expose the localized label. Tested
+in Chromium with keyboard and emulated touch. SQLite checks across five test
+classes passed (48 tests, 756 assertions), including a 351-destination fixture.
+All 36 catalogs passed syntax, key order and uniqueness checks. Existing format
+differences in unrelated translations were left untouched.
+
+### 3. Transactional cleanup (implemented locally, internal only)
+
+RouteIntegrity::reviewRepair builds a server-side review of selected missing
+destinations grouped by source. RouteIntegrity::repair requires a current active
+superadmin and locks the actor, affected domains and source routes in stable
+order. It checks the live findings, destination list revision, permissions and
+planned actions again. A stale selection, including a recreated destination,
+rejects the whole batch. Refresh the preview before retrying.
+
+The locked operation delegates to Alias and MailboxForwarding on the same
+connection. Their existing audit writes participate in the outer transaction.
+An enabled audit failure rolls back the batch. Inactive routes retain their
+state, forwarding preserves Vacation and restores local delivery when needed.
+Downstream cleanup never recursively deletes upstream aliases. Subsequent
+scans expose any new missing destinations. No new endpoint is enabled.
+
+SQLite tests cover intervening edits, role revocation, forged plans, target
+recreation, list changes, partial batch failure and failed audit insertion.
+Real concurrent sessions on MariaDB/MySQL and PostgreSQL remain to be tested.
+### 4. Mailbox deletion entry points (implemented locally)
+
+Mailbox::removalPreview binds the visible plan to the actor, mailbox timestamps
+and scoped route revisions. Mailbox::remove rechecks the actor, assignments,
+mailbox and incoming sources inside one transaction. It delegates selected
+changes to RouteIntegrity, using the same locked mutation path as repair.
+Route and mailbox audit writes commit together. The existing post-deletion
+script runs only after commit. An explicit empty selection keeps all routes.
+
+The admin web form reviews direct sources before confirmation. Interactive
+CLI supports toggling, all, none and cancellation. Unattended calls apply
+permitted actions by default and accept keep exclusions (README.md).
+The API uses independent GET and DELETE requests with additional token
+checks, documented in API.md and openapi.json. Source addresses outside
+scope are excluded from previews and results. Domain deletion is unchanged.
+
+Local SQLite regression and launcher checks passed (100 tests, 1671 assertions).
+Chromium checked selection and confirmation with a Spanish admin fixture.
+Real concurrent engine tests and live mail delivery remain pending.
+
+### 5. Global repair (pending)
+
+Require a current superadmin for both scan and execution. Preview the same
+findings and allow selected or all eligible repairs with explicit confirmation.
+Group by source before planning. Revalidate each destination, skip recreated
+addresses and report changed rows, failures and remaining findings. Repeated
+runs must be safe. Keep intentional exceptions visible while unresolved.
+
+### 6. Release checks (pending)
+
+Exercise role boundaries, alias chains, catch-alls, partial selections, query
+counts, concurrency, hooks and audit across SQLite, MariaDB/MySQL and PostgreSQL.
+Verify all 36 catalogs, keyboard and mobile behavior, web, CLI and API parity.
+Validate actual SMTP delivery separately in a disposable mail environment.
+
 ## Mailbox forwarding
 
 MailboxForwarding handles mailbox delivery options in the web portal, CLI

@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace App\Console;
 
 use App\Support\DomainAliasCli;
-use App\Support\Pfa\MailboxForwarding;
 use App\Support\Pfa\CliDelete;
 use App\Support\Pfa\CliEdit;
 use App\Support\Pfa\CliResetmfa;
 use App\Support\Pfa\CliScheme;
 use App\Support\Pfa\CliView;
+use App\Support\Pfa\MailboxForwarding;
 use App\Support\PostfixAdmin;
 use Illuminate\Console\Command;
 use InvalidArgumentException;
@@ -92,14 +92,15 @@ final class ManagePostfixAdmin extends Command
 
             return self::INVALID;
         }
-        if ($fields && ! in_array($task, ['add', 'update'], true)) {
+        $mailboxDelete = $module === 'mailbox' && $task === 'delete' && array_keys($fields) === ['keep'];
+        if ($fields && ! $mailboxDelete && ! in_array($task, ['add', 'update'], true)) {
             $this->error('Only add and update accept fields.');
 
             return self::INVALID;
         }
 
         $action = self::TASKS[$task];
-        $operation = new $action($this->output, $module, $handler, $task === 'add', $id, $fields);
+        $operation = new $action($this->output, $module, $handler, $task === 'add', $id, $fields, $this->input->isInteractive());
         if ($help) {
             $operation->help();
 

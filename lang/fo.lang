@@ -5,6 +5,10 @@ $PALANG['dns_not_checked'] = 'Not checked'; # XXX
 $PALANG['dns_refresh'] = 'Refresh DNS status'; # XXX
 $PALANG['dns_active'] = 'Active DNS'; # XXX
 $PALANG['dns_inactive'] = 'Inactive DNS'; # XXX
+$PALANG['route_missing_local'] = 'Lokalir móttakarar, ið ikki finnast'; # XXX
+$PALANG['route_remove_destination'] = 'Tak móttakara burtur'; # XXX
+$PALANG['route_restore_delivery'] = 'Endurset lokala levering'; # XXX
+$PALANG['route_keep'] = 'Varðveit'; # XXX
 
 $PALANG['search_mailboxes_aliases'] = 'Search mailboxes and aliases...'; # XXX
 $PALANG['modern_mailboxes_title'] = 'Postkassar'; # XXX

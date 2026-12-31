@@ -26,6 +26,9 @@ final class ManagePostfixAdminTest extends TestCase
             $process = new Process([...$command, 'help'], sys_get_temp_dir());
             $process->mustRun();
             self::assertStringContainsString('pfa:manage', $process->getOutput());
+            $process = new Process([...$command, '--no-interaction', 'help'], sys_get_temp_dir());
+            $process->mustRun();
+            self::assertStringContainsString('pfa:manage', $process->getOutput());
             self::assertStringContainsString('resetmfa', $process->getOutput());
         }
     }

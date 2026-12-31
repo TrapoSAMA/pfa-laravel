@@ -11,6 +11,7 @@ use App\Support\ListCsv;
 use App\Support\PostfixAdmin;
 use Config;
 use App\Support\Pfa\DomainDnsStatus;
+use App\Support\Pfa\RouteIntegrity;
 use App\Support\Pfa\Domain;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -122,7 +123,10 @@ final class VirtualListController
             $properties = $allDomains ? null : get_domain_properties($domain);
             $dns = ! $allDomains && DomainDnsStatus::configuredMode() > 0 ? (new Domain(0, $admin['username']))->dnsStatus($domain) : [];
 
-            return compact('aliases', 'aliasPages', 'aliasOffset', 'domainAliases', 'mailboxes', 'mailPages', 'mailOffset', 'showMfa', 'properties', 'dns');
+            $sources = array_merge(array_column($aliases, 'address'), array_column($mailboxes, 'username'));
+            $missingRoutes = (new RouteIntegrity)->findings($admin['username'], $domains, $sources)['missing'];
+
+            return compact('missingRoutes', 'aliases', 'aliasPages', 'aliasOffset', 'domainAliases', 'mailboxes', 'mailPages', 'mailOffset', 'showMfa', 'properties', 'dns');
         });
 
         if ($details instanceof StreamedResponse) {

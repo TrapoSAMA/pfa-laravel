@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Support\Pfa;
 
+use App\Support\PostfixAdminDatabase;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\QueryException;
 
@@ -23,7 +24,7 @@ final class MailboxForwarding extends AddressRouting
     /** Resolve old links and existing API paths without granting access to the mailbox. */
     public static function isMailbox(string $address): bool
     {
-        return (new \App\Support\PostfixAdminDatabase)->table('mailbox')
+        return (new PostfixAdminDatabase)->table('mailbox')
             ->where('username', strtolower($address))->exists();
     }
 
@@ -164,7 +165,7 @@ final class MailboxForwarding extends AddressRouting
         if (! $saved) {
             return $this->writeFailure([Config::lang_f('edit_not_allowed', $address)]);
         }
-        db_log(explode('@', $address, 2)[1], 'edit_mailbox', $address, $this->actor !== '' ? $this->actor : null);
+        $this->logRoute(explode('@', $address, 2)[1], 'edit_mailbox', $address);
 
         return ['saved' => true, 'errors' => [], 'messages' => ['success' => Config::lang_f('mailbox_updated', $address)]];
     }

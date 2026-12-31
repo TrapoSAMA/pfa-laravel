@@ -149,12 +149,20 @@
                                     @if ($showStatus)
                                         <td>@include('postfixadmin.status-indicators', ['indicators' => $row['status_indicators'] ?? []])</td>
                                     @endif
-                                    <th scope="row" class="text-nowrap">{{ $row['address'] }}</th>
+                                    <th scope="row" class="text-nowrap">{{ $row['address'] }}
+                                        @if (!empty($missingRoutes[$row['address']]))
+                                            @include('postfixadmin.route-warning', ['total' => count($missingRoutes[$row['address']])])
+                                        @endif
+                                    </th>
                                     <td>{{ $row['domain'] }}</td>
                                     <td>{{ $row['description'] }}</td>
                                     <td class="text-break">
                                         @foreach ((array) $row['goto'] as $destination)
-                                            <div>{{ $destination }}</div>
+                                            <div>{{ $destination }}
+                                                @if (isset($missingRoutes[$row['address']][$destination]))
+                                                    @include('postfixadmin.route-warning', ['total' => null])
+                                                @endif
+                                            </div>
                                         @endforeach
                                     </td>
                                     <td>
@@ -229,12 +237,20 @@
                                     @include('postfixadmin.status-indicators', ['indicators' => $row['status_indicators'], 'reserveDisabled' => true])
                                 </td>
                             @endif
-                            <th scope="row" class="text-break">{{ $row['username'] }}</th>
+                            <th scope="row" class="text-break">{{ $row['username'] }}
+                                @if (!empty($missingRoutes[$row['username']]))
+                                    @include('postfixadmin.route-warning', ['total' => count($missingRoutes[$row['username']])])
+                                @endif
+                            </th>
                             @if ($showAliases)
                                 <td>
                                     {{ $labels[$row['goto_mailbox'] ? 'To_Mailbox' : 'To_Forward_Only'] }}
                                     @foreach ($row['goto_other'] as $destination)
-                                        <div>{{ $destination }}</div>
+                                        <div>{{ $destination }}
+                                            @if (isset($missingRoutes[$row['username']][$destination]))
+                                                @include('postfixadmin.route-warning', ['total' => null])
+                                            @endif
+                                        </div>
                                     @endforeach
                                 </td>
                             @endif

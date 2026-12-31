@@ -110,6 +110,10 @@ final readonly class ApiResources
             $class = $resource === 'aliases' && $id !== null && in_array($operation, ['read', 'update'], true)
                 && MailboxForwarding::isMailbox($id) ? MailboxForwarding::class : self::ACCOUNTS[$resource];
             $handler = new $class((int) ($operation === 'create'), $actor, activeAssignmentsOnly: true);
+            if ($handler instanceof Mailbox && $resource === 'mailboxes'
+                && ($operation === 'delete' || ($operation === 'read' && isset($input['preview'])))) {
+                return $this->mailboxRemoval($handler, $access, $id, $operation, $input);
+            }
             if ($operation === 'read') {
                 if ($id === null) {
                     return array_values(array_map(fn (array $row): array => $this->project($resource, $row), $handler->search([], [], $limit, $offset)));
@@ -141,6 +145,44 @@ final readonly class ApiResources
 
             return $result['errors'] === [] ? ['saved' => true] : ['saved' => true, 'warnings' => true];
         });
+    }
+
+    private function mailboxRemoval(Mailbox $handler, AdminApiAccess $access, ?string $id, string $operation, array $input): array
+    {
+        $abilities = $access->abilities();
+        if (! in_array('mailboxes:delete', $abilities, true)) {
+            throw new AuthorizationException;
+        }
+        if ($id === null) {
+            throw new InvalidArgumentException;
+        }
+        $preview = $handler->removalPreview($id, $abilities) ?? throw new OutOfBoundsException;
+        if ($operation === 'read') {
+            if ($input['preview'] !== 'delete') {
+                throw new InvalidArgumentException;
+            }
+
+            $preview['routes'] = (object) $preview['routes'];
+
+            return $preview;
+        }
+
+        $keep = $input['keep'] ?? [];
+        $cleanup = array_key_exists('cleanup', $input) ? $input['cleanup'] : 'true';
+        if (array_diff(array_keys($input), ['cleanup', 'keep', 'revision'])
+            || ! in_array($cleanup, ['true', 'false'], true)
+            || ! is_array($keep) || ! array_is_list($keep)
+            || (array_key_exists('keep', $input) && ($keep === [] || $cleanup === 'false' || ! isset($input['revision'])))
+            || (array_key_exists('revision', $input) && $input['revision'] !== $preview['revision'])) {
+            throw new InvalidArgumentException;
+        }
+        $selected = $cleanup === 'false' ? [] : RouteIntegrity::except($preview['routes'], $keep);
+        $result = $handler->remove($id, $selected, $preview['revision'], $abilities);
+        if (! $result['saved']) {
+            throw new InvalidArgumentException;
+        }
+
+        return $result['errors'] === [] ? ['saved' => true] : ['saved' => true, 'warnings' => true];
     }
 
     /** @param array<string,mixed> $input */

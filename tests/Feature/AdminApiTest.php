@@ -499,6 +499,49 @@ final class AdminApiTest extends TestCase
         $this->deleteJson("$api/domains/new.test")->assertOk();
     }
 
+    public function test_mailbox_cleanup_preview_and_partial_delete(): void
+    {
+        $api = $this->resourceFixture();
+        $id = 'owner@allowed.test';
+        $this->postJson("$api/mailboxes", ['username' => $id, 'password' => 'Test-Password-123!', 'name' => 'Owner', 'quota' => 10, 'welcome_mail' => 0])->assertCreated();
+        foreach (['a@allowed.test', 'b@allowed.test', 'private@outside.test'] as $source) {
+            $this->seedAlias(['address' => $source, 'domain' => explode('@', $source)[1], 'goto' => $id]);
+        }
+        $url = "$api/mailboxes/$id";
+        $preview = $this->getJson("$url?preview=delete")->assertOk()->assertDontSee('private@outside.test')
+            ->assertJsonCount(2, 'data.routes')->json('data');
+        $this->deleteJson("$url?keep[]=b@allowed.test")->assertStatus(422);
+        $this->deleteJson("$url?revision=stale")->assertStatus(422);
+        $this->deleteJson("$url?revision=".$preview['revision'].'&keep[]=b@allowed.test')->assertOk();
+        $this->getJson("$api/aliases/a@allowed.test")->assertNotFound();
+        $this->getJson("$api/aliases/b@allowed.test")->assertOk();
+    }
+
+    public function test_mailbox_cleanup_defaults_to_all_and_can_keep_every_route(): void
+    {
+        $api = $this->resourceFixture();
+        foreach (['keep', 'clean'] as $name) {
+            $id = "$name@allowed.test";
+            $source = "list-$id";
+            $this->postJson("$api/mailboxes", ['username' => $id, 'password' => 'Test-Password-123!', 'name' => 'Owner', 'quota' => 10, 'welcome_mail' => 0])->assertCreated();
+            $this->seedAlias(['address' => $source, 'domain' => 'allowed.test', 'goto' => $id]);
+            $this->deleteJson("$api/mailboxes/$id?cleanup=invalid")->assertStatus(422);
+            $this->deleteJson("$api/mailboxes/$id".($name === 'keep' ? '?cleanup=false' : ''))->assertOk();
+            $this->getJson("$api/aliases/$source")->assertStatus($name === 'keep' ? 200 : 404);
+        }
+    }
+
+    public function test_mailbox_cleanup_respects_token_abilities(): void
+    {
+        $api = $this->resourceFixture(false, ['mailboxes:create', 'mailboxes:read', 'mailboxes:delete']);
+        $id = 'owner@allowed.test';
+        $this->postJson("$api/mailboxes", ['username' => $id, 'password' => 'Test-Password-123!', 'name' => 'Owner', 'quota' => 10, 'welcome_mail' => 0])->assertCreated();
+        $this->seedAlias(['address' => 'team@allowed.test', 'domain' => 'allowed.test', 'goto' => $id]);
+        $this->getJson("$api/mailboxes/$id?preview=delete")->assertOk()->assertJsonCount(0, 'data.routes');
+        $this->deleteJson("$api/mailboxes/$id")->assertOk();
+        self::assertNotNull(db_query_one('SELECT address FROM '.table_by_key('alias_base').' WHERE address = ?', ['team@allowed.test']));
+    }
+
     public function test_resource_mailbox_alias_quota_and_logs(): void
     {
         $api = $this->resourceFixture();

@@ -5,15 +5,21 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Support\Pfa\AccountField;
+use App\Support\Pfa\AliasDestinations;
 use App\Support\Pfa\Config;
 use App\Support\Pfa\Login;
 use App\Support\Pfa\Mailbox;
+use App\Support\Pfa\RouteIntegrity;
+use App\Support\Pfa\Vacation;
 use App\Support\PostfixAdmin;
+use App\Support\PostfixAdminDatabase;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Http;
 use OTPHP\TOTP;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use Symfony\Component\Console\Tester\CommandTester;
 use Tests\TestCase;
 
 #[RunTestsInSeparateProcesses]
@@ -106,6 +112,329 @@ final class MailboxTest extends TestCase
             }
         }
         parent::tearDown();
+    }
+
+    public function test_mailbox_cleanup_web_selects_only_visible_routes_and_rejects_stale_reviews(): void
+    {
+        foreach (['a@allowed.test', 'b@allowed.test', 'hidden@outside.test'] as $source) {
+            $this->seedAlias(['address' => $source, 'domain' => explode('@', $source)[1], 'goto' => self::OWNER]);
+        }
+        $this->withPortalSession(['pfa.admin.username' => 'scoped-admin', 'pfa.language' => 'en']);
+        $request = ['table' => 'mailbox', 'delete' => self::OWNER];
+        $page = $this->post('/delete.php', $request)->assertOk()->assertSee('a@allowed.test')
+            ->assertDontSee('hidden@outside.test')->assertSee('data-select-routes', false);
+        $revision = $page->viewData('preview')['revision'];
+        $store = new AliasDestinations(new PostfixAdminDatabase);
+        $store->setTarget('a@allowed.test', self::OTHER, true);
+        $this->post('/delete.php', $request + ['revision' => $revision, 'confirmed' => '1'])->assertStatus(409);
+        $current = $this->post('/delete.php', $request)->assertOk()->viewData('preview');
+        $this->post('/delete.php', $request + ['revision' => $current['revision'], 'confirmed' => '1',
+            'selected' => ['a@allowed.test']])->assertRedirect();
+        self::assertSame([self::OTHER], $store->forAddress('a@allowed.test'));
+        self::assertSame([self::OWNER], $store->forAddress('b@allowed.test'));
+        self::assertSame([self::OWNER], $store->forAddress('hidden@outside.test'));
+        self::assertNull((new Mailbox(0, 'scoped-admin'))->find(self::OWNER));
+    }
+
+    public function test_mailbox_cleanup_cli_interactive_retention_and_cancellation(): void
+    {
+        $this->seedAlias(['address' => 'a@allowed.test', 'domain' => 'allowed.test', 'goto' => self::OWNER]);
+        $command = new CommandTester(Artisan::all()['pfa:manage']);
+        $arguments = ['module' => 'mailbox', 'task' => 'delete', 'arguments' => [self::OWNER]];
+        $command->setInputs(['q']);
+        self::assertSame(0, $command->execute($arguments));
+        self::assertStringContainsString('[x] a@allowed.test', $command->getDisplay());
+        self::assertNotNull((new Mailbox)->find(self::OWNER));
+        $command->setInputs(['1', 'c', 'yes']);
+        self::assertSame(0, $command->execute($arguments));
+        self::assertNull((new Mailbox)->find(self::OWNER));
+        self::assertSame([self::OWNER], (new AliasDestinations(new PostfixAdminDatabase))->forAddress('a@allowed.test'));
+    }
+
+    public function test_mailbox_cleanup_cli_defaults_and_exclusions(): void
+    {
+        foreach (['a', 'b'] as $name) {
+            $this->seedAlias(['address' => $name.'@allowed.test', 'domain' => 'allowed.test', 'goto' => self::OWNER]);
+        }
+        $this->artisan('pfa:manage', ['module' => 'mailbox', 'task' => 'delete',
+            'arguments' => [self::OWNER, 'keep=b@allowed.test'], '--no-interaction' => true])->assertSuccessful();
+        $store = new AliasDestinations(new PostfixAdminDatabase);
+        self::assertSame([], $store->forAddress('a@allowed.test'));
+        self::assertSame([self::OWNER], $store->forAddress('b@allowed.test'));
+    }
+
+    public function test_mailbox_cleanup_restores_exclusive_forward_and_rolls_back_on_mailbox_failure(): void
+    {
+        $this->repairFixture();
+        $store = new AliasDestinations(new PostfixAdminDatabase);
+        $store->sync(self::OTHER, [self::OWNER], [self::OTHER]);
+        $handler = new Mailbox(0, 'repair-admin');
+        if (getenv('PFA_TEST_DATABASE') === false) {
+            db_connect()->exec("CREATE TRIGGER deny_cleanup BEFORE DELETE ON test_managed_mailboxes BEGIN SELECT RAISE(ABORT, 'fixture'); END");
+            self::assertFalse($handler->remove(self::OWNER)['saved']);
+            self::assertSame([self::OWNER], $store->forAddress(self::OTHER));
+            self::assertSame(0, (int) db_connect()->query('SELECT COUNT(*) FROM test_log')->fetchColumn());
+            db_connect()->exec('DROP TRIGGER deny_cleanup');
+        }
+        self::assertTrue($handler->remove(self::OWNER)['saved']);
+        self::assertSame([self::OTHER], $store->forAddress(self::OTHER));
+        self::assertNotNull($handler->find(self::OTHER));
+    }
+
+    private function repairFixture(): RouteIntegrity
+    {
+        global $CONF;
+        $CONF['alias_control'] = 'YES';
+        $CONF['alias_control_admin'] = 'YES';
+        app(PostfixAdmin::class)->labels('en');
+        db_insert('admin', ['username' => 'repair-admin', 'password' => 'unused', 'superadmin' => 1], throw_exceptions: true);
+        foreach (['a', 'b'] as $source) {
+            $this->seedAlias(['address' => $source.'@allowed.test', 'domain' => 'allowed.test', 'goto' => 'gone@outside.test']);
+        }
+
+        return new RouteIntegrity;
+    }
+
+    public function test_route_repair_preserves_lists_vacation_and_upstream_aliases(): void
+    {
+        $engine = $this->repairFixture();
+        $missing = 'gone@outside.test';
+        $this->seedAlias(['address' => 'chain@allowed.test', 'domain' => 'allowed.test', 'goto' => 'a@allowed.test']);
+        $this->seedAlias(['address' => 'list@allowed.test', 'domain' => 'allowed.test', 'active' => 0,
+            'goto' => $missing.',second@outside.test,'.self::OTHER]);
+        $store = new AliasDestinations(new PostfixAdminDatabase);
+        $vacation = Vacation::aliasTarget(self::OWNER);
+        $store->sync(self::OWNER, [$missing, $vacation], [self::OWNER]);
+        $store->setTarget(self::OTHER, $missing, true);
+        $review = $engine->reviewRepair('repair-admin', [
+            'a@allowed.test' => [$missing], 'list@allowed.test' => [$missing, 'second@outside.test'],
+            self::OWNER => [$missing], self::OTHER => [$missing],
+        ]);
+        $actions = $engine->repair('repair-admin', $review);
+        self::assertSame('restore_local_delivery', $actions[self::OWNER]);
+        self::assertSame('delete_alias', $actions['a@allowed.test']);
+        self::assertSame('remove_destination', $actions[self::OTHER]);
+        self::assertEqualsCanonicalizing([self::OWNER, $vacation], $store->forAddress(self::OWNER));
+        self::assertSame([self::OTHER], $store->forAddress(self::OTHER));
+        self::assertSame([self::OTHER], $store->forAddress('list@allowed.test'));
+        self::assertSame([], $store->forAddress('a@allowed.test'));
+        self::assertSame(['a@allowed.test'], $store->forAddress('chain@allowed.test'));
+        self::assertSame(2, (int) db_connect()->query('SELECT COUNT(*) FROM test_managed_mailboxes')->fetchColumn());
+        self::assertSame(4, (int) db_connect()->query('SELECT COUNT(*) FROM test_log')->fetchColumn());
+        self::assertSame(0, (int) db_connect()->query("SELECT COUNT(*) FROM test_alias_base WHERE address='list@allowed.test' AND active")->fetchColumn());
+        self::assertSame(['allowed.test' => 2], $engine->findings('repair-admin', ['allowed.test'])['counts']);
+    }
+
+    public function test_route_repair_rejects_revoked_forged_changed_and_recreated_routes(): void
+    {
+        $engine = $this->repairFixture();
+        $source = 'a@allowed.test';
+        $missing = 'gone@outside.test';
+        $selection = [$source => [$missing]];
+        $review = $engine->reviewRepair('repair-admin', $selection);
+        $forged = $review;
+        $forged[$source]['plan']['action'] = 'remove_destination';
+        $store = new AliasDestinations(new PostfixAdminDatabase);
+        foreach (['restricted', 'forged', 'changed', 'recreated', 'revoked'] as $scenario) {
+            if ($scenario === 'changed') {
+                $store->setTarget($source, self::OWNER, true);
+            } elseif ($scenario === 'recreated') {
+                $store->setTarget($source, self::OWNER, false);
+                $this->seedAlias(['address' => $missing, 'domain' => 'outside.test', 'goto' => self::OTHER]);
+            } elseif ($scenario === 'revoked') {
+                db_connect()->exec("UPDATE test_admin SET superadmin = FALSE WHERE username = 'repair-admin'");
+            }
+            try {
+                $engine->repair($scenario === 'restricted' ? 'scoped-admin' : 'repair-admin', $scenario === 'forged' ? $forged : $review);
+                self::fail($scenario);
+            } catch (\DomainException) {
+                self::assertContains($missing, $store->forAddress($source));
+            }
+        }
+        self::assertSame(0, (int) db_connect()->query('SELECT COUNT(*) FROM test_log')->fetchColumn());
+    }
+
+    public function test_route_repair_rejects_changed_recipients_even_when_action_is_unchanged(): void
+    {
+        $engine = $this->repairFixture();
+        $source = 'a@allowed.test';
+        $store = new AliasDestinations(new PostfixAdminDatabase);
+        $store->setTarget($source, self::OWNER, true);
+        $review = $engine->reviewRepair('repair-admin', [$source => ['gone@outside.test']]);
+        $store->setTarget($source, self::OTHER, true);
+        $this->expectException(\DomainException::class);
+        $engine->repair('repair-admin', $review);
+    }
+
+    public function test_route_repair_cannot_commit_without_enabled_audit(): void
+    {
+        if (getenv('PFA_TEST_DATABASE') !== false) {
+            self::markTestSkipped('SQLite failure injection.');
+        }
+        $engine = $this->repairFixture();
+        $selection = ['a@allowed.test' => ['gone@outside.test']];
+        $review = $engine->reviewRepair('repair-admin', $selection);
+        db_connect()->exec('CREATE TRIGGER deny_log BEFORE INSERT ON test_log BEGIN SELECT RAISE(IGNORE); END');
+        try {
+            $engine->repair('repair-admin', $review);
+            self::fail('Expected audit failure.');
+        } catch (\RuntimeException $error) {
+            self::assertSame('Unable to record route changes.', $error->getMessage());
+        }
+        self::assertSame($review, $engine->reviewRepair('repair-admin', $selection));
+    }
+
+    public function test_route_repair_rolls_back_previous_changes_and_audit_on_failure(): void
+    {
+        if (getenv('PFA_TEST_DATABASE') !== false) {
+            self::markTestSkipped('SQLite failure injection.');
+        }
+        $engine = $this->repairFixture();
+        $selection = ['a@allowed.test' => ['gone@outside.test'], 'b@allowed.test' => ['gone@outside.test']];
+        $review = $engine->reviewRepair('repair-admin', $selection);
+        db_connect()->exec("CREATE TRIGGER deny_repair BEFORE DELETE ON test_alias_base WHEN OLD.address='b@allowed.test' BEGIN SELECT RAISE(ABORT, 'fixture'); END");
+        try {
+            $engine->repair('repair-admin', $review);
+            self::fail('Expected the second source to fail.');
+        } catch (\RuntimeException $error) {
+            self::assertSame('Unable to apply route repair.', $error->getMessage());
+        }
+        self::assertSame($review, $engine->reviewRepair('repair-admin', $selection));
+        self::assertSame(0, (int) db_connect()->query('SELECT COUNT(*) FROM test_log')->fetchColumn());
+    }
+
+    public function test_live_route_warnings_follow_source_permissions_and_disappear_after_correction(): void
+    {
+        global $CONF;
+        $CONF['alias_control_admin'] = 'YES';
+        $CONF['alias_control'] = 'YES';
+        $CONF['recipient_delimiter'] = '+';
+        app(PostfixAdmin::class)->labels('en');
+        db_insert('admin', ['username' => 'global-admin', 'password' => 'unused', 'superadmin' => 1], throw_exceptions: true);
+        $list = 'list@allowed.test';
+        $missing = 'old@outside.test';
+        $this->seedAlias(['address' => $list, 'domain' => 'allowed.test', 'goto' => implode(',', [
+            $missing, self::OTHER, 'owner+tag@allowed.test', 'remote@external.test', Vacation::aliasTarget($list),
+        ])]);
+        $this->seedAlias(['address' => '@outside.test', 'domain' => 'outside.test', 'goto' => 'unknown@allowed.test']);
+        db_insert('alias_destination', ['address' => self::OWNER, 'destination' => $missing], [], true);
+        $scan = new RouteIntegrity;
+        $domains = ['allowed.test', 'outside.test'];
+        $sources = [$list, self::OWNER, '@outside.test'];
+        $visible = $scan->findings('scoped-admin', $domains, $sources);
+        self::assertSame(['allowed.test' => 2], $visible['counts']);
+        self::assertEquals([$list => [$missing => true], self::OWNER => [$missing => true]], $visible['missing']);
+        self::assertSame([], $scan->findings('scoped-admin', $domains)['missing']);
+        self::assertEquals(['allowed.test' => 2, 'outside.test' => 1], $scan->findings('global-admin', $domains)['counts']);
+        self::assertSame([], $scan->findings('unknown', $domains)['counts']);
+
+        $this->withPortalSession(['pfa.admin.username' => 'scoped-admin', 'pfa.language' => 'en']);
+        $this->get('/list.php?table=domain')->assertOk()->assertSee('Missing local destinations (2)')->assertDontSee($missing);
+        $url = '/list-virtual.php?domain=allowed.test&tab=all';
+        $html = $this->get($url)->assertOk()->getContent();
+        self::assertSame(4, substr_count($html, 'popovertarget="route-warning-'));
+        $this->seedAlias(['address' => $missing, 'domain' => 'outside.test', 'goto' => self::OTHER]);
+        self::assertSame([], $scan->findings('scoped-admin', $domains)['counts']);
+        $this->get($url)->assertOk()->assertDontSee('route-warning-');
+    }
+
+    public function test_route_warnings_skip_secondary_mx_domain_aliases_and_hidden_forwarding(): void
+    {
+        global $CONF;
+        $CONF['alias_control_admin'] = 'NO';
+        app(PostfixAdmin::class)->labels('en');
+        db_insert('domain', ['domain' => 'relay.test', 'description' => '', 'transport' => 'virtual', 'backupmx' => 1], throw_exceptions: true);
+        db_insert('alias_domain', ['alias_domain' => 'outside.test', 'target_domain' => 'allowed.test'], throw_exceptions: true);
+        db_insert('alias_destination', ['address' => self::OWNER, 'destination' => 'missing@allowed.test'], [], true);
+        $this->seedAlias(['address' => 'list@allowed.test', 'domain' => 'allowed.test',
+            'goto' => 'absent@relay.test,absent@outside.test']);
+        self::assertSame([], (new RouteIntegrity)->findings('scoped-admin', ['allowed.test'])['counts']);
+    }
+
+    public function test_route_counts_span_multiple_batches_and_include_inactive_sources(): void
+    {
+        $targets = array_map(fn ($i) => "missing$i@allowed.test", range(1, 351));
+        $this->seedAlias(['address' => 'list@allowed.test', 'domain' => 'allowed.test',
+            'active' => 0, 'goto' => implode(',', $targets)]);
+        self::assertSame(['allowed.test' => 351], (new RouteIntegrity)->findings('scoped-admin', ['allowed.test'])['counts']);
+    }
+
+    public function test_removal_preview_respects_field_hooks_and_excludes_indirect_sources(): void
+    {
+        global $CONF;
+        $CONF['alias_struct_hook'] = static function (array $fields): array {
+            $fields['goto']['editable'] = 0;
+
+            return $fields;
+        };
+        app(PostfixAdmin::class)->labels('en');
+        $list = 'list@allowed.test';
+        $this->seedAlias(['address' => $list, 'domain' => 'allowed.test', 'goto' => self::OWNER.',other@remote.test']);
+        $this->seedAlias(['address' => 'chain@allowed.test', 'domain' => 'allowed.test', 'goto' => $list]);
+        $admin = new Mailbox(0, 'scoped-admin');
+        $routes = $admin->removalDependencies(strtoupper(self::OWNER));
+        self::assertSame([$list], array_keys($routes));
+        self::assertSame('review', $routes[$list]['action']);
+        self::assertFalse($routes[$list]['permitted']);
+        self::assertNull($admin->removalDependencies('missing@allowed.test'));
+        self::assertNull((new Mailbox(0, self::OWNER, 0))->removalDependencies(self::OWNER));
+    }
+
+    public function test_removal_dependencies_recheck_permissions_and_separate_vacation(): void
+    {
+        global $CONF;
+        $CONF['alias_control_admin'] = 'YES';
+        $CONF['special_alias_control'] = 'NO';
+        $CONF['default_aliases'] = ['postmaster' => 'root'];
+        app(PostfixAdmin::class)->labels('en');
+        $this->seedAlias(['address' => 'postmaster@allowed.test', 'domain' => 'allowed.test', 'goto' => self::OWNER]);
+        $source = 'forward@allowed.test';
+        db_insert('mailbox', ['username' => $source, 'local_part' => 'forward', 'domain' => 'allowed.test',
+            'password' => 'unused', 'maildir' => 'allowed.test/forward/', 'name' => 'forward'], throw_exceptions: true);
+        $this->seedAlias(['address' => $source, 'domain' => 'allowed.test',
+            'goto' => self::OWNER.','.Vacation::aliasTarget($source)]);
+        $admin = new Mailbox(0, 'scoped-admin');
+        $routes = $admin->removalDependencies(self::OWNER);
+        self::assertFalse($routes['postmaster@allowed.test']['permitted']);
+        self::assertTrue($routes[$source]['vacation']);
+        self::assertFalse($routes[$source]['local_copy']);
+        self::assertTrue($routes[$source]['last_destination']);
+        self::assertTrue($routes[$source]['permitted']);
+        self::assertSame('restore_local_delivery', $routes[$source]['action']);
+        self::assertSame('review', $routes['postmaster@allowed.test']['action']);
+        db_connect()->exec("UPDATE test_domain_admins SET active = FALSE WHERE username = 'scoped-admin'");
+        self::assertNull($admin->removalDependencies(self::OWNER));
+    }
+
+    public function test_removal_dependencies_are_direct_scoped_and_read_only(): void
+    {
+        global $CONF;
+        $CONF['alias_control'] = 'YES';
+        app(PostfixAdmin::class)->labels('en');
+        db_insert('admin', ['username' => 'global-admin', 'password' => 'unused', 'superadmin' => 1], throw_exceptions: true);
+        $this->seedAlias(['address' => 'list@allowed.test', 'domain' => 'allowed.test',
+            'active' => 0, 'goto' => self::OWNER.',private@remote.test']);
+        $this->seedAlias(['address' => '@outside.test', 'domain' => 'outside.test', 'goto' => self::OWNER]);
+        $this->seedAlias(['address' => 'near@allowed.test', 'domain' => 'allowed.test', 'goto' => 'x'.self::OWNER]);
+        db_insert('alias_destination', ['address' => self::OTHER, 'destination' => self::OWNER], [], true);
+
+        $admin = new Mailbox(0, 'scoped-admin');
+        self::assertNull($admin->removalDependencies(self::OTHER));
+        $visible = $admin->removalDependencies(self::OWNER);
+        self::assertSame(['list@allowed.test'], array_keys($visible));
+        self::assertFalse($visible['list@allowed.test']['active']);
+        self::assertFalse($visible['list@allowed.test']['last_destination']);
+        self::assertStringNotContainsString('private', serialize($visible));
+
+        $all = (new Mailbox(0, 'global-admin'))->removalDependencies(self::OWNER);
+        self::assertCount(3, $all);
+        self::assertSame('delete_alias', $all['@outside.test']['action']);
+        self::assertSame('remove_destination', $all[self::OTHER]['action']);
+        self::assertSame('remove_destination', $visible['list@allowed.test']['action']);
+        self::assertTrue($all['@outside.test']['last_destination']);
+        self::assertTrue($all[self::OTHER]['forwarding']);
+        self::assertTrue($all[self::OTHER]['local_copy']);
+        self::assertSame($visible, $admin->removalDependencies(self::OWNER));
     }
 
     public function test_forwarding_search_and_csv_keep_one_row_per_mailbox(): void
@@ -580,7 +909,9 @@ final class MailboxTest extends TestCase
         }
         $this->post('/editactive.php', ['table' => 'mailbox', 'id' => $newAddress, 'active' => '1'])->assertRedirect();
         self::assertContains(db_query_one('SELECT active FROM test_alias WHERE address = ?', [$newAddress])['active'], [1, '1', true, 't']);
-        $this->post('/delete.php', ['table' => 'mailbox', 'delete' => $newAddress])->assertRedirect();
+        $delete = ['table' => 'mailbox', 'delete' => $newAddress];
+        $revision = $this->post('/delete.php', $delete)->assertOk()->viewData('preview')['revision'];
+        $this->post('/delete.php', $delete + ['revision' => $revision, 'confirmed' => '1'])->assertRedirect();
         self::assertNull($mailboxes->find($newAddress));
     }
 }

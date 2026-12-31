@@ -18,6 +18,7 @@ abstract class CliTask
         protected readonly bool $creating,
         protected readonly ?string $id,
         protected readonly array $fields,
+        protected readonly bool $interactive = true,
     ) {}
 
     abstract public function execute(): int;

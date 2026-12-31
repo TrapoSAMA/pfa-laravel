@@ -694,7 +694,58 @@
                   "type": "object",
                   "properties": {
                     "data": {
-                      "$ref": "#/components/schemas/Mailbox"
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/Mailbox"
+                        },
+                        {
+                          "type": "object",
+                          "required": [
+                            "revision",
+                            "routes"
+                          ],
+                          "properties": {
+                            "revision": {
+                              "type": "string"
+                            },
+                            "routes": {
+                              "type": "object",
+                              "additionalProperties": {
+                                "type": "object",
+                                "properties": {
+                                  "active": {
+                                    "type": "boolean"
+                                  },
+                                  "forwarding": {
+                                    "type": "boolean"
+                                  },
+                                  "local_copy": {
+                                    "type": "boolean"
+                                  },
+                                  "vacation": {
+                                    "type": "boolean"
+                                  },
+                                  "last_destination": {
+                                    "type": "boolean"
+                                  },
+                                  "permitted": {
+                                    "type": "boolean"
+                                  },
+                                  "action": {
+                                    "type": "string",
+                                    "enum": [
+                                      "remove_destination",
+                                      "delete_alias",
+                                      "restore_local_delivery",
+                                      "review"
+                                    ]
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      ]
                     }
                   },
                   "additionalProperties": false,
@@ -739,6 +790,17 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "preview",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "delete"
+              ]
+            },
+            "description": "Preview mailbox deletion. Requires mailboxes:delete as well as mailboxes:read. Route visibility requires aliases:read."
           }
         ]
       },
@@ -922,7 +984,7 @@
           }
         },
         "x-ability": "mailboxes:delete",
-        "description": "Requires mailboxes:delete.",
+        "description": "Requires mailboxes:delete. Clean up all permitted direct routes by default. Route changes require aliases:read and aliases:update or aliases:delete as appropriate. Send query parameters only. Invalid or stale selections return 422.",
         "parameters": [
           {
             "in": "path",
@@ -932,6 +994,34 @@
             "example": "user@example.org",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cleanup",
+            "description": "Set false to retain all incoming routes.",
+            "schema": {
+              "type": "boolean",
+              "default": true
+            }
+          },
+          {
+            "in": "query",
+            "name": "revision",
+            "description": "Revision returned by preview=delete. Required for individual exclusions.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "keep[]",
+            "description": "Repeat to retain specific source addresses. Do not combine with cleanup=false.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
             }
           }
         ]

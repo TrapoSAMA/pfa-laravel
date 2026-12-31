@@ -59,6 +59,53 @@ abstract class AddressRouting extends AccountRecord
         return $rows;
     }
 
+    /** Only return delivery metadata, never the other recipients. */
+    public function incomingRoutes(string $target): array
+    {
+        $sources = (new AliasDestinations($this->database))->matching('=', $target);
+        $query = $this->filtered([], [])->whereIn('address', $sources)->where('address', '<>', $target);
+        $routes = [];
+        foreach ($this->listRecords($query) as $record) {
+            $row = $this->displayRow((array) $record, []);
+            if (! in_array($target, $row['goto'], true)) {
+                continue;
+            }
+
+            $routes[$record->address] = $this->planSelection($row, [$target]);
+        }
+
+        return $routes;
+    }
+
+    /** @param list<string> $targets */
+    private function planSelection(array $row, array $targets): array
+    {
+        if (empty($this->fields['goto']['editable'])) {
+            $row['_can_edit'] = 0;
+        }
+
+        return RouteIntegrity::plan($row, $targets, $this instanceof MailboxForwarding) + [
+            'revision' => hash('sha256', serialize($row['goto'])),
+        ];
+    }
+
+    /** @param list<string> $targets */
+    public function repairPlan(string $source, array $targets): ?array
+    {
+        $row = $this->find($source);
+
+        return $row === null ? null : $this->planSelection($row, $targets);
+    }
+
+    /** A failed audit must abort an enclosing repair transaction. */
+    protected function logRoute(string $domain, string $action, string $address): void
+    {
+        $logged = db_log($domain, $action, $address, $this->actor !== '' ? $this->actor : null);
+        if (! $logged && $this->database->connection()->transactionLevel() > 0) {
+            throw new \RuntimeException('Unable to record route changes.');
+        }
+    }
+
     public function search(array $search = [], array $modes = [], int $limit = -1, int $offset = -1): array
     {
         return $this->records($search, $modes, $limit, $offset);

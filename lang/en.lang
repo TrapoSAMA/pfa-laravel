@@ -5,6 +5,10 @@ $PALANG['dns_not_checked'] = 'Not checked';
 $PALANG['dns_refresh'] = 'Refresh DNS status';
 $PALANG['dns_active'] = 'Active DNS';
 $PALANG['dns_inactive'] = 'Inactive DNS';
+$PALANG['route_missing_local'] = 'Missing local destinations';
+$PALANG['route_remove_destination'] = 'Remove destination';
+$PALANG['route_restore_delivery'] = 'Restore local delivery';
+$PALANG['route_keep'] = 'Keep';
 
 $PALANG['search_mailboxes_aliases'] = 'Search mailboxes and aliases...';
 $PALANG['modern_mailboxes_title'] = 'Mailboxes';

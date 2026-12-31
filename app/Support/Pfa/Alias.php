@@ -322,7 +322,7 @@ final class Alias extends AddressRouting
             return $this->writeFailure([$error]);
         }
 
-        db_log($domain, $creating ? self::CREATE_ACTION : self::EDIT_ACTION, $address, $this->actor !== '' ? $this->actor : null);
+        $this->logRoute($domain, $creating ? self::CREATE_ACTION : self::EDIT_ACTION, $address);
 
         return ['saved' => true, 'errors' => [], 'messages' => ['success' => Config::lang_f($creating ? 'pCreate_alias_result_success' : 'alias_updated', $address)]];
     }
@@ -353,7 +353,7 @@ final class Alias extends AddressRouting
         if ($error !== null) {
             return $this->writeFailure([$error]);
         }
-        db_log(self::domainOf($address), self::DELETE_ACTION, $address, $this->actor !== '' ? $this->actor : null);
+        $this->logRoute(self::domainOf($address), self::DELETE_ACTION, $address);
 
         return ['saved' => true, 'errors' => [], 'messages' => [Config::lang_f('pDelete_delete_success', $address)]];
     }
