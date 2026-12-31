@@ -6,7 +6,7 @@ schema. Move one operation or module at a time, starting with mailbox
 display-name editing. Keep shared form and list behavior available to the
 modules that still use it.
 
-## Route integrity (#799, local development)
+## Route integrity ([#799](https://github.com/postfixadmin/postfixadmin/issues/799), local development)
 
 One capability covers mailbox removal, ongoing warnings and superadmin repair.
 RouteIntegrity owns the action plan. Existing scoped handlers own permissions,

@@ -4,7 +4,7 @@
 
 Where a database structure like this exists :
 
-See also: https://github.com/postfixadmin/postfixadmin/issues/468
+See also: [#468](https://github.com/postfixadmin/postfixadmin/issues/468)
 
 
 ```SQL

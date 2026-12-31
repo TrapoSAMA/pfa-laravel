@@ -6,14 +6,14 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ### Added
 
-- Add an internal transactional repair operation for reviewed missing local destinations (#799). It rechecks superadmin access, rejects stale reviews and rolls back the batch on write or audit failure.
-- Flag missing local destinations on domain, alias and mailbox lists with compact, localized warnings. Counts follow source permissions and refresh when the list reloads (#799).
-- Add a read-only route integrity planner for mailbox removal previews, including scoped aliases, recipient lists and restoration of local delivery after the last exclusive forward (#799). The planner selects permitted actions by default and supports keeping all or selected references.
+- Add an internal transactional repair operation for reviewed missing local destinations ([#799](https://github.com/postfixadmin/postfixadmin/issues/799)). It rechecks superadmin access, rejects stale reviews and rolls back the batch on write or audit failure.
+- Flag missing local destinations on domain, alias and mailbox lists with compact, localized warnings. Counts follow source permissions and refresh when the list reloads ([#799](https://github.com/postfixadmin/postfixadmin/issues/799)).
+- Add a read-only route integrity planner for mailbox removal previews, including scoped aliases, recipient lists and restoration of local delivery after the last exclusive forward ([#799](https://github.com/postfixadmin/postfixadmin/issues/799)). The planner selects permitted actions by default and supports keeping all or selected references.
 
 ### Changed
 
-- Mailbox deletion now removes permitted direct references by default in the admin portal, CLI and API (#799). Review or exclude sources before deleting. The last exclusive forward restores local delivery. Interactive CLI deletion now asks for confirmation even with an explicit ID. Use `--no-interaction` for unattended runs. See README.md and DOCUMENTS/API.md for retention options and token requirements.
-- Show the remote account and server alongside the local mailbox when administrators and mailbox users confirm Fetchmail job deletion (postfixadmin/postfixadmin#436).
+- Mailbox deletion now removes permitted direct references by default in the admin portal, CLI and API ([#799](https://github.com/postfixadmin/postfixadmin/issues/799)). Review or exclude sources before deleting. The last exclusive forward restores local delivery. Interactive CLI deletion now asks for confirmation even with an explicit ID. Use `--no-interaction` for unattended runs. See README.md and DOCUMENTS/API.md for retention options and token requirements.
+- Show the remote account and server alongside the local mailbox when administrators and mailbox users confirm Fetchmail job deletion ([#436](https://github.com/postfixadmin/postfixadmin/issues/436)).
 
 - Make the modern interface always active. Existing `modern_ui` settings are ignored.
 
@@ -47,6 +47,7 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ### Documentation
 
+- Link upstream issue and pull request numbers directly to PostfixAdmin throughout the Markdown documentation.
 - Show where to place Strict MX in global and authenticated submission recipient restrictions.
 - Remove obsolete comments, disabled code examples, and historical references from migrated PHP helpers and schema scripts.
 
@@ -475,7 +476,7 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ### Fixed
 
-- Preserve exact mailbox username and active-state search filters in virtual mailbox lists, pagination and CSV downloads (#1216).
+- Preserve exact mailbox username and active-state search filters in virtual mailbox lists, pagination and CSV downloads ([#1216](https://github.com/postfixadmin/postfixadmin/pull/1216)).
 
 ### Removed
 
@@ -485,7 +486,7 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ### Added
 
-- Show and manage SMTP access for all mailboxes in a domain when the SMTP flag is enabled, following PostfixAdmin #1223. The domain indicator tooltip shows the enabled and total mailbox counts.
+- Show and manage SMTP access for all mailboxes in a domain when the SMTP flag is enabled, following PostfixAdmin [#1223](https://github.com/postfixadmin/postfixadmin/pull/1223). The domain indicator tooltip shows the enabled and total mailbox counts.
 
 ### Changed
 
@@ -495,7 +496,7 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 - Manage domain aliases from the virtual account list with Laravel database queries and validation on the existing PostfixAdmin schema. The classic and modern interfaces keep their current forms and actions.
 
-- Clarify the page-expired message and tell users to select Continue and retry, following PostfixAdmin #1221.
+- Clarify the page-expired message and tell users to select Continue and retry, following PostfixAdmin [#1221](https://github.com/postfixadmin/postfixadmin/pull/1221).
 
 - Improve the session-expired page with a centered, responsive warning card.
 
@@ -507,7 +508,7 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ### Changed
 
-- Use plain text in Bulgarian, Czech, Galician, and Ukrainian messages ported from PostfixAdmin #1215.
+- Use plain text in Bulgarian, Czech, Galician, and Ukrainian messages ported from PostfixAdmin [#1215](https://github.com/postfixadmin/postfixadmin/pull/1215).
 
 - Improve the default Vacation subject and plain-text message in English and Spanish.
 
@@ -515,7 +516,7 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ### Fixed
 
-- Apply schema revision 1859 from PostfixAdmin #1215 to decode stored descriptions for app passwords and TOTP exceptions once.
+- Apply schema revision 1859 from PostfixAdmin [#1215](https://github.com/postfixadmin/postfixadmin/pull/1215) to decode stored descriptions for app passwords and TOTP exceptions once.
 
 ### Removed
 
@@ -575,9 +576,9 @@ This file records user-visible changes, configuration changes, and upgrade notes
 
 ### Fixed
 
-- Restrict the administrator password handler to the signed-in administrator and disable deletion through that handler (#1214).
+- Restrict the administrator password handler to the signed-in administrator and disable deletion through that handler ([#1214](https://github.com/postfixadmin/postfixadmin/pull/1214)).
 
-- Scope virtual search to the selected domain or all permitted domains, add the search icon, and export CSV with the same filters as the list (#1216).
+- Scope virtual search to the selected domain or all permitted domains, add the search icon, and export CSV with the same filters as the list ([#1216](https://github.com/postfixadmin/postfixadmin/pull/1216)).
 
 ## 0.1.0-beta.1 (2026-11-22)
 

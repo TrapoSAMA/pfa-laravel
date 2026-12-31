@@ -44,7 +44,7 @@ Supported hash formats include :
 
 Historically PostfixAdmin has supported all dovecot algorithms (methods) by using the 'doveadm' system binary. 
 
-As of early 2023 (?), we attempted to use a native/PHP implementation for a number of these to remove issues caused by use of proc_open / dovecot file permissions etc (see e.g. https://github.com/postfixadmin/postfixadmin/issues/379).
+As of early 2023 (?), we attempted to use a native/PHP implementation for a number of these to remove issues caused by use of proc_open / dovecot file permissions etc (see e.g. [#379](https://github.com/postfixadmin/postfixadmin/issues/379)).
 
 For example, if dovecot has `default_pass_scheme = SHA256` use `$CONF['encrypt'] = 'SHA256'; ` in PostfixAdmin.
 
@@ -155,7 +155,7 @@ Using a format that PostfixAdmin doesn't support natively has the following pros
 * requires: proc_open(...) - which might be blocked by e.g. safemode.
 * doveadm may not be installed.
 * possible issues with SELinux
-* See https://github.com/postfixadmin/postfixadmin/issues/398 (file permissions)
+* See [#398](https://github.com/postfixadmin/postfixadmin/issues/398) (file permissions)
 
 #### Incomplete list of CRYPT-METHOD
 
@@ -215,7 +215,7 @@ finally you can ask that the generated hash has a specific prefix (e.g. {SHA512}
 
 ### sha512.b64
 
-See  https://github.com/postfixadmin/postfixadmin/issues/58
+See  [#58](https://github.com/postfixadmin/postfixadmin/issues/58)
 
 No dovecot dependency; should support migration from md5crypt
 
